@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: ejderhan-sunucu
+    runtime: docker
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: DB_PATH
+        value: /data/data.db
+    disk:
+      name: ejderhan-veri
+      mountPath: /data
+      sizeGB: 1
