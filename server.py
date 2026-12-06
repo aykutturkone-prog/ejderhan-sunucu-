@@ -162,7 +162,29 @@ def logout(authorization):
 
 
 
+def clean_sk3(raw, cls, level):
+    """[[id, lv]] en fazla 3; sınıf/seviye uyumu ve puan sınırı."""
+    out, spent = [], 0
+    if not isinstance(raw, list):
+        return []
+    for it in raw[:3]:
+        try:
+            sid, lv = str(it[0]), int(it[1])
+        except Exception:
+            continue
+        d = sim.SK.get(sid)
+        if not d or d["cls"] != cls or d["lv"] > level or any(sid == o[0] for o in out):
+            continue
+        lv = max(1, min(sim.SK_MAX, lv))
+        if spent + (lv - 1) > max(0, level - 1):
+            lv = max(1, 1 + max(0, level - 1) - spent)
+        spent += lv - 1
+        out.append([sid, lv])
+    return out
+
+
 def clean_meta(m: dict, username: str) -> dict:
+    c_cls = m.get("c") if m.get("c") in CLASSES else "muhafiz"
     num = lambda k, lo=0, hi=10**9: max(lo, min(hi, int(m.get(k) or 0)))
     return {
         "n": username,
@@ -174,6 +196,8 @@ def clean_meta(m: dict, username: str) -> dict:
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
         "sk": str(m.get("sk") or "")[:24] if re.match(r"^[a-z]+_(1|2|3|noel|aslan)$", str(m.get("sk") or "")) else "",
         "g": str(m.get("g") or "")[:24],
+        "wp": num("wp", 0, 15), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
+        "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
     }
 
 
@@ -522,6 +546,8 @@ def wb_run(gen, wb=None):
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if res["win"] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
             rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": R.randint(0, 3)})
+        if R.random() < (0.6 if rank <= 3 else 0.3):
+            rew["mats"] = {"parsomen": 1}
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
@@ -654,6 +680,8 @@ def dg_run(d, uids, bots=False):
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
                 rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": R.randint(0, 3)})
+            if R.random() < 0.3:
+                rew["mats"] = {"parsomen": 1}
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
             title, body = f"{d['name']} · Zafer", f"Grubun ({names}) {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
@@ -897,6 +925,9 @@ def raid_run(r):
                    "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": R.randint(1, 4)}], "katki": cp}
             if R.random() < 0.5:
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": R.randint(0, 3)})
+            if R.random() < 0.10:
+                rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": R.randint(1, 4)})
+            rew["mats"] = {"parsomen": 1 if R.random() < 0.6 else 2}
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
@@ -934,7 +965,7 @@ def clean_item(it):
     if not (0 <= tier <= 7 and 0 <= rar <= 5 and 0 <= plus <= 20):
         raise HTTPException(400, "Geçersiz eşya")
     efs = []
-    for e in (it.get("efs") or [])[:4]:
+    for e in (it.get("efs") or [])[: (5 if rar == 5 else 4)]:
         if isinstance(e, dict) and KEY_RE.match(str(e.get("k", ""))):
             efs.append({"k": str(e["k"]), "v": max(0, min(999, int(e.get("v", 0))))})
     stones = []
