@@ -244,3 +244,51 @@ def wb_fight(players, gen, seed=None, wb=None):
     mb = enemy_base(max(1, L - 4))
     minion = {"key": WB["min"], "name": WB["mname"], "hp": round(mb["hp"] * 1.2), "atk": round(mb["atk"] * 0.8), "def": round(mb["def"])}
     return run(players, boss, max_turns=60, enrage=14, special_every=3, rocks=min(6, max(2, n // 2 + 1)), summon_n=min(4, 2 + n // 8), minion=minion, seed=seed)
+
+
+def duel(a, b, seed=None, max_turns=30):
+    """İki oyuncu arasında 1v1 düello. a kazanırsa win=True."""
+    rng = random.Random(repr(seed))
+    X = {**a, "cur": a["hp"], "guard": False}
+    Y = {**b, "cur": b["hp"], "guard": False}
+    order = [X, Y] if rng.random() < 0.5 else [Y, X]
+    t = 0
+    for t in range(1, max_turns + 1):
+        for P, Q in (order[0], order[1]), (order[1], order[0]):
+            if P["cur"] <= 0 or Q["cur"] <= 0:
+                continue
+            skill = t % 3 == 0
+            c = P["c"]
+            mul, n, ign = 1.0, 1, False
+            if skill:
+                mul, n, ign = {"akinci": (0.75, 3, False), "buyucu": (2.3, 1, True), "muhafiz": (1.7, 1, False), "mistik": (1.3, 1, False)}.get(c, (1.0, 1, False))
+            tot = 0
+            for _ in range(n):
+                d = _hit(rng, P["atk"] * mul, Q["def"], ign)
+                if rng.random() * 100 < P["crit"]:
+                    d *= 1 + P["cd"] / 100
+                tot += d
+            if skill and c == "muhafiz":
+                P["guard"] = True
+            if Q["guard"] and not ign:
+                tot, Q["guard"] = 0, False
+            elif rng.random() * 100 < Q["block"]:
+                tot *= 0.3
+            tot = round(tot)
+            Q["cur"] = max(0, Q["cur"] - tot)
+            if P.get("ls"):
+                P["cur"] = min(P["hp"], P["cur"] + round(tot * P["ls"] / 100))
+            if skill and c == "mistik":
+                P["cur"] = min(P["hp"], P["cur"] + round(P["hp"] * 0.2))
+        if X["cur"] <= 0 or Y["cur"] <= 0:
+            break
+    fa, fb = X["cur"] / X["hp"], Y["cur"] / Y["hp"]
+    if X["cur"] <= 0 and Y["cur"] <= 0:
+        win = rng.random() < 0.5
+    elif Y["cur"] <= 0:
+        win = True
+    elif X["cur"] <= 0:
+        win = False
+    else:
+        win = fa > fb or (fa == fb and rng.random() < 0.5)
+    return {"win": win, "t": t, "pa": round(fa * 100), "pb": round(fb * 100)}
