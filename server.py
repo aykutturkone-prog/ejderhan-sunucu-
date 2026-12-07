@@ -6,7 +6,21 @@ import sim
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-DB_PATH = os.environ.get("DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data.db")
+import shutil, signal, sys
+import yedek
+
+# Oyuncu verileri oyun dosyalarından ayrı bir klasörde tutulur (varsayılan: <uygulama>/veri/).
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("DATA_DIR") or (os.path.dirname(os.environ["DB_PATH"]) if os.environ.get("DB_PATH") else os.path.join(APP_DIR, "veri"))
+os.makedirs(DATA_DIR, exist_ok=True)
+DB_PATH = os.environ.get("DB_PATH") or os.path.join(DATA_DIR, "oyuncular.db")
+_OLD_DB = os.path.join(APP_DIR, "data.db")
+if not os.path.exists(DB_PATH) and os.path.exists(_OLD_DB) and os.path.abspath(_OLD_DB) != os.path.abspath(DB_PATH):
+    for ext in ("", "-wal", "-shm"):
+        if os.path.exists(_OLD_DB + ext):
+            shutil.move(_OLD_DB + ext, DB_PATH + ext)
+    print("[veri] Eski data.db veri klasörüne taşındı:", DB_PATH)
+yedek.restore(DB_PATH)
 db = sqlite3.connect(DB_PATH, check_same_thread=False)
 db.row_factory = sqlite3.Row
 LOCK = threading.RLock()
@@ -111,7 +125,7 @@ def new_session(uid: int) -> str:
 
 
 def health():
-    return {"ok": True, "t": time.time()}
+    return {"ok": True, "t": time.time(), "yedek": yedek.status()}
 
 
 def register(c):
@@ -198,6 +212,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "g": str(m.get("g") or "")[:24],
         "wp": num("wp", 0, 15), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
+        "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
     }
 
 
@@ -423,6 +438,20 @@ def mail_claim(c, authorization):
         db.execute("UPDATE mail SET claimed = 1, read = 1 WHERE id = ?", (r["id"],))
         db.commit()
     return {"id": r["id"], "rew": json.loads(r["rew"])}
+
+
+def shop_stamina(authorization):
+    """Günde 1 kez yeşil dayanıklılık iksiri: postaya gönderilir (elmas istemcide düşülür)."""
+    u = auth(authorization)
+    k = "stam:%d" % u["id"]
+    with LOCK:
+        if kv_get(k) == ist_day():
+            raise HTTPException(409, "Bugün dayanıklılık iksirini zaten aldın. Yarın tekrar gel.")
+        kv_set(k, ist_day())
+    send_mail(u["id"], "shop", "Yeşil Dayanıklılık İksiri",
+              "Mağazadan aldığın yeşil dayanıklılık iksiri ekte. Ödülü alınca malzeme deposuna gelir; süresi yoktur, istediğin zaman içip +100 dayanıklılık kazanabilirsin.",
+              {"mats": {"yesil": 1}})
+    return {"ok": True, "day": ist_day()}
 
 
 def mail_delete(c, authorization):
@@ -684,12 +713,12 @@ def dg_run(d, uids, bots=False):
                 rew["mats"] = {"parsomen": 1}
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
-            title, body = f"{d['name']} · Zafer", f"Grubun ({names}) {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
+            title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
         else:
             rew = {"exp": round(exp_unit(Ld) * 9), "gold": round(gold_unit(Ld) * 15), "celik": R.randint(1, 2), "items": []}
             if R.random() < 0.25:
                 rew["items"].append({"r": 2, "t": tier_of(Ld), "p": 0})
-            title, body = f"{d['name']} · Yenilgi", f"Grubun ({names}) {d['bname']} karşısında düştü. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Teselli ödülün ektedir."
+            title, body = f"{d['name']} · Yenilgi", f"Grubun ({names}) {res.get('reached', 1)}/{len(res.get('stages') or [1] * 5)}. aşamada düştü ({d['bname']} zindanı). Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Teselli ödülün ektedir."
         send_mail(p["uid"], "dg", title, body, rew, rid)
     return rid
 
@@ -931,11 +960,11 @@ def raid_run(r):
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
-            body = f"{len(ps)} lonca üyesi {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Garanti Efsanevi ekipmanın ektedir."
+            body = f"{len(ps)} lonca üyesi 10 aşamayı geçip {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Garanti Efsanevi ekipmanın ektedir."
         else:
             rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": 1, "items": []}
             title = f"Lonca Raidi · {rd['name']} · Yenilgi"
-            body = f"{len(ps)} lonca üyesi {rd['name']} karşısında düştü. Hasarın: {fnum(dealt)}. Daha fazla üyeyle tekrar deneyin. Teselli ödülün ektedir."
+            body = f"{len(ps)} lonca üyesi {rd['name']} raidinde {res.get('reached', 1)}/{len(res.get('stages') or [1] * 10)}. aşamada düştü. Hasarın: {fnum(dealt)}. Daha fazla üyeyle tekrar deneyin. Teselli ödülün ektedir."
         send_mail(p["uid"], "raid", title, body, rew, rid)
     q("UPDATE raids SET status = 'bitti', win = ?, rep = ? WHERE id = ?", (1 if res["win"] else 0, rid, r["id"]), commit=True)
     sys_chat(f"lonca:{r['guild_id']}", f"{rd['name']} raidi {'kazanıldı' if res['win'] else 'kaybedildi'}. Raporlar ve ödüller postada.")
@@ -1390,7 +1419,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr")},
             "eq": eq, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -1743,6 +1772,7 @@ ROUTES = {
     ("GET", "/api/mail"): lambda b, a, qs: mail_list(a),
     ("POST", "/api/mail/read"): lambda b, a, qs: mail_read(Obj(b, id=0), a),
     ("POST", "/api/mail/claim"): lambda b, a, qs: mail_claim(Obj(b, id=0), a),
+    ("POST", "/api/shop/stamina"): lambda b, a, qs: shop_stamina(a),
     ("POST", "/api/mail/delete"): lambda b, a, qs: mail_delete(Obj(b, id=0), a),
     ("GET", "/api/report"): lambda b, a, qs: report(int((qs.get("id") or ["0"])[0] or 0), a),
     ("GET", "/api/wb"): lambda b, a, qs: wb_info(a),
@@ -1838,5 +1868,20 @@ if __name__ == "__main__":
     threading.Thread(target=scheduler, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)
     srv.daemon_threads = True
+    yedek.start(db, LOCK)
+
+    def _kapat(sig, frm):
+        print("[veri] Kapanıyor, son yedek alınıyor...", flush=True)
+        try:
+            with LOCK:
+                db.commit()
+                db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception as e:
+            print("[veri] checkpoint hatası:", e)
+        yedek.backup(db, LOCK)
+        os._exit(0)
+    signal.signal(signal.SIGTERM, _kapat)
+    signal.signal(signal.SIGINT, _kapat)
+    print("[veri] Oyuncu verisi klasörü:", DATA_DIR, flush=True)
     print("Ejderhan sunucusu", srv.server_address[1], "portunda", flush=True)
     srv.serve_forever()

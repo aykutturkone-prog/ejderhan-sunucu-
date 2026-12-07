@@ -2,12 +2,12 @@ services:
   - type: web
     name: ejderhan-sunucu
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /
     envVars:
-      - key: DB_PATH
-        value: /data/data.db
-    disk:
-      name: ejderhan-veri
-      mountPath: /data
-      sizeGB: 1
+      - key: DATA_DIR
+        value: /app/veri
+      - key: GH_REPO
+        sync: false
+      - key: GH_TOKEN
+        sync: false

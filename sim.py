@@ -20,7 +20,7 @@ SKILLS = [
     {"id": "kudretli_muhafiz", "cls": "muhafiz", "name": "Kudretli Muhafız", "lv": 35, "cd": 8, "color": "#fff0a0", "fx": "bastion", "dr": {"p": 0.26, "t": 3, "all": 1}, "heal": {"p": 0.06, "all": 1}},
     {"id": "ok_yagmuru", "cls": "akinci", "name": "Ok Yağmuru", "lv": 1, "cd": 3, "color": "#7cc0ff", "fx": "arrowrain", "mul": 0.72, "hits": 3},
     {"id": "keskin_ok", "cls": "akinci", "name": "Keskin Ok", "lv": 5, "cd": 4, "color": "#e8f4ff", "fx": "sharparrow", "mul": 2.0, "crit": 15},
-    {"id": "anka_vurusu", "cls": "akinci", "name": "Anka Vuruşu", "lv": 10, "cd": 5, "color": "#ff7a2a", "fx": "phoenix", "mul": 1.95, "dot": {"k": 0.25, "t": 3, "kind": "burn"}},
+    {"id": "anka_vurusu", "cls": "akinci", "name": "Alevli Ok", "lv": 10, "cd": 5, "color": "#ff7a2a", "fx": "flamearrow", "mul": 1.95, "dot": {"k": 0.25, "t": 3, "kind": "burn"}},
     {"id": "zehir_ok", "cls": "akinci", "name": "Zehir Ok", "lv": 15, "cd": 4, "color": "#86ff4a", "fx": "poisonarrow", "mul": 1.3, "dot": {"k": 0.22, "t": 4, "kind": "poison"}},
     {"id": "seri_atis", "cls": "akinci", "name": "Seri Atış", "lv": 20, "cd": 4, "color": "#ffe9a8", "fx": "volley", "mul": 0.55, "hits": 5},
     {"id": "kartal_gozu", "cls": "akinci", "name": "Kartal Gözü", "lv": 25, "cd": 6, "color": "#ffd24a", "fx": "eagle", "buff": {"atk": 0.12, "crit": 14, "t": 4}},
@@ -38,7 +38,7 @@ SKILLS = [
     {"id": "sifa_ruzgari", "cls": "mistik", "name": "Şifa Rüzgarı", "lv": 5, "cd": 5, "color": "#b9ffc8", "fx": "healwind", "heal": {"p": 0.15, "all": 1}},
     {"id": "ruh_oku", "cls": "mistik", "name": "Ruh Oku", "lv": 10, "cd": 3, "color": "#7fe6ff", "fx": "spiritbolt", "mul": 1.85, "ls": 0.2},
     {"id": "atalar_gucu", "cls": "mistik", "name": "Atalar Gücü", "lv": 15, "cd": 6, "color": "#ffd27a", "fx": "ancestors", "buff": {"atk": 0.18, "crit": 10, "t": 4, "all": 1}},
-    {"id": "simsek_totemi", "cls": "mistik", "name": "Şimşek Totemi", "lv": 20, "cd": 4, "color": "#a9ccff", "fx": "totem", "mul": 2.05, "ign": 0.55},
+    {"id": "simsek_totemi", "cls": "mistik", "name": "Ruh Savaşçısı", "lv": 20, "cd": 6, "color": "#7fe6ff", "fx": "spiritwarrior", "mul": 0.9, "summon": {"mul": 0.78, "t": 3}},
     {"id": "lanet_bulutu", "cls": "mistik", "name": "Lanet Bulutu", "lv": 25, "cd": 5, "color": "#a0ff6a", "fx": "curse", "mul": 0.6, "aoe": 1, "dot": {"k": 0.24, "t": 5, "kind": "poison"}},
     {"id": "koruyucu_ruh", "cls": "mistik", "name": "Koruyucu Ruh", "lv": 30, "cd": 7, "color": "#9fe8ff", "fx": "guardspirit", "shield": {"p": 0.13, "t": 3, "all": 1}, "heal": {"p": 0.06, "all": 1}},
     {"id": "ruh_firtinasi", "cls": "mistik", "name": "Ruh Fırtınası", "lv": 35, "cd": 8, "color": "#6fe0c0", "fx": "spiritstorm", "mul": 2.3, "aoe": 1, "heal": {"p": 0.1, "all": 1}},
@@ -55,6 +55,7 @@ def sk_pot(lv):
 
 def _sk_val(d):
     dot = d["dot"]["k"] * d["dot"]["t"] * 0.55 if "dot" in d else 0
+    dot += d["summon"]["mul"] * d["summon"]["t"] if "summon" in d else 0
     return ((d.get("mul") or 0) * d.get("hits", 1) + dot + (d.get("ign") or 0) * 0.25) / max(1, d["cd"])
 
 
@@ -101,7 +102,7 @@ def _hit(rng, atk, df, ignore=False):
 
 def new_unit(p):
     u = {**p}
-    u.update(cur=u["hp"], sh=0, shT=0, dr=0.0, drT=0, bfA=0.0, bfC=0.0, bfT=0, th=0.0, thT=0, hb=0.0, hbT=0, stun=0,
+    u.update(cur=u["hp"], sh=0, shT=0, dr=0.0, drT=0, bfA=0.0, bfC=0.0, bfT=0, th=0.0, thT=0, hb=0.0, hbT=0, stun=0, sumT=0, sumM=0.0,
              dots=[], cds=[0, 0, 0], dealt=0, alive=True)
     u["skl"] = norm_loadout(u)
     # Yetenekler bekleme ile başlar: ilk iki turda hiçbir yetenek kullanılamaz.
@@ -279,6 +280,10 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
             a["bfC"] = b.get("crit", 0) * pp
             a["bfT"] = b["t"]
         act["bf"] = [a["i"] for a in (al if b.get("all") else [u])]
+    if "summon" in d:
+        u["sumT"] = d["summon"]["t"]
+        u["sumM"] = d["summon"]["mul"] * pot
+        act["sum"] = d["summon"]["t"]
     ls = u.get("ls", 0) / 100 + d.get("ls", 0)
     if ls and tot_all:
         u["cur"] = min(u["hp"], u["cur"] + round(tot_all * ls))
@@ -341,12 +346,17 @@ def duel(a, b, seed=None, max_turns=30):
                 continue
             ch = choose_skill(P, [P], [Q], Q)
             before = Q["cur"]
+            fresh = False
             if ch:
                 i, d, lv = ch
                 P["cds"][i] = d["cd"]
                 cast(rng, P, d, lv, [P], [Q], Q)
+                fresh = "summon" in d
             else:
                 basic(rng, P, Q)
+            if P["sumT"] > 0 and not fresh and Q["cur"] > 0:
+                summon_hit(rng, P, Q)
+                P["sumT"] -= 1
             lost = before - Q["cur"]
             if lost > 0 and Q["thT"] > 0 and Q["th"] > 0:
                 P["cur"] = max(0, P["cur"] - round(lost * Q["th"]))
@@ -364,161 +374,308 @@ def duel(a, b, seed=None, max_turns=30):
     return {"win": win, "t": t, "pa": round(fa * 100), "pb": round(fb * 100)}
 
 
-def run(players, boss, *, max_turns=40, enrage=None, special_every=3, rocks=3, summon_n=2, minion=None, seed=None):
-    """players: [{n,c,sk,l,hp,atk,def,crit,block,cd,ls,skl}]  boss: {key,name,lv,hp,atk,def,crit,ab:[...]}"""
+BOSS_AB = ("kaya", "cagir", "nefes", "zehir", "sarsinti", "ezme", "ates", "buz", "yildirim", "meteor", "kan", "lanet", "kukreme", "kalkan")
+
+
+def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
+    """Aşamalı savaş.
+    players: [{n,c,sk,l,hp,atk,def,crit,block,cd,ls,skl}]
+    stages: [{kind:'wave'|'boss', boss:{key,name,lv,hp,atk,def,crit,ab}, mob:{key,name,hp,atk,def}|None,
+              total:int, active:int, special_every:int, enrage:int|None, rocks:int, summon_n:int}]
+    Aşama içinde: en fazla `active` yaratık sahada; ölenlerin yerine havuzdan yenisi gelir.
+    Aşama; mini boss/boss ve tüm yaratıklar ölünce biter. Kahramanlar canlarını korur, aşama arasında az iyileşir."""
     rng = random.Random(seed)
     P = []
-    # Muhafız en önde: sıralama (ön safa en yakın = listenin başı)
     for idx, p in enumerate(players):
         u = new_unit(p)
         u["i"] = idx
         P.append(u)
-    B = {**boss, "cur": boss["hp"], "id": "b", "stun": 0, "stun_im": 0, "dots": [], "boss": 1}
-    M = []
     mid = [0]
     turns = []
     win = False
     t = 0
     alive = lambda: [i for i, p in enumerate(P) if p["alive"]]
-    for t in range(1, max_turns + 1):
-        acts = []
-        # --- zamanla hasar (yanma / zehir) ---
-        for e in [B] + [m for m in M if m["cur"] > 0]:
-            if e["dots"] and e["cur"] > 0:
-                tick = sum(x["d"] for x in e["dots"])
-                kind = e["dots"][-1]["kind"]
-                e["cur"] = max(0, e["cur"] - tick)
-                for x in e["dots"]:
-                    x["left"] -= 1
-                e["dots"] = [x for x in e["dots"] if x["left"] > 0]
-                acts.append({"a": "d", "tg": e["id"], "d": tick, "thp": e["cur"], "k": kind})
-        if B["cur"] <= 0:
-            win = True
-            turns.append({"t": t, "acts": acts})
-            break
-        # --- oyuncular ---
-        for i, p in enumerate(P):
-            if not p["alive"] or B["cur"] <= 0:
-                continue
-            decay(p)
-            if p["stun"] > 0:
-                p["stun"] -= 1
-                continue
-            live_m = [m for m in M if m["cur"] > 0]
-            tgt = rng.choice(live_m) if live_m and rng.random() < 0.65 else B
-            enemies = [B] + live_m
-            allies = [q for q in P if q["alive"]]
-            ch = choose_skill(p, allies, enemies, tgt)
-            if ch:
-                si, d, lv = ch
-                p["cds"][si] = d["cd"]
-                a, tot = cast(rng, p, d, lv, allies, enemies, tgt)
-                a.update({"a": "p", "i": i, "sk": 1})
-                if "h" not in a:
-                    a["h"] = []
-                    a["tg"] = tgt["id"]
-                    a["thp"] = tgt["cur"]
-            else:
-                h = basic(rng, p, tgt)
-                a = {"a": "p", "i": i, "tg": tgt["id"], "h": [h], "thp": tgt["cur"], "php": p["cur"]}
-            if tgt is not B and tgt["cur"] <= 0:
-                pass
-            acts.append(a)
-        if B["cur"] <= 0:
-            win = True
-            turns.append({"t": t, "acts": acts})
-            break
-        mult = 1.0
-        if enrage and t > enrage:
-            mult = 1 + 0.22 * (t - enrage)
-        rfl = []
+    st_out = []
+    for si, st in enumerate(stages):
+        bo, mo = st["boss"], st.get("mob")
+        st_out.append({"n": si + 1, "kind": st.get("kind", "boss"), "total": st.get("total", 0),
+                       "boss": {"key": bo["key"], "name": bo["name"], "lv": bo["lv"], "hp": bo["hp"], "ab": bo.get("ab", [])},
+                       "mob": {"key": mo["key"], "name": mo["name"], "hp": mo["hp"]} if mo else None})
+    reached = 0
+    B = None
+    for si, st in enumerate(stages):
+        reached = si
+        bo, mo = st["boss"], st.get("mob")
+        B = {**bo, "cur": bo["hp"], "id": "b", "stun": 0, "stun_im": 0, "dots": [], "boss": 1, "sh": 0, "shT": 0, "dr": 0}
+        M = []
+        pool = [st.get("total", 0)]
+        active = st.get("active", 4)
+        se = st.get("special_every", 3)
+        enrage = st.get("enrage")
+        st_t = 0
 
-        def strike(j, atk_mul, src, ign_guard=False):
-            q = P[j]
-            d = _hit(rng, src["atk"] * atk_mul * mult, q["def"])
-            if rng.random() * 100 < src.get("crit", 8):
-                d *= 1.5
-            d, bl, ab = take(rng, q, d, can_block=not ign_guard)
-            if q["cur"] <= 0:
-                q["alive"] = False
-            if q["thT"] > 0 and q["th"] > 0 and d > 0:
-                rf = round((d + ab) * q["th"])
-                src["cur"] = max(0, src["cur"] - rf)
-                rfl.append([src["id"], rf, src["cur"]])
-            return [j, d, bl, q["cur"], ab]
+        def spawn(nmax):
+            sp = []
+            while pool[0] > 0 and len([m for m in M if m["cur"] > 0]) < nmax:
+                pool[0] -= 1
+                mid[0] += 1
+                mm = {"id": mid[0], "hp": mo["hp"], "cur": mo["hp"], "atk": mo["atk"], "def": mo["def"], "stun": 0, "dots": [], "crit": 8, "sh": 0, "dr": 0}
+                M.append(mm)
+                sp.append([mm["id"], mm["hp"]])
+            return sp
 
-        # --- yardımcılar ---
-        for m in M:
-            if m["cur"] <= 0 or not alive():
-                continue
-            if m["stun"] > 0:
-                m["stun"] -= 1
-                acts.append({"a": "m", "id": m["id"], "st": 1})
-                continue
-            j = rng.choice(alive())
-            acts.append({"a": "m", "id": m["id"], "x": strike(j, 1.0, m)})
-        # --- boss ---
-        al = alive()
-        B["stun_im"] = max(0, B["stun_im"] - 1)
-        if al:
-            act = {"a": "b"}
-            if B["stun"] > 0:
-                B["stun"] -= 1
-                act["k"] = "stun"
-                act["x"] = []
-            else:
-                if enrage and t == enrage + 1:
-                    act["en"] = 1
-                if t % special_every == 0 and B.get("ab"):
-                    k = B["ab"][(t // special_every - 1) % len(B["ab"])]
-                    if k == "cagir" and len([m for m in M if m["cur"] > 0]) >= summon_n:
-                        k = "kaya"
-                    act["k"] = k
-                    if k == "kaya":
-                        tg = rng.sample(al, min(len(al), rocks))
-                        act["x"] = [strike(j, 1.45, B) for j in tg]
-                    elif k == "cagir":
-                        sp = []
-                        for _ in range(summon_n - len([m for m in M if m["cur"] > 0])):
-                            mid[0] += 1
-                            mm = {"id": mid[0], "hp": minion["hp"], "cur": minion["hp"], "atk": minion["atk"], "def": minion["def"], "stun": 0, "dots": [], "crit": 8}
-                            M.append(mm)
-                            sp.append([mm["id"], mm["hp"]])
-                        act["sp"] = sp
-                        act["x"] = []
-                    elif k in ("nefes", "zehir"):
-                        act["x"] = [strike(j, 0.8, B) for j in al]
-                    elif k == "sarsinti":
-                        act["x"] = [strike(j, 0.6, B, True) for j in al]
-                    elif k == "ezme":
-                        j = max(al, key=lambda x: P[x]["dealt"])
-                        act["x"] = [strike(j, 2.6, B)]
+        cleared = False
+        while st_t < stage_turns:
+            st_t += 1
+            t += 1
+            acts = []
+            if st_t == 1:
+                acts.append({"a": "st", "s": si})
+            if mo and pool[0] > 0:
+                sp = spawn(active)
+                if sp:
+                    acts.append({"a": "w", "sp": sp})
+            # --- düşmanlarda zamanla hasar ---
+            for e in [B] + [m for m in M if m["cur"] > 0]:
+                if e["dots"] and e["cur"] > 0:
+                    tick = sum(x["d"] for x in e["dots"])
+                    kind = e["dots"][-1]["kind"]
+                    e["cur"] = max(0, e["cur"] - tick)
+                    for x in e["dots"]:
+                        x["left"] -= 1
+                    e["dots"] = [x for x in e["dots"] if x["left"] > 0]
+                    acts.append({"a": "d", "tg": e["id"], "d": tick, "thp": e["cur"], "k": kind})
+            done = lambda: B["cur"] <= 0 and pool[0] <= 0 and not [m for m in M if m["cur"] > 0]
+            if not done():
+                # --- kahramanlar ---
+                for i, p in enumerate(P):
+                    if not p["alive"] or done():
+                        continue
+                    if p["dots"]:
+                        tick = sum(x["d"] for x in p["dots"])
+                        kind = p["dots"][-1]["kind"]
+                        p["cur"] = max(0, p["cur"] - tick)
+                        for x in p["dots"]:
+                            x["left"] -= 1
+                        p["dots"] = [x for x in p["dots"] if x["left"] > 0]
+                        acts.append({"a": "pd", "i": i, "d": tick, "php": p["cur"], "k": kind})
+                        if p["cur"] <= 0:
+                            p["alive"] = False
+                            p["sumT"] = 0
+                            continue
+                    decay(p)
+                    if p["stun"] > 0:
+                        p["stun"] -= 1
+                        acts.append({"a": "ps", "i": i})
+                        continue
+                    live_m = [m for m in M if m["cur"] > 0]
+                    if B["cur"] <= 0 and not live_m:
+                        break
+                    if B["cur"] <= 0:
+                        tgt = rng.choice(live_m)
+                    else:
+                        tgt = rng.choice(live_m) if live_m and rng.random() < 0.7 else B
+                    enemies = ([B] if B["cur"] > 0 else []) + live_m
+                    allies = [q for q in P if q["alive"]]
+                    ch = choose_skill(p, allies, enemies, tgt)
+                    fresh = False
+                    if ch:
+                        k_, d, lv = ch
+                        p["cds"][k_] = d["cd"]
+                        a, tot = cast(rng, p, d, lv, allies, enemies, tgt)
+                        a.update({"a": "p", "i": i, "sk": 1})
+                        fresh = "summon" in d
+                        if "h" not in a:
+                            a["h"] = []
+                            a["tg"] = tgt["id"]
+                            a["thp"] = tgt["cur"]
+                    else:
+                        h = basic(rng, p, tgt)
+                        a = {"a": "p", "i": i, "tg": tgt["id"], "h": [h], "thp": tgt["cur"], "php": p["cur"]}
+                    if p.get("sumT", 0) > 0 and not fresh:
+                        cand = [e for e in enemies if e["cur"] > 0]
+                        if cand:
+                            st_ = tgt if tgt["cur"] > 0 else rng.choice(cand)
+                            a["sm"] = summon_hit(rng, p, st_)
+                        p["sumT"] -= 1
+                    acts.append(a)
+            if done():
+                turns.append({"t": t, "s": si, "ml": 0, "acts": acts})
+                cleared = True
+                break
+            mult = 1.0
+            if enrage and st_t > enrage:
+                mult = 1 + 0.25 * (st_t - enrage)
+            rfl = []
+
+            def strike(j, atk_mul, src, ign_guard=False):
+                q = P[j]
+                d = _hit(rng, src["atk"] * atk_mul * mult, q["def"])
+                if rng.random() * 100 < src.get("crit", 8):
+                    d *= 1.5
+                d, bl, ab = take(rng, q, d, can_block=not ign_guard)
+                if q["cur"] <= 0:
+                    q["alive"] = False
+                    q["sumT"] = 0
+                if q["thT"] > 0 and q["th"] > 0 and d > 0:
+                    rf = round((d + ab) * q["th"])
+                    src["cur"] = max(0, src["cur"] - rf)
+                    rfl.append([src["id"], rf, src["cur"]])
+                return [j, d, bl, q["cur"], ab]
+
+            def pick_tank(al):
+                tanks = [j for j in al if P[j]["c"] == "muhafiz"]
+                return rng.choice(tanks) if tanks and rng.random() < 0.6 else rng.choice(al)
+
+            # --- yaratıklar ---
+            for m in M:
+                if m["cur"] <= 0 or not alive():
+                    continue
+                if m["stun"] > 0:
+                    m["stun"] -= 1
+                    acts.append({"a": "m", "id": m["id"], "st": 1})
+                    continue
+                acts.append({"a": "m", "id": m["id"], "x": strike(pick_tank(alive()) if rng.random() < 0.5 else rng.choice(alive()), 1.0, m)})
+            # --- boss / mini boss ---
+            al = alive()
+            B["stun_im"] = max(0, B["stun_im"] - 1)
+            if B["shT"] > 0:
+                B["shT"] -= 1
+                if B["shT"] <= 0:
+                    B["sh"] = 0
+            if al and B["cur"] > 0:
+                act = {"a": "b"}
+                if B["stun"] > 0:
+                    B["stun"] -= 1
+                    act["k"] = "stun"
+                    act["x"] = []
                 else:
-                    tanks = [j for j in al if P[j]["c"] == "muhafiz"]
-                    j = rng.choice(tanks) if tanks and rng.random() < 0.6 else rng.choice(al)
-                    act["k"] = "hit"
-                    act["x"] = [strike(j, 1.0, B)]
-            if rfl:
-                act["rf"] = rfl
-            acts.append(act)
-        elif rfl:
-            acts.append({"a": "b", "k": "hit", "x": [], "rf": rfl})
-        M = [m for m in M if m["cur"] > 0]
-        turns.append({"t": t, "acts": acts})
-        if B["cur"] <= 0:
+                    if enrage and st_t == enrage + 1:
+                        act["en"] = 1
+                    ab = B.get("ab") or []
+                    if st_t % se == 0 and ab:
+                        k = ab[(st_t // se - 1) % len(ab)]
+                        live_n = len([m for m in M if m["cur"] > 0])
+                        if k == "cagir" and (not mo or live_n >= st.get("summon_n", 2)):
+                            k = "ates"
+                        if k == "kalkan" and B["sh"] > 0:
+                            k = "buz"
+                        act["k"] = k
+                        x = []
+                        if k == "kaya":
+                            x = [strike(j, 1.45, B) for j in rng.sample(al, min(len(al), st.get("rocks", 2)))]
+                        elif k == "cagir":
+                            pool[0] += st.get("summon_n", 2) - live_n
+                            act["sp"] = spawn(st.get("summon_n", 2))
+                        elif k == "nefes":
+                            x = [strike(j, 0.8, B) for j in al]
+                            for j in al:
+                                if P[j]["alive"]:
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.12 * mult)), 2, "burn")
+                        elif k == "zehir":
+                            x = [strike(j, 0.6, B) for j in al]
+                            for j in al:
+                                if P[j]["alive"]:
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.14 * mult)), 3, "poison")
+                        elif k == "sarsinti":
+                            x = [strike(j, 0.6, B, True) for j in al]
+                        elif k == "ezme":
+                            x = [strike(max(al, key=lambda z: P[z]["dealt"]), 2.6, B)]
+                        elif k == "ates":
+                            j = rng.choice(al)
+                            x = [strike(j, 2.0, B)]
+                            if P[j]["alive"]:
+                                _add_dot(P[j], max(1, round(B["atk"] * 0.25 * mult)), 3, "burn")
+                        elif k == "buz":
+                            tg = rng.sample(al, min(len(al), 2 if len(al) >= 3 else 1))
+                            x = [strike(j, 1.25, B) for j in tg]
+                            fz = []
+                            for j in tg:
+                                if P[j]["alive"]:
+                                    P[j]["stun"] = max(P[j]["stun"], 1)
+                                    fz.append(j)
+                            act["fz"] = fz
+                        elif k == "yildirim":
+                            tg = rng.sample(al, min(len(al), 4))
+                            x = [strike(j, 1.15 - 0.12 * n_, B) for n_, j in enumerate(tg)]
+                        elif k == "meteor":
+                            x = [strike(j, 1.0, B, True) for j in al]
+                        elif k == "kan":
+                            j = max(al, key=lambda z: P[z]["cur"] / P[z]["hp"])
+                            x = [strike(j, 1.7, B)]
+                            hl = round(x[0][1] * 0.6)
+                            B["cur"] = min(B["hp"], B["cur"] + hl)
+                            act["bh"] = [hl, B["cur"]]
+                        elif k == "lanet":
+                            x = [strike(j, 0.3, B, True) for j in al]
+                            for j in al:
+                                if P[j]["alive"]:
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.2 * mult)), 4, "curse")
+                        elif k == "kukreme":
+                            for j in al:
+                                P[j]["sh"] = P[j]["shT"] = 0
+                                P[j]["dr"] = P[j]["drT"] = 0
+                            x = [strike(j, 0.55, B) for j in al]
+                        elif k == "kalkan":
+                            B["sh"] = round(B["hp"] * 0.08)
+                            B["shT"] = 3
+                            act["bs"] = B["sh"]
+                        act["x"] = x
+                    else:
+                        act["k"] = "hit"
+                        act["x"] = [strike(pick_tank(al), 1.0, B)]
+                if rfl:
+                    act["rf"] = rfl
+                acts.append(act)
+            elif rfl:
+                acts.append({"a": "b", "k": "hit", "x": [], "rf": rfl})
+            M = [m for m in M if m["cur"] > 0]
+            ml = pool[0] + len(M)
+            turns.append({"t": t, "s": si, "ml": ml, "acts": acts})
+            if done():
+                cleared = True
+                break
+            if not alive():
+                break
+        if not cleared:
+            break
+        if si == len(stages) - 1:
             win = True
             break
-        if not alive():
-            break
+        # --- aşama arası dinlenme ---
+        hl = []
+        for p in P:
+            if p["alive"]:
+                amt = round(p["hp"] * rest)
+                p["cur"] = min(p["hp"], p["cur"] + amt)
+                p["dots"] = []
+                hl.append([p["i"], amt, p["cur"]])
+        turns[-1]["acts"].append({"a": "r", "hl": hl})
     out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0)} for p in P]
+    last = stages[-1]
+    fb = last["boss"]
     return {
         "players": out_p,
-        "boss": {"key": B["key"], "name": B["name"], "lv": B["lv"], "hp": B["hp"], "end": B["cur"]},
-        "minion": {"key": minion["key"], "name": minion["name"], "hp": minion["hp"]} if minion else None,
+        "stages": st_out,
+        "reached": reached + 1,
+        "boss": {"key": fb["key"], "name": fb["name"], "lv": fb["lv"], "hp": fb["hp"], "end": B["cur"] if reached == len(stages) - 1 else fb["hp"]},
+        "minion": {"key": last["mob"]["key"], "name": last["mob"]["name"], "hp": last["mob"]["hp"]} if last.get("mob") else None,
         "turns": turns,
         "win": win,
         "nt": t,
     }
+
+
+def summon_hit(rng, u, e):
+    """Ruh Savaşçısı darbesi: [hedef, hasar, kalan can]."""
+    x = _hit(rng, u["atk"] * (1 + u["bfA"]) * u.get("sumM", 0), e["def"] * 0.8)
+    if rng.random() * 100 < u["crit"]:
+        x *= 1 + u["cd"] / 100
+    x, _ = _absorb(e, x)
+    x = round(x)
+    e["cur"] = max(0, e["cur"] - x)
+    u["dealt"] += x
+    return [e["id"], x, e["cur"]]
 
 
 def player_from_meta(m):
@@ -532,57 +689,118 @@ def player_from_meta(m):
 
 
 # ---------------- içerik tanımları ----------------
+MOB_NAME = {"haydut": "Yol Haydudu", "domuz": "Yaban Domuzu", "kurt": "Boz Kurt", "tazi": "Kara Tazı", "orumcek": "Gölge Örümcek",
+            "buzkurdu": "Buz Kurdu", "kartal": "Dağ Kartalı", "golem": "Taş Golem", "sovalye": "Lanetli Şövalye", "iblis": "Kızıl İblis",
+            "akrep": "Kum Akrebi", "mumya": "Mumya Muhafız", "kertenkele": "Kertenkele Savaşçı", "bocek": "Zehir Böceği",
+            "cehennemkurdu": "Cehennem Kurdu", "gokmuhafiz": "Gök Muhafızı", "ork": "Ork Akıncısı", "trol": "Orman Trolü", "kurtadam": "Kurtadam"}
+MINI_NAME = {"ork": "Ork Savaş Beyi", "kurtadam": "Kurtadam Reisi", "trol": "Yaşlı Trol", "gulyabani": "Gulyabani", "golem": "Kadim Golem",
+             "dagdevi": "Dağ Devi", "sovalye": "Ölüm Şövalyesi", "iblis": "İblis Komutanı", "mumya": "Mumya Rahip", "cin": "Çöl Cini",
+             "lavelem": "Lav Elementali", "cehennemkurdu": "Cehennem Alfası", "akrep": "Dev Akrep", "kertenkele": "Kertenkele Şefi",
+             "bocek": "Böcek Kraliçesi", "kartal": "Fırtına Kartalı", "gokmuhafiz": "Gök Komutanı", "tepegoz": "Genç Tepegöz",
+             "albasti": "Cadı Çırağı", "karabas": "Haydut Yüzbaşısı", "hidra": "Hidra Yavrusu", "orumcek": "Örümcek Ana", "buzkurdu": "Ayaz Alfası"}
+MINI_AB = ["ates", "buz", "kaya", "yildirim", "zehir", "kukreme", "kan", "lanet", "sarsinti", "kalkan", "meteor"]
+
 DUNGEONS = [
-    {"id": "dg10", "k": 1.883, "lv": 10, "name": "Haydut İni", "zone": "ova", "boss": "karabas", "bname": "Haydut Reisi Karabaş", "min": "haydut", "mname": "Yol Haydudu", "ab": ["cagir", "kaya", "ezme"]},
-    {"id": "dg20", "k": 2.207, "lv": 20, "name": "Cadı Ormanı", "zone": "orman", "boss": "albasti", "bname": "Cadı Albastı", "min": "orumcek", "mname": "Gölge Örümcek", "ab": ["cagir", "zehir", "kaya"]},
-    {"id": "dg30", "k": 2.19, "lv": 30, "name": "Buz Mağarası", "zone": "dag", "boss": "akejder", "bname": "Ak Ejder", "min": "buzkurdu", "mname": "Buz Kurdu", "ab": ["nefes", "cagir", "ezme"]},
-    {"id": "dg40", "k": 2.162, "lv": 40, "name": "Kül Kalesi Zindanı", "zone": "kale", "boss": "kizilcan", "bname": "Ateş Lordu Kızılcan", "min": "sovalye", "mname": "Lanetli Şövalye", "ab": ["nefes", "cagir", "kaya"]},
-    {"id": "dg50", "k": 1.963, "lv": 50, "name": "Şahmaran Tapınağı", "zone": "col", "boss": "sahmaran", "bname": "Yılanlar Kraliçesi Şahmaran", "min": "akrep", "mname": "Kum Akrebi", "ab": ["zehir", "cagir", "ezme"]},
-    {"id": "dg60", "k": 2.183, "lv": 60, "name": "Hidra Bataklığı", "zone": "bataklik", "boss": "hidra", "bname": "Yedi Başlı Hidra", "min": "kertenkele", "mname": "Kertenkele Savaşçı", "ab": ["zehir", "kaya", "cagir"]},
-    {"id": "dg70", "k": 2.285, "lv": 70, "name": "Erlik'in Tahtı", "zone": "lav", "boss": "erlik", "bname": "Yeraltı Hükümdarı Erlik Han", "min": "iblis", "mname": "Kızıl İblis", "ab": ["nefes", "cagir", "sarsinti"]},
-    {"id": "dg80", "k": 2.285, "lv": 80, "name": "Gök Tapınağı", "zone": "gok", "boss": "aybars", "bname": "Kadim Gök Ejderi Aybars", "min": "gokmuhafiz", "mname": "Gök Muhafızı", "ab": ["sarsinti", "cagir", "nefes", "ezme"]},
+    {"id": "dg10", "k": 1.0, "lv": 10, "name": "Haydut İni", "zone": "ova", "boss": "karabas", "bname": "Haydut Reisi Karabaş", "min": "haydut", "mname": "Yol Haydudu",
+     "mobs": ["haydut", "domuz", "kurt", "haydut"], "minis": ["ork", "kurtadam", "trol", "gulyabani"], "ab": ["ates", "cagir", "buz", "kaya", "ezme", "kukreme"]},
+    {"id": "dg20", "k": 1.0, "lv": 20, "name": "Cadı Ormanı", "zone": "orman", "boss": "albasti", "bname": "Cadı Albastı", "min": "orumcek", "mname": "Gölge Örümcek",
+     "mobs": ["orumcek", "kurt", "tazi", "orumcek"], "minis": ["gulyabani", "trol", "kurtadam", "orumcek"], "ab": ["lanet", "buz", "cagir", "ates", "zehir", "kan"]},
+    {"id": "dg30", "k": 1.0, "lv": 30, "name": "Buz Mağarası", "zone": "dag", "boss": "akejder", "bname": "Ak Ejder", "min": "buzkurdu", "mname": "Buz Kurdu",
+     "mobs": ["buzkurdu", "kartal", "golem", "buzkurdu"], "minis": ["buzkurdu", "golem", "dagdevi", "kartal"], "ab": ["buz", "nefes", "cagir", "yildirim", "ezme", "kalkan"]},
+    {"id": "dg40", "k": 1.0, "lv": 40, "name": "Kül Kalesi Zindanı", "zone": "kale", "boss": "kizilcan", "bname": "Ateş Lordu Kızılcan", "min": "sovalye", "mname": "Lanetli Şövalye",
+     "mobs": ["sovalye", "iblis", "haydut", "sovalye"], "minis": ["sovalye", "iblis", "golem", "lavelem"], "ab": ["ates", "meteor", "cagir", "buz", "nefes", "kukreme"]},
+    {"id": "dg50", "k": 1.0, "lv": 50, "name": "Şahmaran Tapınağı", "zone": "col", "boss": "sahmaran", "bname": "Yılanlar Kraliçesi Şahmaran", "min": "akrep", "mname": "Kum Akrebi",
+     "mobs": ["akrep", "mumya", "kertenkele", "akrep"], "minis": ["akrep", "mumya", "cin", "kertenkele"], "ab": ["zehir", "buz", "cagir", "kan", "ates", "lanet"]},
+    {"id": "dg60", "k": 1.0, "lv": 60, "name": "Hidra Bataklığı", "zone": "bataklik", "boss": "hidra", "bname": "Yedi Başlı Hidra", "min": "kertenkele", "mname": "Kertenkele Savaşçı",
+     "mobs": ["kertenkele", "bocek", "orumcek", "kertenkele"], "minis": ["kertenkele", "bocek", "trol", "hidra"], "ab": ["zehir", "ates", "cagir", "buz", "kaya", "kan", "meteor"]},
+    {"id": "dg70", "k": 1.0, "lv": 70, "name": "Erlik'in Tahtı", "zone": "lav", "boss": "erlik", "bname": "Yeraltı Hükümdarı Erlik Han", "min": "iblis", "mname": "Kızıl İblis",
+     "mobs": ["iblis", "cehennemkurdu", "sovalye", "iblis"], "minis": ["iblis", "cehennemkurdu", "lavelem", "sovalye"], "ab": ["lanet", "ates", "cagir", "meteor", "buz", "sarsinti", "kan"]},
+    {"id": "dg80", "k": 1.0, "lv": 80, "name": "Gök Tapınağı", "zone": "gok", "boss": "aybars", "bname": "Kadim Gök Ejderi Aybars", "min": "gokmuhafiz", "mname": "Gök Muhafızı",
+     "mobs": ["gokmuhafiz", "kartal", "golem", "gokmuhafiz"], "minis": ["gokmuhafiz", "kartal", "dagdevi", "cin"], "ab": ["yildirim", "buz", "cagir", "meteor", "ates", "nefes", "kukreme", "ezme"]},
 ]
 DG = {d["id"]: d for d in DUNGEONS}
 
 RAIDS = [
-    {"tier": 1, "k": 2.02, "glv": 1, "lv": 20, "name": "Tepegöz", "boss": "tepegoz", "min": "trol", "mname": "Orman Trolü", "zone": "orman", "ab": ["kaya", "cagir", "sarsinti"]},
-    {"tier": 2, "k": 1.731, "glv": 3, "lv": 40, "name": "Dağ Devi Hükümdarı", "boss": "dagdevi", "min": "golem", "mname": "Taş Golem", "zone": "dag", "ab": ["kaya", "sarsinti", "cagir", "ezme"]},
-    {"tier": 3, "k": 1.798, "glv": 5, "lv": 50, "name": "Lav Titanı", "boss": "lavelem", "min": "cehennemkurdu", "mname": "Cehennem Kurdu", "zone": "lav", "ab": ["nefes", "cagir", "kaya", "ezme"]},
-    {"tier": 4, "k": 1.72, "glv": 7, "lv": 60, "name": "Çöl Cinleri Sultanı", "boss": "cin", "min": "mumya", "mname": "Mumya Muhafız", "zone": "col", "ab": ["zehir", "cagir", "sarsinti", "ezme"]},
-    {"tier": 5, "k": 1.703, "glv": 9, "lv": 80, "name": "Kara Hidra Ana", "boss": "hidra", "min": "bocek", "mname": "Zehir Böceği", "zone": "bataklik", "ab": ["zehir", "cagir", "kaya", "nefes", "ezme"]},
+    {"tier": 1, "k": 1.0, "glv": 1, "lv": 20, "name": "Tepegöz", "boss": "tepegoz", "min": "trol", "mname": "Orman Trolü", "zone": "orman",
+     "mobs": ["trol", "kurt", "orumcek", "kurtadam", "tazi"], "minis": ["trol", "kurtadam", "gulyabani", "ork", "orumcek", "golem", "albasti", "karabas", "tepegoz"],
+     "ab": ["kaya", "buz", "cagir", "ates", "sarsinti", "kukreme", "ezme"]},
+    {"tier": 2, "k": 1.0, "glv": 3, "lv": 40, "name": "Dağ Devi Hükümdarı", "boss": "dagdevi", "min": "golem", "mname": "Taş Golem", "zone": "dag",
+     "mobs": ["golem", "buzkurdu", "kartal", "ork", "kurtadam"], "minis": ["golem", "buzkurdu", "kartal", "trol", "ork", "kurtadam", "dagdevi", "sovalye", "gulyabani"],
+     "ab": ["kaya", "sarsinti", "buz", "cagir", "ates", "kalkan", "ezme"]},
+    {"tier": 3, "k": 1.0, "glv": 5, "lv": 50, "name": "Lav Titanı", "boss": "lavelem", "min": "cehennemkurdu", "mname": "Cehennem Kurdu", "zone": "lav",
+     "mobs": ["cehennemkurdu", "iblis", "sovalye", "golem", "iblis"], "minis": ["cehennemkurdu", "iblis", "sovalye", "golem", "lavelem", "trol", "ork", "kurtadam", "dagdevi"],
+     "ab": ["meteor", "ates", "cagir", "buz", "nefes", "kaya", "ezme"]},
+    {"tier": 4, "k": 1.0, "glv": 7, "lv": 60, "name": "Çöl Cinleri Sultanı", "boss": "cin", "min": "mumya", "mname": "Mumya Muhafız", "zone": "col",
+     "mobs": ["mumya", "akrep", "kertenkele", "bocek", "akrep"], "minis": ["mumya", "akrep", "kertenkele", "bocek", "cin", "golem", "sovalye", "iblis", "lavelem"],
+     "ab": ["lanet", "buz", "cagir", "zehir", "ates", "kan", "yildirim", "ezme"]},
+    {"tier": 5, "k": 1.0, "glv": 9, "lv": 80, "name": "Kara Hidra Ana", "boss": "hidra", "min": "bocek", "mname": "Zehir Böceği", "zone": "bataklik",
+     "mobs": ["bocek", "kertenkele", "orumcek", "gokmuhafiz", "iblis"], "minis": ["bocek", "kertenkele", "orumcek", "gokmuhafiz", "iblis", "cehennemkurdu", "cin", "lavelem", "hidra"],
+     "ab": ["zehir", "ates", "cagir", "buz", "meteor", "kan", "lanet", "kukreme", "ezme"]},
 ]
 RAID = {r["tier"]: r for r in RAIDS}
 
 WBS = [
-    {"key": "wb", "name": "Kızıl Taç Kralı", "min": "iblis", "mname": "Taç Muhafızı", "ab": ["kaya", "cagir", "nefes", "ezme"], "bg": "wb"},
-    {"key": "wb_buz", "name": "Buz Ejderi Ayazhan", "min": "buzkurdu", "mname": "Ayaz Kurdu", "ab": ["nefes", "kaya", "cagir", "sarsinti"], "bg": "dag"},
-    {"key": "wb_kurt", "name": "Kurt Han Börühan", "min": "kurtadam", "mname": "Börü Akıncısı", "ab": ["cagir", "ezme", "sarsinti", "zehir"], "bg": "orman"},
-    {"key": "wb_kartal", "name": "Fırtına Kartalı Tuğrul", "min": "kartal", "mname": "Fırtına Yavrusu", "ab": ["nefes", "cagir", "kaya", "ezme"], "bg": "gok"},
-    {"key": "wb_alaz", "name": "Lav Devi Alaz", "min": "cehennemkurdu", "mname": "Kor Tazısı", "ab": ["kaya", "sarsinti", "nefes", "cagir"], "bg": "lav"},
+    {"key": "wb", "name": "Kızıl Taç Kralı", "min": "iblis", "mname": "Taç Muhafızı", "ab": ["ates", "kaya", "cagir", "buz", "kan", "meteor", "ezme"], "bg": "wb"},
+    {"key": "wb_buz", "name": "Buz Ejderi Ayazhan", "min": "buzkurdu", "mname": "Ayaz Kurdu", "ab": ["buz", "nefes", "cagir", "yildirim", "buz", "kalkan", "sarsinti"], "bg": "dag"},
+    {"key": "wb_kurt", "name": "Kurt Han Börühan", "min": "kurtadam", "mname": "Börü Akıncısı", "ab": ["kukreme", "cagir", "ates", "buz", "kan", "ezme", "sarsinti"], "bg": "orman"},
+    {"key": "wb_kartal", "name": "Fırtına Kartalı Tuğrul", "min": "kartal", "mname": "Fırtına Yavrusu", "ab": ["yildirim", "cagir", "buz", "ates", "meteor", "kaya"], "bg": "gok"},
+    {"key": "wb_alaz", "name": "Lav Devi Alaz", "min": "cehennemkurdu", "mname": "Kor Tazısı", "ab": ["meteor", "ates", "cagir", "buz", "lanet", "sarsinti", "nefes"], "bg": "lav"},
 ]
 WBK = {b["key"]: b for b in WBS}
 WB = WBS[0]
 
+# Zorluk ayarları (oyuncu gücü testleriyle ayarlandı)
+# Düşman gücü, o seviyedeki iyi ekipmanlı bir kahramanın ortalama değerlerine (ref) göre hesaplanır;
+# böylece zorluk seviye ile orantılı artar. hp: kahraman saldırısının katı, atk: kahraman canının yüzdesi.
+DG_TUNE = {"mob_hp": 3.6, "mob_atk": 0.048, "mini_hp": 30.0, "mini_atk": 0.09, "boss_hp": 75.0, "boss_atk": 0.11}
+RAID_TUNE = {"mob_hp": 4.8, "mob_atk": 0.074, "mini_hp": 62.0, "mini_atk": 0.15, "boss_hp": 240.0, "boss_atk": 0.19}
+
+
+def ref_hero(L):
+    return {"hp": 520 + 172 * L, "atk": 95 + 27.5 * L, "def": 55 + 12.5 * L}
+
+
+def _foe(L, hp_k, atk_k):
+    r = ref_hero(L)
+    lv = 0.88 + 0.006 * min(L, 20)
+    hp_k, atk_k = hp_k * lv, atk_k * lv
+    return {"hp": round(r["atk"] * hp_k), "atk": round(r["hp"] * atk_k * (200 + r["def"]) / 200), "def": round(4 + L * 2.4)}
+
+
+def _mk_stages(c, L, nst, rng, T, active, mobs_tot=(10, 20)):
+    out = []
+    for s in range(1, nst):
+        g = 1 + 0.05 * (s - 1)  # her aşama biraz daha zor
+        mk = c["mobs"][(s - 1) % len(c["mobs"])]
+        nk = c["minis"][(s - 1) % len(c["minis"])]
+        f = _foe(L, T["mob_hp"] * g, T["mob_atk"] * g)
+        mob = {"key": mk, "name": MOB_NAME.get(mk, mk), **f}
+        abs_ = rng.sample(MINI_AB, 3)
+        if "ates" not in abs_ and "buz" not in abs_:
+            abs_[0] = rng.choice(["ates", "buz"])
+        f = _foe(L, T["mini_hp"] * g, T["mini_atk"] * g)
+        mini = {"key": nk, "name": MINI_NAME.get(nk, MOB_NAME.get(nk, nk)), "lv": L, **f, "def": round(f["def"] * 1.15), "crit": 10, "ab": abs_}
+        out.append({"kind": "wave", "boss": mini, "mob": mob, "total": rng.randint(*mobs_tot), "active": active, "special_every": 3, "enrage": 16, "rocks": 2})
+    f = _foe(L, T["mob_hp"] * 1.2, T["mob_atk"] * 1.1)
+    mob = {"key": c["min"], "name": c["mname"], **f}
+    f = _foe(L, T["boss_hp"], T["boss_atk"])
+    boss = {"key": c["boss"], "name": c.get("bname", c["name"]), "lv": L, **f, "def": round(f["def"] * 1.3), "crit": 12, "ab": c["ab"]}
+    out.append({"kind": "boss", "boss": boss, "mob": mob, "total": 0, "active": active, "summon_n": 2 if active <= 4 else 4, "special_every": 2, "enrage": 18, "rocks": 3})
+    return out
+
 
 def dungeon_fight(d, players, seed=None):
-    L = d["lv"]
-    k = d.get("k", 1.0)
-    eb = enemy_base(L)
-    mb = enemy_base(max(1, L - 2))
-    boss = {"key": d["boss"], "name": d["bname"], "lv": L, "hp": round(eb["hp"] * 9.0 * k), "atk": round(eb["atk"] * 1.7 * k), "def": round(eb["def"] * 1.2), "crit": 10, "ab": d["ab"]}
-    minion = {"key": d["min"], "name": d["mname"], "hp": round(mb["hp"] * 1.1), "atk": round(mb["atk"] * 0.7), "def": round(mb["def"])}
-    return run(players, boss, max_turns=40, enrage=26, special_every=3, rocks=2, summon_n=2, minion=minion, seed=seed)
+    rng = random.Random(repr(seed) + "st" if seed is not None else None)
+    stages = _mk_stages(d, d["lv"], 5, rng, DG_TUNE, 4)
+    return run(players, stages, stage_turns=26, seed=seed, rest=0.15)
 
 
 def raid_fight(r, players, seed=None):
-    L = r["lv"]
-    n = len(players)
-    k = r.get("k", 1.0)
-    eb = enemy_base(L)
-    mb = enemy_base(max(1, L - 3))
-    boss = {"key": r["boss"], "name": r["name"], "lv": L, "hp": round(eb["hp"] * 4.2 * (n + 1.5) * k), "atk": round(eb["atk"] * 2.0 * k), "def": round(eb["def"] * 1.3), "crit": 12, "ab": r["ab"]}
-    minion = {"key": r["min"], "name": r["mname"], "hp": round(mb["hp"] * 1.4), "atk": round(mb["atk"] * 0.8), "def": round(mb["def"])}
-    return run(players, boss, max_turns=50, enrage=32, special_every=3, rocks=min(5, max(2, n // 2)), summon_n=min(4, 1 + n // 3), minion=minion, seed=seed)
+    rng = random.Random(repr(seed) + "st" if seed is not None else None)
+    stages = _mk_stages(r, r["lv"], 10, rng, RAID_TUNE, 6)
+    for st in stages:
+        st["rocks"] = 4
+    return run(players, stages, stage_turns=28, seed=seed, rest=0.12)
 
 
 def wb_fight(players, gen, seed=None, wb=None):
@@ -590,11 +808,15 @@ def wb_fight(players, gen, seed=None, wb=None):
     n = len(players)
     L = min(85, round(0.4 * sum(p["l"] for p in players) / n + 0.6 * max(p["l"] for p in players)) + 4)
     eb = enemy_base(L)
-    # Dünya bossu pratikte yenilmez: tüm kahramanlar düşene kadar savaş sürer.
-    hp = round(sum(p["atk"] for p in players) * 60 + eb["hp"] * 20)
-    boss = {"key": WB["key"], "name": WB["name"], "lv": L, "hp": hp, "atk": round(eb["atk"] * 1.9), "def": round(eb["def"] * 1.2), "crit": 10, "ab": WB["ab"]}
+    # Dünya bossu pratikte yenilmez (can x100): tüm kahramanlar düşene kadar savaş sürer.
+    hp = round((sum(p["atk"] for p in players) * 60 + eb["hp"] * 20) * 100)
+    # Verdiği hasar katılan kahramanların gücüne ve sayısına göre artar.
+    avg_hp = sum(p["hp"] for p in players) / n
+    avg_def = sum(p["def"] for p in players) / n
+    atk = max(eb["atk"] * 1.9, avg_hp * 0.16 * (200 + avg_def) / 200) * (1 + 0.05 * (n - 1))
+    boss = {"key": WB["key"], "name": WB["name"], "lv": L, "hp": hp, "atk": round(atk), "def": round(eb["def"] * 1.2), "crit": 10, "ab": WB["ab"]}
     mb = enemy_base(max(1, L - 4))
-    minion = {"key": WB["min"], "name": WB["mname"], "hp": round(mb["hp"] * 1.2), "atk": round(mb["atk"] * 0.8), "def": round(mb["def"])}
-    return run(players, boss, max_turns=60, enrage=14, special_every=3, rocks=min(6, max(2, n // 2 + 1)), summon_n=min(4, 2 + n // 8), minion=minion, seed=seed)
-
-
+    minion = {"key": WB["min"], "name": WB["mname"], "hp": round(max(mb["hp"] * 1.2, avg_hp * 0.6)), "atk": round(atk * 0.35), "def": round(mb["def"])}
+    st = {"kind": "boss", "boss": boss, "mob": minion, "total": 0, "active": min(6, 2 + n // 6), "summon_n": min(6, 2 + n // 6),
+          "special_every": 2, "enrage": 14, "rocks": min(6, max(2, n // 2 + 1))}
+    return run(players, [st], stage_turns=60, seed=seed)
