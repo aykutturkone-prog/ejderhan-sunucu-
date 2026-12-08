@@ -221,6 +221,9 @@ def skin_ok(sk: str, username: str) -> str:
     return sk
 
 
+MOUNT_IDS = ("domuz", "ejder", "aslan", "unicorn", "kaplan")
+
+
 def clean_meta(m: dict, username: str) -> dict:
     c_cls = m.get("c") if m.get("c") in CLASSES else "muhafiz"
     num = lambda k, lo=0, hi=10**9: max(lo, min(hi, int(m.get(k) or 0)))
@@ -239,6 +242,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "wp": num("wp", 0, 15), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
+        "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
     }
 
 
@@ -275,6 +279,74 @@ def online_list():
         m = json.loads(r["meta"] or "{}")
         out.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "kd": m.get("kd", "bozkir")})
     return out
+
+
+# ---- kasaba (çevrim içi oyuncu odaları, en fazla 50 kişi) ----
+TOWN_MAX = 50
+TOWN_CH = {}    # kullanıcı id -> kanal numarası (yapışkan)
+TOWN_BZ = {}    # kullanıcı id -> (durum, zaman): 1 savaşta, 2 meşgul
+
+
+def town_state(b, authorization):
+    u = auth(authorization)
+    try:
+        v = int(b.get("b", 0))
+    except (TypeError, ValueError):
+        v = 0
+    with LOCK:
+        if v in (1, 2):
+            TOWN_BZ[u["id"]] = (v, time.time())
+        else:
+            TOWN_BZ.pop(u["id"], None)
+    return {"ok": True}
+
+
+def town(qs, authorization):
+    u = auth(authorization)
+    now = time.time()
+    rows = q("SELECT id, username, meta FROM users WHERE last_seen > ? ORDER BY id", (now - ONLINE_SEC,))
+    with LOCK:
+        online = {r["id"]: r for r in rows}
+        for uid in [k for k in TOWN_CH if k not in online]:
+            TOWN_CH.pop(uid, None)
+        for uid in [k for k, v in TOWN_BZ.items() if now - v[1] > 150]:
+            TOWN_BZ.pop(uid, None)
+
+        def count(ch):
+            return sum(1 for c in TOWN_CH.values() if c == ch)
+
+        def free_ch():
+            ch = 1
+            while count(ch) >= TOWN_MAX:
+                ch += 1
+            return ch
+
+        # istenen kanal değişimi
+        want = 0
+        try:
+            want = int((qs.get("ch") or ["0"])[0] or 0)
+        except (TypeError, ValueError):
+            want = 0
+        mine_before = TOWN_CH.get(u["id"])
+        for uid in online:
+            if uid not in TOWN_CH:
+                TOWN_CH[uid] = free_ch()
+        if u["id"] not in TOWN_CH:
+            TOWN_CH[u["id"]] = free_ch()
+        if want >= 1 and want != TOWN_CH[u["id"]] and want <= max(TOWN_CH.values()) and count(want) < TOWN_MAX:
+            TOWN_CH[u["id"]] = want
+        my = TOWN_CH[u["id"]]
+        top = max(max(TOWN_CH.values()), 1)
+        chs = [count(c) for c in range(1, top + 1)]
+        players = []
+        for uid, r in online.items():
+            if TOWN_CH.get(uid) != my:
+                continue
+            m = json.loads(r["meta"] or "{}")
+            bz = TOWN_BZ.get(uid)
+            players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
+                            "mt": m.get("mt", ""), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
+    return {"ch": my, "chs": chs, "max": TOWN_MAX, "players": players, "now": now}
 
 
 def chat(since, authorization):
@@ -1036,6 +1108,12 @@ def clean_item(it):
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
            "efs": efs, "sockets": max(1, min(3, int(it.get("sockets", 1)))), "stones": stones}
+    try:
+        ec = max(0, min(5, int(it.get("ec", 0) or 0)))
+    except (TypeError, ValueError):
+        ec = 0
+    if ec:
+        out["ec"] = ec
     if slot == "silah":
         out["w"] = it.get("w") if it.get("w") in WEAPON_NAME else "kilic"
     return out
@@ -1458,7 +1536,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "mt")},
             "eq": eq, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -2233,6 +2311,8 @@ ROUTES = {
     ("POST", "/api/kw/vote"): lambda b, a, qs: el_vote(Obj(b, id=0), a),
     ("POST", "/api/tourn/join"): lambda b, a, qs: tourn_join(a),
     ("POST", "/api/tourn/leave"): lambda b, a, qs: tourn_leave(a),
+    ("GET", "/api/town"): lambda b, a, qs: town(qs, a),
+    ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
     ("GET", "/api/profile"): lambda b, a, qs: profile((qs.get("name") or [""])[0], a),
     ("POST", "/api/dm/send"): lambda b, a, qs: dm_send(Obj(b, to="", text=""), a),
     ("GET", "/api/dm/threads"): lambda b, a, qs: dm_threads(a),
