@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS messages (
   kingdom TEXT, text TEXT NOT NULL, sys INTEGER NOT NULL DEFAULT 0, ts REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS msg_ch ON messages(ch, id);
+CREATE TABLE IF NOT EXISTS flags (user_id INTEGER NOT NULL, ts REAL NOT NULL, what TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mail (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, ts REAL NOT NULL, kind TEXT NOT NULL,
@@ -73,7 +74,7 @@ db.commit()
 
 USER_RE = re.compile(r"^[A-Za-z0-9]{3,16}$")
 KINGDOMS = {"lejyon", "bozkir", "ejder"}
-CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai"}
+CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"}
 ONLINE_SEC = 45
 LAST_MSG = {}
 
@@ -128,10 +129,67 @@ def health():
     return {"ok": True, "t": time.time(), "yedek": yedek.status()}
 
 
+FAILS = {}
+
+
+def check_state(st):
+    """İmkânsız değerleri reddeder."""
+    def num(v, hi=10**12):
+        return v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= hi)
+    mats, bag, eq = st.get("mats") or {}, st.get("bag") or [], st.get("eq") or {}
+    ok = isinstance(mats, dict) and isinstance(bag, list) and isinstance(eq, dict)
+    ok = ok and num(st.get("gold")) and num(st.get("gems"), 10**9) and num(st.get("level"), 80) and all(num(v, 10**8) for v in mats.values())
+    for it in (bag + list(eq.values())) if ok else []:
+        if it is not None:
+            ok = ok and isinstance(it, dict) and num(it.get("plus"), 20) and num(it.get("tier"), 7) and num(it.get("rar"), 5)
+    al2 = st.get("alloc2") or {}
+    ok = ok and isinstance(al2, dict) and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in al2.values())
+    ok = ok and sum(al2.values() if isinstance(al2, dict) else [0]) <= 5 * max(0, int(st.get("level") or 1) - 1)
+    ar = st.get("arena") or {}
+    ok = ok and isinstance(ar, dict) and num(ar.get("pts"), 30000)
+    if not ok:
+        raise HTTPException(400, "Kayıt reddedildi: geçersiz değer")
+
+
+def flag_jump(uid, old, new):
+    """Şüpheli sıçramaları engellemeden kaydeder (inceleme için)."""
+    for k, lim in (("gold", 5_000_000), ("gems", 3000), ("level", 10)):
+        d = (new.get(k) or 0) - (old.get(k) or 0)
+        if d > lim:
+            q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (uid, time.time(), "%s +%d" % (k, d)), commit=True)
+
+
+def take(uid, gold=0, item=None, mat=None, n=0):
+    """Sunucudaki kayıttan altın/eşya/malzeme düşer. Yoksa işlemi reddeder. rev değişmez."""
+    with LOCK:
+        r = db.execute("SELECT state FROM saves WHERE user_id = ?", (uid,)).fetchone()
+        st = json.loads(r["state"]) if r else {}
+        found = None
+        if gold:
+            if (st.get("gold") or 0) < gold:
+                raise HTTPException(400, "Yetersiz altın")
+            st["gold"] -= gold
+        if item is not None:
+            bag = st.get("bag") or []
+            i = next((i for i, x in enumerate(bag) if x and str(x.get("id")) == str(item.get("id"))), None)
+            if i is None:
+                raise HTTPException(400, "Bu eşya çantanda yok")
+            found = bag.pop(i)
+        if mat:
+            if ((st.get("mats") or {}).get(mat) or 0) < n:
+                raise HTTPException(400, "Yetersiz malzeme")
+            st["mats"][mat] -= n
+        db.execute("UPDATE saves SET state = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), uid))
+        db.commit()
+    return found
+
+
 def register(c):
     u = c.username.strip()
     if not USER_RE.match(u):
         raise HTTPException(400, "Kullanıcı adı 3–16 karakter olmalı ve yalnızca İngilizce harf (a–z) ile rakam içermeli")
+    if u.lower().startswith("admin") or u.lower().startswith("gm"):
+        raise HTTPException(400, "Bu kullanıcı adı kullanılamaz")
     if not (6 <= len(c.password) <= 64):
         raise HTTPException(400, "Şifre 6–64 karakter olmalı")
     if q("SELECT 1 FROM users WHERE username = ?", (u,), one=True):
@@ -146,8 +204,13 @@ def register(c):
 
 
 def login(c):
+    key, now = c.username.strip().lower()[:16], time.time()
+    FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 300]
+    if len(FAILS[key]) >= 10:
+        raise HTTPException(429, "Çok fazla hatalı deneme. 5 dakika sonra tekrar dene.")
     row = q("SELECT * FROM users WHERE username = ?", (c.username.strip(),), one=True)
     if not row or not hmac.compare_digest(row["pass_hash"], hash_pw(c.password, row["salt"])):
+        FAILS[key].append(now)
         raise HTTPException(401, "Kullanıcı adı veya şifre hatalı")
     bl = sanc_left(row["id"], "ban")
     if bl:
@@ -195,7 +258,7 @@ def clean_sk3(raw, cls, level):
         except Exception:
             continue
         d = sim.SK.get(sid)
-        if not d or d["cls"] != cls or d["lv"] > level or any(sid == o[0] for o in out):
+        if not d or d["cls"] != cls or d["lv"] > level or any(sid == o[0] for o in out) or not sim._excl_ok([o[0] for o in out], d):
             continue
         lv = max(1, min(sim.SK_MAX, lv))
         if spent + (lv - 1) > max(0, level - 1):
@@ -214,14 +277,18 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan)$", sk):
         return ""
+    if sk.endswith("_kervan"):
+        ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
+        if not ur or not kv_get("kostum:%d" % ur["id"]):
+            return ""
     if sk.endswith("_hukumdar") and (kv_get("ruler") or {}).get("n") != username:
         return ""
     return sk
 
 
-MOUNT_IDS = ("domuz", "ejder", "aslan", "unicorn", "kaplan")
+MOUNT_IDS = ("domuz", "ejder", "aslan", "unicorn", "kaplan", "alfakurt", "kutupayisi", "griffon")
 
 
 def clean_meta(m: dict, username: str) -> dict:
@@ -236,6 +303,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "crit": num("crit", 0, 100), "block": num("block", 0, 100),
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
         "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 60), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
+        "as": mfnum(m, "as", 35), "rg": mfnum(m, "rg", 3), "cr": mfnum(m, "cr", 30), "kr": mfnum(m, "kr", 30), "cc": mfnum(m, "cc", 50), "su": mfnum(m, "su", 100), "sh": mfnum(m, "sh", 100),
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
@@ -251,10 +319,13 @@ def save(s, authorization):
     data = json.dumps(s.state, ensure_ascii=False, separators=(",", ":"))
     if len(data) > 3_000_000:
         raise HTTPException(413, "Kayıt çok büyük")
-    cur = q("SELECT rev FROM saves WHERE user_id = ?", (u["id"],), one=True)
+    check_state(s.state)
+    cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
     if cur and s.rev != cur["rev"]:
         raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
     rev = (cur["rev"] if cur else 0) + 1
+    if cur:
+        flag_jump(u["id"], json.loads(cur["state"]), s.state)
     q("INSERT INTO saves (user_id, state, rev, updated) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, rev = excluded.rev, updated = excluded.updated",
       (u["id"], data, rev, time.time()))
     q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(clean_meta(s.meta, u["username"])), u["id"]), commit=True)
@@ -468,6 +539,37 @@ def store_report(kind, data):
 def send_mail(uid, kind, title, body, rew=None, rep=None):
     q("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?)",
       (uid, time.time(), kind, title, body, json.dumps(rew, ensure_ascii=False) if rew else None, rep), commit=True)
+
+
+def duyuru_postala():
+    """guncelleme.py'deki yeni duyuruları, o an kayıtlı TÜM hesapların postasına bir kez gönderir.
+    Postalar ve "gönderildi" işareti tek işlemde yazılır: yarım kalırsa hiçbiri yazılmaz, tekrar açılışta ikinci kez gitmez."""
+    try:
+        import guncelleme
+        liste = list(guncelleme.DUYURULAR)
+    except Exception as e:  # noqa
+        print("[duyuru] guncelleme.py okunamadı:", repr(e), flush=True)
+        return 0
+    toplam = 0
+    for d in liste:
+        key = "upd_mail:" + str(d["id"])
+        with LOCK:
+            if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+                continue
+            ids = [r["id"] for r in db.execute("SELECT id FROM users")]
+            now = time.time()
+            rew = json.dumps(d["rew"], ensure_ascii=False) if d.get("rew") else None
+            try:
+                db.executemany("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+                               [(uid, now, "guncelleme", d["title"], d["body"], rew) for uid in ids])
+                db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": len(ids)})))
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        toplam += len(ids)
+        print("[duyuru] '%s' %d hesaba postalandı" % (d["id"], len(ids)), flush=True)
+    return toplam
 
 
 def sys_chat(ch, text):
@@ -770,7 +872,7 @@ def make_bots(ps, n):
     keys = ("hp", "atk", "def", "crit", "block", "cd", "ls", "l")
     avg = {k: sum(p[k] for p in ps) / len(ps) for k in keys}
     used = {p["c"] for p in ps}
-    classes = [c for c in ("muhafiz", "akinci", "buyucu", "mistik", "fedai") if c not in used] or ["muhafiz", "akinci", "buyucu", "mistik", "fedai"]
+    classes = [c for c in ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban") if c not in used] or ["muhafiz", "akinci", "buyucu", "mistik", "fedai"]
     names = R.sample(BOT_NAMES, n)
     out = []
     for i in range(n):
@@ -1103,7 +1205,7 @@ def clean_item(it):
     stones = []
     for st in (it.get("stones") or [])[:3]:
         if isinstance(st, dict) and KEY_RE.match(str(st.get("t", ""))):
-            stones.append({"t": str(st["t"]), "l": max(1, min(3, int(st.get("l", 1))))})
+            stones.append({"t": str(st["t"]), "l": max(1, min(10, int(st.get("l", 1))))})
         else:
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
@@ -1160,12 +1262,13 @@ def market_post(c, authorization):
         if n >= MK_MAX:
             raise HTTPException(400, f"Aynı anda en fazla {MK_MAX} ilanın olabilir")
         if c.item:
-            it = clean_item(c.item)
+            it = clean_item(take(u["id"], item=clean_item(c.item)))
             cat, item, mat, cnt = MK_SLOT_CAT[it["slot"]], json.dumps(it, ensure_ascii=False, separators=(",", ":")), None, 1
         elif c.mat in MK_MATS:
             cnt = int(c.n)
             if not (1 <= cnt <= 9999):
                 raise HTTPException(400, "Geçersiz adet")
+            take(u["id"], mat=c.mat, n=cnt)
             cat, item, mat = "malzeme", None, c.mat
         else:
             raise HTTPException(400, "Geçersiz ilan")
@@ -1192,6 +1295,7 @@ def market_buy(c, authorization):
             raise HTTPException(409, "Bu ilan artık satışta değil")
         if r["seller_id"] == u["id"]:
             raise HTTPException(400, "Kendi ilanını satın alamazsın")
+        take(u["id"], gold=r["price"])
         db.execute("UPDATE market SET status = 'satildi', buyer_id = ?, sold_ts = ? WHERE id = ?", (u["id"], now, r["id"]))
         db.commit()
     fee = max(1, round(r["price"] * MK_FEE))
@@ -1406,8 +1510,8 @@ def scheduler():
 
 
 # ======================= GM / profil / özel sohbet =======================
-GM_OWNER = "admingmaykut"
-GM_OWNERS = ["admingmaykut", "admingmaykut94"]
+GM_OWNER = ""  # GM sistemi kapalı
+GM_OWNERS = []
 GM_MAX = 3
 db.executescript("""
 CREATE TABLE IF NOT EXISTS sanc (user_id INTEGER NOT NULL, kind TEXT NOT NULL, until REAL NOT NULL, by TEXT, ts REAL NOT NULL, PRIMARY KEY (user_id, kind));
@@ -1418,6 +1522,7 @@ FOREVER = 9e12
 
 
 def gm_names():
+    return []  # GM yetkisi tamamen kaldırıldı
     return GM_OWNERS + [x for x in (kv_get("gms") or []) if x not in GM_OWNERS]
 
 
@@ -1676,6 +1781,7 @@ def guild_donate(c, authorization):
         used = r["n"] if r else 0
         if used + gold > DON_CAP:
             raise HTTPException(400, f"Günlük bağış sınırı {DON_CAP:,} altın".replace(",", "."))
+        take(u["id"], gold=gold)
         db.execute("INSERT INTO gdon (user_id, day, n) VALUES (?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET n = n + excluded.n", (u["id"], day, gold))
         db.execute("UPDATE guilds SET gold = gold + ?, xp = xp + ? WHERE id = ?", (gold, gold // 50, m["guild_id"]))
         db.execute("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (gold // 50, u["id"]))
@@ -1986,7 +2092,7 @@ def kw_garrison(ref, n, f):
     lv = int(avg("l") or 1)
     out = []
     for i in range(n):
-        c = ("muhafiz", "akinci", "buyucu", "mistik", "fedai")[i % 5]
+        c = ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban")[i % 6]
         g = 0.8 + 0.1 * (i / max(1, n - 1)) * f
         out.append((None, f"Kale Muhafızı {i + 1}", {"c": c, "l": lv, "hp": round(avg("hp") * g), "atk": round(avg("atk") * g), "def": round(avg("def") * g),
                                                      "crit": round(avg("crit")), "block": round(avg("block")), "cd": round(avg("cd") or 60), "ls": 0, "p": round(avg("p") * g), "sk3": []}))
@@ -2322,6 +2428,10 @@ ROUTES = {
 }
 
 
+import kervan
+ROUTES.update(kervan.routes(globals()))
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -2376,6 +2486,7 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    duyuru_postala()
     threading.Thread(target=scheduler, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)
     srv.daemon_threads = True

@@ -61,11 +61,12 @@ def restore(db_path):
         if e.code == 404:
             print("[yedek] Uzak yedek yok, yeni veri dosyası oluşturulacak.")
             return False
-        print("[yedek] Geri yükleme hatası:", e)
-        return False
+        # Uzak yedek var ama indirilemedi: boş veritabanıyla devam etmek yedeği ezer. Açılışı durdur, platform yeniden denesin.
+        print("[yedek] Geri yükleme hatası, sunucu açılmıyor (yedek korunuyor):", e, flush=True)
+        raise SystemExit(1)
     except Exception as e:
-        print("[yedek] Geri yükleme hatası:", e)
-        return False
+        print("[yedek] Geri yükleme hatası, sunucu açılmıyor (yedek korunuyor):", e, flush=True)
+        raise SystemExit(1)
     data = gzip.decompress(blob)
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     tmp = db_path + ".geri"

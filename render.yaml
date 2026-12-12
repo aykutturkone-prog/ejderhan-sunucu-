@@ -3,7 +3,7 @@ services:
     name: ejderhan-sunucu
     runtime: docker
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       - key: DATA_DIR
         value: /app/veri
