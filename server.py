@@ -67,6 +67,16 @@ CREATE TABLE IF NOT EXISTS market (
 );
 CREATE INDEX IF NOT EXISTS market_s ON market(status, cat, id);
 CREATE INDEX IF NOT EXISTS market_u ON market(seller_id, status);
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, buyer_id INTEGER NOT NULL, buyer TEXT NOT NULL, spec TEXT NOT NULL,
+  created REAL NOT NULL, expires REAL NOT NULL, status TEXT NOT NULL DEFAULT 'aktif', done_ts REAL
+);
+CREATE INDEX IF NOT EXISTS orders_s ON orders(status, expires);
+CREATE TABLE IF NOT EXISTS order_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, seller_id INTEGER NOT NULL, seller TEXT NOT NULL,
+  item TEXT, mat TEXT, n INTEGER NOT NULL DEFAULT 1, price INTEGER NOT NULL, created REAL NOT NULL, status TEXT NOT NULL DEFAULT 'bekliyor'
+);
+CREATE INDEX IF NOT EXISTS order_offers_o ON order_offers(order_id, status);
 CREATE TABLE IF NOT EXISTS tourn_reg (start INTEGER NOT NULL, user_id INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (start, user_id));
 CREATE TABLE IF NOT EXISTS raid_regs (raid_id INTEGER NOT NULL, user_id INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (raid_id, user_id));
 """)
@@ -1224,10 +1234,14 @@ MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"iksir"}   # Pazar: yalnızca iksir; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
                "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
-MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 5, 3, 0.10, 999_999_999
+MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
 TIER_NAME = ["Bozkır", "Börü", "Ayaz", "Kül", "Serap", "Şahmeran", "Erlik", "Ejder", "Tengri"]
 SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan"}
-WEAPON_NAME = {"kilic": "Kılıç", "yay": "Yay", "asa": "Asa"}
+WEAPON_NAME = {"kilic": "Kılıç", "yay": "Yay", "asa": "Asa", "hancer": "Hançer"}
+# ekipman setleri (istemcideki ITEM_SETS ile aynı): kimlik → (kademe, ad)
+SET_INFO = {"bozkurt": (1, "Bozkurt"), "boru": (1, "Börü"), "ayaz": (2, "Ayaz"), "akdogan": (2, "Akdoğan"), "kul": (3, "Kül"), "alaz": (3, "Alaz"),
+            "serap": (4, "Serap"), "turan": (4, "Turan"), "sahmeran": (5, "Şahmeran"), "sigin": (5, "Sığın"), "erlik": (6, "Erlik"), "kizilhan": (6, "Kızılhan"),
+            "ejder": (7, "Ejder"), "ulker": (7, "Ülker"), "tengri": (8, "Tengri"), "umay": (8, "Umay"), "kayra": (8, "Kayra"), "tunga": (8, "Alp Er Tunga")}
 KEY_RE = re.compile(r"^[a-z0-9_]{1,16}$")
 
 
@@ -1252,7 +1266,7 @@ def clean_item(it):
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
            "efs": efs, "sockets": max(1, min(3, int(it.get("sockets", 1)))), "stones": stones}
-    if re.fullmatch(r"[a-z]{2,12}", str(it.get("set") or "")):
+    if str(it.get("set") or "") in SET_INFO and SET_INFO[str(it["set"])][0] == tier:
         out["set"] = str(it["set"])
     try:
         ec = max(0, min(5, int(it.get("ec", 0) or 0)))
@@ -1268,7 +1282,8 @@ def clean_item(it):
 
 def item_label(it):
     base = WEAPON_NAME.get(it.get("w"), "Silah") if it["slot"] == "silah" else SLOT_NAME[it["slot"]]
-    return f"{'+' + str(it['plus']) + ' ' if it['plus'] else ''}{TIER_NAME[it['tier']]} {base}"
+    pre = SET_INFO[it["set"]][1] if it.get("set") in SET_INFO else TIER_NAME[it["tier"]]
+    return f"{'+' + str(it['plus']) + ' ' if it['plus'] else ''}{pre} {base}"
 
 
 def mk_row(r, uid=None):
@@ -1280,12 +1295,21 @@ def mk_row(r, uid=None):
     return d
 
 
-def market_list_view(cat, authorization):
+def market_list_view(cat, authorization, slot=""):
+    """cat: 'tum' (tüm ekipmanlar) | eski grup adları | 'malzeme'. slot: tek yuva filtresi (kask, silah, yuzuk…)."""
     u = auth(authorization)
     now = time.time()
-    if cat not in MK_CATS and cat != "malzeme":
+    if slot:
+        if slot not in MK_SLOT_CAT:
+            raise HTTPException(400, "Geçersiz kategori")
+        rows = q("SELECT * FROM market WHERE status = 'aktif' AND expires > ? AND cat = ? ORDER BY price * 1.0 / n ASC, id DESC LIMIT 300", (now, MK_SLOT_CAT[slot]))
+        rows = [r for r in rows if r["item"] and json.loads(r["item"]).get("slot") == slot][:80]
+    elif cat == "tum":
+        rows = q("SELECT * FROM market WHERE status = 'aktif' AND expires > ? AND cat != 'malzeme' ORDER BY id DESC LIMIT 120", (now,))
+    elif cat in MK_CATS or cat == "malzeme":
+        rows = q("SELECT * FROM market WHERE status = 'aktif' AND expires > ? AND cat = ? ORDER BY price * 1.0 / n ASC, id DESC LIMIT 80", (now, cat))
+    else:
         raise HTTPException(400, "Geçersiz kategori")
-    rows = q("SELECT * FROM market WHERE status = 'aktif' AND expires > ? AND cat = ? ORDER BY price * 1.0 / n ASC, id DESC LIMIT 80", (now, cat))
     return {"now": now, "list": [mk_row(r, u["id"]) for r in rows], "count": MK_MAX}
 
 
@@ -1360,6 +1384,191 @@ def market_cancel(c, authorization):
         db.commit()
     send_mail(u["id"], "pazar", f"İlan iptal edildi: {mk_name(r)}", "İlanını geri çektin, ürün ekte.", mk_rew(r))
     return {"ok": True}
+
+
+# ---------- SİPARİŞLER: oyuncu aradığı eşyayı/malzemeyi ister, satıcılar teklif koyar, alıcı birini onaylar ----------
+OR_DAYS, OR_MAX, OR_OFFERS = 3, 5, 12
+
+
+def order_spec(sp):
+    if not isinstance(sp, dict):
+        raise HTTPException(400, "Geçersiz sipariş")
+    note = re.sub(r"[<>]", "", str(sp.get("note") or ""))[:80].strip()
+    if sp.get("k") == "mat":
+        mat, n = str(sp.get("mat") or ""), int(sp.get("n") or 0)
+        if mat not in MK_MATS or not (1 <= n <= 9999):
+            raise HTTPException(400, "Bu malzeme sipariş edilemez")
+        return {"k": "mat", "mat": mat, "n": n, "note": note}
+    slot, tier = str(sp.get("slot") or ""), int(sp.get("tier", -1))
+    if slot not in MK_SLOT_CAT or not (0 <= tier <= MAX_TIER):
+        raise HTTPException(400, "Geçersiz sipariş")
+    out = {"k": "item", "slot": slot, "tier": tier, "rmin": max(0, min(5, int(sp.get("rmin", 0) or 0))), "note": note}
+    if slot == "silah" and sp.get("w") in WEAPON_NAME:
+        out["w"] = sp["w"]
+    if sp.get("set") in SET_INFO and SET_INFO[sp["set"]][0] == tier:
+        out["set"] = sp["set"]
+    return out
+
+
+def order_match(sp, it):
+    return (sp["k"] == "item" and it["slot"] == sp["slot"] and it["tier"] == sp["tier"] and it["rar"] >= sp.get("rmin", 0)
+            and (not sp.get("w") or it.get("w") == sp["w"]) and (not sp.get("set") or it.get("set") == sp["set"]))
+
+
+def order_label(sp):
+    if sp["k"] == "mat":
+        return f"{MK_MAT_NAME.get(sp['mat'], sp['mat'])} ×{sp['n']}"
+    base = WEAPON_NAME.get(sp.get("w"), "Silah") if sp["slot"] == "silah" else SLOT_NAME[sp["slot"]]
+    pre = SET_INFO[sp["set"]][1] if sp.get("set") in SET_INFO else f"Lv {[1, 10, 20, 30, 40, 50, 60, 70, 80][sp['tier']]}"
+    return f"{pre} {base}"
+
+
+def of_rew(o):
+    return {"xitems": [json.loads(o["item"])]} if o["item"] else {"mats": {o["mat"]: o["n"]}}
+
+
+def of_name(o):
+    return item_label(json.loads(o["item"])) if o["item"] else f"{MK_MAT_NAME.get(o['mat'], o['mat'])} ×{o['n']}"
+
+
+def or_row(r, uid, offers):
+    d = {"id": r["id"], "buyer": r["buyer"], "spec": json.loads(r["spec"]), "created": r["created"], "expires": r["expires"], "mine": r["buyer_id"] == uid}
+    mine_of = [o for o in offers if o["seller_id"] == uid]
+    d["offers"] = len(offers)
+    d["myOffer"] = ({"id": mine_of[0]["id"], "price": mine_of[0]["price"]} if mine_of else None)
+    if d["mine"]:
+        d["list"] = [{"id": o["id"], "seller": o["seller"], "price": o["price"], **({"item": json.loads(o["item"])} if o["item"] else {"mat": o["mat"], "n": o["n"]})} for o in offers]
+    return d
+
+
+def orders_view(authorization):
+    u = auth(authorization)
+    now = time.time()
+    rows = q("SELECT * FROM orders WHERE status = 'aktif' AND expires > ? ORDER BY id DESC LIMIT 150", (now,))
+    ids = [r["id"] for r in rows]
+    offs = {}
+    if ids:
+        for o in q(f"SELECT * FROM order_offers WHERE status = 'bekliyor' AND order_id IN ({','.join('?' * len(ids))})", tuple(ids)):
+            offs.setdefault(o["order_id"], []).append(o)
+    return {"now": now, "list": [or_row(r, u["id"], offs.get(r["id"], [])) for r in rows], "max": OR_MAX, "days": OR_DAYS, "fee": MK_FEE}
+
+
+def order_new(c, authorization):
+    u = auth(authorization)
+    sp = order_spec(c.spec)
+    now = time.time()
+    with LOCK:
+        n = db.execute("SELECT COUNT(*) n FROM orders WHERE buyer_id = ? AND status = 'aktif' AND expires > ?", (u["id"], now)).fetchone()["n"]
+        if n >= OR_MAX:
+            raise HTTPException(400, f"Aynı anda en fazla {OR_MAX} siparişin olabilir")
+        cur = db.execute("INSERT INTO orders (buyer_id, buyer, spec, created, expires) VALUES (?, ?, ?, ?, ?)",
+                         (u["id"], u["username"], json.dumps(sp, ensure_ascii=False), now, now + OR_DAYS * 86400))
+        db.commit()
+    return {"ok": True, "id": cur.lastrowid}
+
+
+def _order_close(r, status, keep_offer=None):
+    """Siparişi kapatır; bekleyen (seçilmeyen) tekliflerdeki ürünler satıcılarına postayla geri döner."""
+    with LOCK:
+        db.execute("UPDATE orders SET status = ?, done_ts = ? WHERE id = ?", (status, time.time(), r["id"]))
+        offs = db.execute("SELECT * FROM order_offers WHERE order_id = ? AND status = 'bekliyor'", (r["id"],)).fetchall()
+        offs = [o for o in offs if not keep_offer or o["id"] != keep_offer]
+        for o in offs:
+            db.execute("UPDATE order_offers SET status = 'iade' WHERE id = ?", (o["id"],))
+        db.commit()
+    why = {"iptal": "sipariş sahibi siparişi iptal etti", "sure": f"sipariş {OR_DAYS} günlük süresini doldurdu", "tamam": "sipariş sahibi başka bir teklifi seçti"}[status]
+    for o in offs:
+        send_mail(o["seller_id"], "pazar", f"Sipariş teklifin iade edildi: {of_name(o)}", f"{r['buyer']} oyuncusunun siparişine koyduğun ürün geri geldi: {why}. Ürün ekte.", of_rew(o))
+
+
+def order_cancel(c, authorization):
+    u = auth(authorization)
+    r = q("SELECT * FROM orders WHERE id = ? AND buyer_id = ?", (int(c.id), u["id"]), one=True)
+    if not r or r["status"] != "aktif":
+        raise HTTPException(409, "Sipariş bulunamadı")
+    _order_close(r, "iptal")
+    return {"ok": True}
+
+
+def order_offer(c, authorization):
+    u = auth(authorization)
+    price = int(c.price)
+    if not (1 <= price <= MK_PRICE_MAX):
+        raise HTTPException(400, "Geçersiz fiyat")
+    now = time.time()
+    with LOCK:
+        r = db.execute("SELECT * FROM orders WHERE id = ?", (int(c.id),)).fetchone()
+        if not r or r["status"] != "aktif" or r["expires"] <= now:
+            raise HTTPException(409, "Bu sipariş artık açık değil")
+        if r["buyer_id"] == u["id"]:
+            raise HTTPException(400, "Kendi siparişine teklif veremezsin")
+        sp = json.loads(r["spec"])
+        offs = db.execute("SELECT seller_id FROM order_offers WHERE order_id = ? AND status = 'bekliyor'", (r["id"],)).fetchall()
+        if any(o["seller_id"] == u["id"] for o in offs):
+            raise HTTPException(400, "Bu siparişe zaten teklif verdin")
+        if len(offs) >= OR_OFFERS:
+            raise HTTPException(400, "Bu siparişin teklif listesi dolu")
+        if sp["k"] == "item":
+            if not c.item:
+                raise HTTPException(400, "Eşya seçmedin")
+            want = clean_item(c.item)
+            if not order_match(sp, want):
+                raise HTTPException(400, "Bu eşya siparişe uymuyor")
+            it = clean_item(take(u["id"], item=want))
+            if want.get("set") and SET_INFO.get(want["set"], (-1,))[0] == it["tier"]:
+                it["set"] = want["set"]
+            if not order_match(sp, it):
+                raise HTTPException(400, "Bu eşya siparişe uymuyor")
+            item, mat, n = json.dumps(it, ensure_ascii=False, separators=(",", ":")), None, 1
+        else:
+            take(u["id"], mat=sp["mat"], n=sp["n"])
+            item, mat, n = None, sp["mat"], sp["n"]
+        cur = db.execute("INSERT INTO order_offers (order_id, seller_id, seller, item, mat, n, price, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (r["id"], u["id"], u["username"], item, mat, n, price, now))
+        db.commit()
+    send_mail(r["buyer_id"], "pazar", f"Siparişine teklif geldi: {order_label(sp)}", f"{u['username']} siparişin için {fnum(price)} altınlık bir teklif verdi. Pazar › Siparişler › Siparişlerim bölümünden inceleyip onaylayabilirsin.")
+    return {"ok": True, "id": cur.lastrowid}
+
+
+def order_accept(c, authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        o = db.execute("SELECT * FROM order_offers WHERE id = ?", (int(c.id),)).fetchone()
+        r = o and db.execute("SELECT * FROM orders WHERE id = ?", (o["order_id"],)).fetchone()
+        if not o or not r or r["buyer_id"] != u["id"] or r["status"] != "aktif" or r["expires"] <= now or o["status"] != "bekliyor":
+            raise HTTPException(409, "Bu teklif artık geçerli değil")
+        take(u["id"], gold=o["price"])
+        db.execute("UPDATE order_offers SET status = 'kabul' WHERE id = ?", (o["id"],))
+        db.commit()
+    _order_close(r, "tamam", keep_offer=o["id"])
+    fee = max(1, round(o["price"] * MK_FEE))
+    nm = of_name(o)
+    send_mail(u["id"], "pazar", f"Sipariş tamamlandı: {nm}", f"{o['seller']} oyuncusunun teklifini {fnum(o['price'])} altına onayladın. Ürün ekte.", of_rew(o))
+    send_mail(o["seller_id"], "pazar", f"Sipariş satışı: {nm}", f"{u['username']} teklifini onayladı ve {fnum(o['price'])} altın ödedi. %{int(MK_FEE * 100)} komisyon ({fnum(fee)} altın) kesildi.", {"gold": o["price"] - fee})
+    return {"ok": True, "price": o["price"]}
+
+
+def order_reject(c, authorization):
+    u = auth(authorization)
+    with LOCK:
+        o = db.execute("SELECT * FROM order_offers WHERE id = ?", (int(c.id),)).fetchone()
+        r = o and db.execute("SELECT * FROM orders WHERE id = ?", (o["order_id"],)).fetchone()
+        if not o or not r or r["buyer_id"] != u["id"] or o["status"] != "bekliyor":
+            raise HTTPException(409, "Bu teklif artık geçerli değil")
+        db.execute("UPDATE order_offers SET status = 'red' WHERE id = ?", (o["id"],))
+        db.commit()
+    send_mail(o["seller_id"], "pazar", f"Sipariş teklifin reddedildi: {of_name(o)}", f"{r['buyer']} teklifini kabul etmedi. Ürün ekte sana geri gönderildi.", of_rew(o))
+    return {"ok": True}
+
+
+def orders_expire(now):
+    rows = q("SELECT * FROM orders WHERE status = 'aktif' AND expires <= ?", (now,))
+    for r in rows:
+        _order_close(r, "sure")
+        send_mail(r["buyer_id"], "pazar", f"Siparişin kapandı: {order_label(json.loads(r['spec']))}", f"Siparişin {OR_DAYS} günlük süresini doldurdu. Onaylanmayan teklifler satıcılarına iade edildi.")
+    q("DELETE FROM order_offers WHERE status != 'bekliyor' AND order_id IN (SELECT id FROM orders WHERE status != 'aktif' AND done_ts < ?)", (now - 7 * 86400,), commit=True)
+    q("DELETE FROM orders WHERE status != 'aktif' AND done_ts < ?", (now - 7 * 86400,), commit=True)
 
 
 def market_expire(now):
@@ -1543,6 +1752,7 @@ def scheduler():
             q("DELETE FROM wb_reg WHERE gen < ?", (now - 3 * 86400,), commit=True)
             dg_tick()
             market_expire(now)
+            orders_expire(now)
             tourn_tick(now)
             war_tick(now)
             kw_tick(now)
@@ -2449,7 +2659,13 @@ ROUTES = {
     ("POST", "/api/gwar/join"): lambda b, a, qs: war_join(a),
     ("POST", "/api/gwar/attack"): lambda b, a, qs: war_attack(a),
     ("GET", "/api/guild/rank"): lambda b, a, qs: (auth(a), guild_rank((qs.get("by") or ["power"])[0]))[1],
-    ("GET", "/api/market"): lambda b, a, qs: market_list_view((qs.get("cat") or ["silah"])[0], a),
+    ("GET", "/api/market"): lambda b, a, qs: market_list_view((qs.get("cat") or ["tum"])[0], a, (qs.get("slot") or [""])[0]),
+    ("GET", "/api/orders"): lambda b, a, qs: orders_view(a),
+    ("POST", "/api/orders/new"): lambda b, a, qs: order_new(Obj(b, spec=None), a),
+    ("POST", "/api/orders/cancel"): lambda b, a, qs: order_cancel(Obj(b, id=0), a),
+    ("POST", "/api/orders/offer"): lambda b, a, qs: order_offer(Obj(b, id=0, item=None, price=0), a),
+    ("POST", "/api/orders/accept"): lambda b, a, qs: order_accept(Obj(b, id=0), a),
+    ("POST", "/api/orders/reject"): lambda b, a, qs: order_reject(Obj(b, id=0), a),
     ("GET", "/api/market/mine"): lambda b, a, qs: market_mine(a),
     ("POST", "/api/market/list"): lambda b, a, qs: market_post(Obj(b, item=None, mat="", n=1, price=0), a),
     ("POST", "/api/market/buy"): lambda b, a, qs: market_buy(Obj(b, id=0), a),
