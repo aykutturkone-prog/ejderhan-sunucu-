@@ -752,6 +752,8 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                             a["sm"] = summon_hit(rng, p, st_, spirit=not fresh)
                         if p.get("sumT", 0) > 0 and not fresh:
                             p["sumT"] -= 1
+                    if p["c"] == "ruhban":  # izlemede çağrılan yaratıklar görünsün: [tür, can, azami can]
+                        a["ml"] = [[m["k"], round(m["cur"]), round(m["hp"])] for m in p.get("mn", ()) if m["cur"] > 0]
                     acts.append(a)
             if done():
                 turns.append({"t": t, "s": si, "ml": 0, "acts": acts})
@@ -909,7 +911,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 p["dots"] = []
                 hl.append([p["i"], amt, p["cur"]])
         turns[-1]["acts"].append({"a": "r", "hl": hl})
-    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "pt": p.get("pt", "")} for p in P]
+    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "pt": p.get("pt", "")} for p in P]
     # Toplam katkı = hasar + savunma (karşılanan hasar) + iyileştirme; kt = tüm katkının yüzde kaçı bu oyuncunun
     tot_k = sum(x["dealt"] + x["tank"] + x["heal"] for x in out_p) or 1
     for x in out_p:

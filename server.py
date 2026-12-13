@@ -434,7 +434,7 @@ def town(qs, authorization):
             m = json.loads(r["meta"] or "{}")
             bz = TOWN_BZ.get(uid)
             players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
-                            "mt": m.get("mt", ""), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
+                            "mt": m.get("mt", ""), "wp": int(m.get("wp", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
     return {"ch": my, "chs": chs, "max": TOWN_MAX, "players": players, "now": now}
 
 
