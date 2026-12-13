@@ -141,7 +141,7 @@ def check_state(st):
     ok = ok and num(st.get("gold")) and num(st.get("gems"), 10**9) and num(st.get("level"), 80) and all(num(v, 10**8) for v in mats.values())
     for it in (bag + list(eq.values())) if ok else []:
         if it is not None:
-            ok = ok and isinstance(it, dict) and num(it.get("plus"), 20) and num(it.get("tier"), 7) and num(it.get("rar"), 5)
+            ok = ok and isinstance(it, dict) and num(it.get("plus"), 20) and num(it.get("tier"), 8) and num(it.get("rar"), 5)
     al2 = st.get("alloc2") or {}
     ok = ok and isinstance(al2, dict) and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in al2.values())
     ok = ok and sum(al2.values() if isinstance(al2, dict) else [0]) <= 5 * max(0, int(st.get("level") or 1) - 1)
@@ -325,7 +325,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
-        "wp": num("wp", 0, 15), "au": num("au", 0, 10), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
+        "wp": num("wp", 0, 15), "au": num("au", 0, 10), "sp": str(m.get("sp") or "") if str(m.get("sp") or "") in sim.SET_PAS else "", "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
@@ -520,7 +520,7 @@ DG_WAIT = int(os.environ.get("DG_WAIT") or 1800)           # 30 dk içinde grup 
 RAID_SEC = int(os.environ.get("RAID_SEC") or 12 * 3600)     # lonca raidi katılım süresi
 DG_LIMIT = 3
 NOEL = (1796504400, 1800392400)  # 6 Ara 2026 – 20 Oca 2027 (+03)
-MAX_TIER = 7
+MAX_TIER = 8
 G_MAX = 30
 ROLE_TR = {"baskan": "Başkan", "yetkili": "Yetkili", "uye": "Üye"}
 
@@ -1225,7 +1225,7 @@ MK_MATS = {"iksir"}   # Pazar: yalnızca iksir; taşlar, parşömenler, efsun to
 MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
                "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 5, 3, 0.10, 999_999_999
-TIER_NAME = ["Demir", "Tunç", "Çelik", "Gümüş", "Ejder", "Obsidyen", "Kadim", "Göksel"]
+TIER_NAME = ["Bozkır", "Börü", "Ayaz", "Kül", "Serap", "Şahmeran", "Erlik", "Ejder", "Tengri"]
 SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan"}
 WEAPON_NAME = {"kilic": "Kılıç", "yay": "Yay", "asa": "Asa"}
 KEY_RE = re.compile(r"^[a-z0-9_]{1,16}$")
@@ -1238,7 +1238,7 @@ def clean_item(it):
     if slot not in MK_SLOT_CAT:
         raise HTTPException(400, "Geçersiz eşya")
     tier, rar, plus = int(it.get("tier", 0)), int(it.get("rar", 0)), int(it.get("plus", 0))
-    if not (0 <= tier <= 7 and 0 <= rar <= 5 and 0 <= plus <= 20):
+    if not (0 <= tier <= MAX_TIER and 0 <= rar <= 5 and 0 <= plus <= 20):
         raise HTTPException(400, "Geçersiz eşya")
     efs = []
     for e in (it.get("efs") or [])[: (5 if rar == 5 else 4)]:
@@ -1252,6 +1252,8 @@ def clean_item(it):
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
            "efs": efs, "sockets": max(1, min(3, int(it.get("sockets", 1)))), "stones": stones}
+    if re.fullmatch(r"[a-z]{2,12}", str(it.get("set") or "")):
+        out["set"] = str(it["set"])
     try:
         ec = max(0, min(5, int(it.get("ec", 0) or 0)))
     except (TypeError, ValueError):
@@ -1430,7 +1432,7 @@ def tourn_resolve_round(rec, now):
             wa = res["win"]
             m["s"] = f"{res['t']} tur · kalan can %{res['pa'] if wa else res['pb']}"
             try:
-                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt")
+                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt")
                 m["rep"] = store_report("pvp", {"kind": "pvp", "title": f"Turnuva · {rd['name']}", "an": m["an"], "bn": m["bn"],
                                                 "a": {k: ma.get(k) for k in keep}, "b": {k: mb.get(k) for k in keep}, "win": bool(wa), "t": res["t"], "s": m["s"]})
             except Exception:
@@ -1684,7 +1686,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "mt")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt")},
             "eq": eq, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -2142,7 +2144,7 @@ def kw_garrison(ref, n, f):
     return out
 
 
-KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p")
+KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p")
 
 
 def kw_fight(A, B, seed):

@@ -100,4 +100,32 @@ DUYURULAR = [
         ),
         "rew": {"mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-ekipman-setleri",
+        "title": "Güncelleme: Ekipman Setleri ve Yeni Kademeler",
+        "body": (
+            "Ekipman sistemi baştan yenilendi! Güncelleme hediyesi olarak 200 elmas, 500 Noel süsü ve 3 adet Güçlendirme Taşı IV gönderdik. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "9 EKİPMAN KADEMESİ\n"
+            "Ekipmanlar artık Lv 1, 10, 20 … 80 olmak üzere 9 kademede ve her kademenin kendine özgü görünüşü var: "
+            "Bozkır, Börü, Ayaz, Kül, Serap, Şahmeran, Erlik, Ejder ve Lv 80'de Tengri.\n"
+            "\n"
+            "EKİPMAN SETLERİ\n"
+            "Lv 10'dan itibaren her kademede 2 farklı set var, Lv 80'de ise 4 set. Aynı setten 2, 4 ve 6 parça kuşanınca stat bonusları kazanırsın; "
+            "8 parçayı tamamlayınca setin eşsiz savaş pasifi açılır. Örneğin Bozkurt setinin Kurt Ruhu her 2 turda bir hasarını artırır, "
+            "Umay seti tüm takımı iyileştirir, Alp Er Tunga seti düşmanı sersemletir. Silah ve kalkan da parça sayılır. "
+            "Elindeki eşyalar da otomatik olarak bir sete dahil edildi; eşyaya dokununca set bonuslarını görebilirsin.\n"
+            "\n"
+            "NADİRLİK GÜCÜ\n"
+            "Nadirlikler arasındaki fark büyüdü: Sağlam 100 ise Nadir 150, Destansı 200, Efsanevi 250, Mitik 300 güç verir.\n"
+            "\n"
+            "DAHA SADE STATLAR\n"
+            "Şans, Kararlılık ve Bağ statları kaldırıldı, bu statlardaki puanların iade edildi. Güç fiziksel sınıfların (Muhafız, Akıncı, Fedai), "
+            "Zeka büyü sınıflarının (Büyücü, Mistik, Ruhban) saldırısını artırır; Ruh yalnızca Ruhban'ın yaratıklarını güçlendirir.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 200, "sus": 500, "mats": {"gt4": 3}},
+    },
 ]

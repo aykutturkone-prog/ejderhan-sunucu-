@@ -448,6 +448,120 @@ def take(rng, q, d, can_block=True):
     return d, bl, round(ab)
 
 
+# ---- Ekipman seti pasifleri (8 parça) · istemcideki SKE.setTick ile aynı kurallar ----
+SET_PAS = {
+    "bozkurt": {"ev": 2, "dur": 4, "dmg": 0.05}, "boru": {"ev": 4, "sh": 0.05}, "ayaz": {"ev": 3, "dur": 2, "dr": 0.15},
+    "akdogan": {"ev": 3, "dur": 2, "crit": 15}, "kul": {"ev": 3, "dot": 0.08, "dur": 3}, "alaz": {"low": 0.5, "dmg": 0.12},
+    "serap": {"ev": 6}, "turan": {"ev": 5}, "sahmeran": {"ev": 3, "heal": 0.04}, "sigin": {"th": 0.08},
+    "erlik": {"exe": 0.35, "dmg": 0.2}, "kizilhan": {"low": 0.5, "ls": 10}, "ejder": {"low": 0.3, "sh": 0.12, "dur": 3}, "ulker": {"ev": 3, "heal": 0.03, "base": 0.02},
+    "tengri": {"ev": 3, "dur": 2, "dmg": 0.08, "dr": 0.08}, "umay": {"ev": 4, "heal": 0.035}, "kayra": {"ev": 3, "hb": 0.5, "dur": 2, "dmg": 0.1}, "tunga": {"ev": 5, "ch": 50},
+}
+
+
+def set_tick(u, t, e, rng=None, allies=None):
+    """Birimin kendi turunda (decay sonrası) set pasifini işler. Tetiklenirse True döner."""
+    sid = u.get("sp") or ""
+    P = SET_PAS.get(sid)
+    if not P or u["cur"] <= 0:
+        return False
+    s = u.get("_sps")
+    if s is None:
+        s = u["_sps"] = {"atk": u["atk"], "crit": u["crit"], "ls": u.get("ls", 0) or 0, "bt": 0, "ct": 0, "used": 0}
+    dmg, on = 0.0, False
+    ev = bool(P.get("ev")) and t % P["ev"] == 0
+    if sid == "bozkurt":
+        if ev:
+            s["bt"], on = P["dur"], True
+        if s["bt"] > 0:
+            dmg += P["dmg"]
+            s["bt"] -= 1
+    elif sid == "boru":
+        if ev:
+            u["sh"], u["shT"], on = max(u.get("sh", 0), round(u["hp"] * P["sh"])), max(u.get("shT", 0), 2), True
+    elif sid == "ayaz":
+        if ev:
+            u["dr"], u["drT"], on = max(u.get("dr", 0), P["dr"]), max(u.get("drT", 0), P["dur"]), True
+    elif sid == "akdogan":
+        if ev:
+            s["ct"], on = P["dur"], True
+        u["crit"] = s["crit"] + (P["crit"] if s["ct"] > 0 else 0)
+        if s["ct"] > 0:
+            s["ct"] -= 1
+    elif sid == "kul":
+        if ev and e is not None and e["cur"] > 0:
+            _add_dot(e, max(1, round(s["atk"] * P["dot"])), P["dur"], "kor")
+            on = True
+    elif sid == "alaz":
+        if u["cur"] < u["hp"] * P["low"]:
+            dmg += P["dmg"]
+    elif sid == "serap":
+        if ev:
+            u["hid"], on = 1, True
+    elif sid == "turan":
+        if ev:
+            u["sure"], on = 1, True
+    elif sid == "sahmeran":
+        if ev:
+            h = min(u["hp"] - u["cur"], round(u["hp"] * P["heal"]))
+            u["cur"] += h
+            u["healed"] = u.get("healed", 0) + h
+            on = True
+    elif sid == "sigin":
+        u["th"], u["thT"] = max(u.get("th", 0), P["th"]), max(u.get("thT", 0), 2)
+    elif sid == "erlik":
+        if e is not None and 0 < e["cur"] < e["hp"] * P["exe"]:
+            dmg += P["dmg"]
+    elif sid == "kizilhan":
+        u["ls"] = s["ls"] + (P["ls"] if u["cur"] < u["hp"] * P["low"] else 0)
+    elif sid == "ejder":
+        if not s["used"] and u["cur"] < u["hp"] * P["low"]:
+            s["used"] = 1
+            u["sh"], u["shT"], on = max(u.get("sh", 0), round(u["hp"] * P["sh"])), max(u.get("shT", 0), P["dur"]), True
+    elif sid == "ulker":
+        if ev:
+            n = len(u["dots"]) + (1 if u.get("stun", 0) > 0 else 0)
+            u["dots"], u["stun"] = [], 0
+            h = min(u["hp"] - u["cur"], round(u["hp"] * (P["base"] + P["heal"] * n)))
+            if h > 0:
+                u["cur"] += h
+                u["healed"] = u.get("healed", 0) + h
+            on = True
+    elif sid == "tengri":
+        if ev:
+            s["bt"], on = P["dur"], True
+            u["dr"], u["drT"] = max(u.get("dr", 0), P["dr"]), max(u.get("drT", 0), P["dur"])
+        if s["bt"] > 0:
+            dmg += P["dmg"]
+            s["bt"] -= 1
+    elif sid == "umay":
+        if ev:
+            for a in (allies or [u]):
+                if a.get("alive", True) and a["cur"] > 0:
+                    h = min(a["hp"] - a["cur"], round(a["hp"] * P["heal"]))
+                    a["cur"] += h
+                    u["healed"] = u.get("healed", 0) + h
+            on = True
+    elif sid == "kayra":
+        if ev and e is not None and e["cur"] > 0:
+            e["sh"], e["shT"] = 0, 0
+            e["hb"], e["hbT"] = max(e.get("hb", 0), P["hb"]), max(e.get("hbT", 0), P["dur"])
+            s["bt"], on = P["dur"], True
+        if s["bt"] > 0:
+            dmg += P["dmg"]
+            s["bt"] -= 1
+    elif sid == "tunga":
+        if ev and e is not None and e["cur"] > 0:
+            r = rng.random() * 100 if rng else 100
+            if e.get("boss"):
+                if e.get("stun_im", 0) <= 0 and r >= 100 - P["ch"]:
+                    e["stun"], e["stun_im"], on = max(e.get("stun", 0), 1), 4, True
+            elif r >= (e.get("ccres", 0) or 0) + (100 - P["ch"]):
+                e["stun"], on = max(e.get("stun", 0), 1), True
+    u["atk"] = s["atk"] * (1 + dmg)
+    u["spD"] = 1 + dmg
+    return on
+
+
 def duel(a, b, seed=None, max_turns=30):
     """İki oyuncu arasında 1v1 düello. a kazanırsa win=True."""
     rng = random.Random(repr(seed))
@@ -468,6 +582,7 @@ def duel(a, b, seed=None, max_turns=30):
             if P["cur"] <= 0:
                 continue
             decay(P, rng)
+            set_tick(P, t, Q, rng)
             if P["stun"] > 0:
                 P["stun"] -= 1
                 continue
@@ -599,6 +714,9 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                             p["mn"] = []
                             continue
                     decay(p, rng)
+                    _foe = B if B["cur"] > 0 else next((m for m in M if m["cur"] > 0), None)
+                    if set_tick(p, t, _foe, rng, [q for q in P if q["alive"]]):
+                        acts.append({"a": "sp", "i": i, "n": p["sp"], "php": p["cur"]})
                     if p["stun"] > 0:
                         p["stun"] -= 1
                         acts.append({"a": "ps", "i": i})
@@ -826,7 +944,7 @@ def summon_hit(rng, u, e, spirit=True):
             continue
         if m["cur"] <= 0 or e["cur"] <= 0:
             continue
-        x = _hit(rng, m["atk"] * (1 + u["bfA"]), _pen(u, e["def"]) * 0.85)
+        x = _hit(rng, m["atk"] * (1 + u["bfA"]) * u.get("spD", 1), _pen(u, e["def"]) * 0.85)
         if rng.random() * 100 < u["crit"] + u["bfC"] - (e.get("critRes", 0) or 0):
             x *= 1 + u["cd"] / 100
         x, _ = _absorb(e, x)
@@ -847,7 +965,8 @@ def player_from_meta(m):
            "dodge": min(25, float(m.get("dg", 0) or 0)), "pen": min(40, float(m.get("pn", 0) or 0)), "red": min(25, float(m.get("rd", 0) or 0)),
            "mdmg": min(60, float(m.get("md", 0) or 0)), "mcrit": min(30, float(m.get("mc", 0) or 0)), "healP": min(50, float(m.get("hl", 0) or 0)), "aspd": min(35, float(m.get("as", 0) or 0)), "regen": min(3, float(m.get("rg", 0) or 0)),
            "cdr": min(30, float(m.get("cr", 0) or 0)), "critRes": min(30, float(m.get("kr", 0) or 0)), "ccres": min(50, float(m.get("cc", 0) or 0)), "sumP": min(100, float(m.get("su", 0) or 0)), "sumH": min(100, float(m.get("sh", 0) or 0)),
-           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "wp": int(m.get("wp", 0) or 0), "pt": m.get("pt", "")}
+           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "wp": int(m.get("wp", 0) or 0), "pt": m.get("pt", ""),
+           "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else ""}
     if m.get("sk3"):
         out["skl"] = m["sk3"]
     return out
