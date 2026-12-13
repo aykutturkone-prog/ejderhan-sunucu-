@@ -325,7 +325,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
-        "wp": num("wp", 0, 15), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
+        "wp": num("wp", 0, 15), "au": num("au", 0, 10), "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
@@ -557,6 +557,29 @@ def store_report(kind, data):
 def send_mail(uid, kind, title, body, rew=None, rep=None):
     q("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?)",
       (uid, time.time(), kind, title, body, json.dumps(rew, ensure_ascii=False) if rew else None, rep), commit=True)
+
+
+def pazar_arti_sifirla():
+    """Yuva güçlendirmesine geçiş: Pazar'daki (aktif ya da değil) tüm eşya ilanlarının artı seviyesi bir kez 0 yapılır."""
+    key = "mig:pazar_arti0"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        n = 0
+        for r in db.execute("SELECT id, item FROM market WHERE item IS NOT NULL").fetchall():
+            try:
+                it = json.loads(r["item"])
+            except Exception:
+                continue
+            if isinstance(it, dict) and (it.get("plus") or it.get("gt")):
+                it["plus"] = 0
+                it.pop("gt", None)
+                db.execute("UPDATE market SET item = ? WHERE id = ?", (json.dumps(it, ensure_ascii=False, separators=(",", ":")), r["id"]))
+                n += 1
+        db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": time.time(), "n": n})))
+        db.commit()
+    print("[gecis] Pazar'daki %d eşyanın artısı sıfırlandı" % n, flush=True)
+    return n
 
 
 def duyuru_postala():
@@ -793,7 +816,7 @@ def wb_run(gen, wb=None):
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if res["win"] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
-            rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": R.randint(0, 3)})
+            rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})
         if R.random() < (0.6 if rank <= 3 else 0.3):
             rew["mats"] = {"kagit": 1}
         rew["mats"] = gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))
@@ -926,7 +949,7 @@ def dg_run(d, uids, bots=False):
                    "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
-                rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": R.randint(0, 3)})
+                rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": 0})
             if R.random() < 0.3:
                 rew["mats"] = {"kagit": 1}
             rew["mats"] = gt_roll(GT_DG_WIN, rew.get("mats"))
@@ -1174,11 +1197,11 @@ def raid_run(r):
             cp = 300 * rd["tier"]
             q("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (cp, p["uid"]), commit=True)
             rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "gems": 30 + 20 * rd["tier"], "toz": 2 + rd["tier"],
-                   "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": R.randint(1, 4)}], "katki": cp}
+                   "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}], "katki": cp}
             if R.random() < 0.5:
-                rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": R.randint(0, 3)})
+                rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
             if R.random() < 0.10:
-                rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": R.randint(1, 4)})
+                rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": 0})
             rew["mats"] = gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
@@ -1237,8 +1260,7 @@ def clean_item(it):
         out["ec"] = ec
     if slot == "silah":
         out["w"] = it.get("w") if it.get("w") in WEAPON_NAME else "kilic"
-    if it.get("gt"):
-        out["gt"] = 1   # yeni güçlendirme sisteminde basıldı (aura)
+    out["plus"] = 0   # yuva güçlendirmesi: eşyanın kendi artısı yoktur, kuşanınca yuvanın seviyesini alır
     return out
 
 
@@ -1408,7 +1430,7 @@ def tourn_resolve_round(rec, now):
             wa = res["win"]
             m["s"] = f"{res['t']} tur · kalan can %{res['pa'] if wa else res['pb']}"
             try:
-                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt")
+                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt")
                 m["rep"] = store_report("pvp", {"kind": "pvp", "title": f"Turnuva · {rd['name']}", "an": m["an"], "bn": m["bn"],
                                                 "a": {k: ma.get(k) for k in keep}, "b": {k: mb.get(k) for k in keep}, "win": bool(wa), "t": res["t"], "s": m["s"]})
             except Exception:
@@ -1662,7 +1684,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "mt")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "mt")},
             "eq": eq, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -2120,7 +2142,7 @@ def kw_garrison(ref, n, f):
     return out
 
 
-KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p")
+KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p")
 
 
 def kw_fight(A, B, seed):
@@ -2507,6 +2529,7 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    pazar_arti_sifirla()
     duyuru_postala()
     threading.Thread(target=scheduler, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)

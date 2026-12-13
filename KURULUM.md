@@ -49,3 +49,10 @@ Bu pakette sunucu dosyaları var (Python, dış paket gerekmez). Oyun istemcisi 
 - Eşya temizliğinde "gt" işareti korunur (yeni sistemde basılmış silah → aura).
 - guncelleme.py: ikinci duyuru (200 elmas + 500 Noel süsü) eklendi; sunucu ilk açıldığında o an kayıtlı herkese bir kez gider.
 - Render adresi: https://ejderhan-sunucu.onrender.com (Netlify _redirects ve itch.io paketi buna göre ayarlı).
+
+## Bu sürümde sunucuda değişenler (Aralık 2026 · 3. güncelleme)
+- Güçlendirme aktarımı: güçlendirme kuşanılan ekipmana yapılır, yeni ekipman kuşanılınca seviye ona aktarılır (oyun tarafında). Sunucu eşyaları her zaman +0 olarak temizler (clean_item); ödül eşyaları artısız verilir.
+- Sunucu ilk açıldığında Pazar'daki tüm eşya ilanlarının artısını bir kez +0 yapar (kv: mig:pazar_arti0).
+- Profil bilgisinde "au" (aura seviyesi: tüm ekipmanların en düşüğü, +5 ve üstü) taşınır; arena, turnuva ve kervan kayıtlarında rakibin aurası görünür.
+- guncelleme.py: üçüncü duyuru (10×Taş I, 5×Taş II, 3×Taş III, 2×Taş IV, 1×Taş V) eklendi; ilk açılışta o an kayıtlı herkese bir kez gider.
+

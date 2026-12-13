@@ -75,4 +75,29 @@ DUYURULAR = [
         ),
         "rew": {"gems": 200, "sus": 500},
     },
+    {
+        "id": "2026-12-yuva-guclendirme",
+        "title": "Güncelleme: Güçlendirme Aktarımı ve Yeni Aura Kuralı",
+        "body": (
+            "Güçlendirme sistemi yenilendi! Yeni sisteme geçiş için tüm ekipmanların artı seviyesi sıfırlandı ve sana "
+            "Güçlendirme Taşı hediye ettik: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "GÜÇLENDİRME AKTARIMI\n"
+            "Demirci'de kuşandığın ekipmanı seç, 3 taş koy ve bas. Artık yeni bir ekipman kuşandığında mevcut güçlendirme seviyesi "
+            "yeni ekipmana aktarılır; daha iyi bir eşya bulduğunda emeğin boşa gitmez. En yüksek seviye +10.\n"
+            "• Herkes eşit başlasın diye tüm eşyaların ve Pazar'daki eşyaların artısı +0'a indirildi.\n"
+            "\n"
+            "YENİ AURA KURALI\n"
+            "Karakterinin arkasındaki aura artık tüm ekipmanların en az +5 olunca çıkar. Rengini en düşük ekipmanın belirler: "
+            "hepsi +5 beyaz-sarı, +6 yeşil, +7 mavi, +8 mor, +9 turuncu, +10 kırmızı.\n"
+            "\n"
+            "PARLAYAN SİLAHLAR\n"
+            "Silahın +5 ve üstündeyse seviye renginde parlar ve üzerinden kıvılcımlar çıkar. "
+            "Seviye yükseldikçe parlama ve kıvılcımlar artar.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
 ]
