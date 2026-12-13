@@ -13,8 +13,7 @@ ROTA = [("stoneage", "demirkapi"), ("demirkapi", "yesilsu"), ("yesilsu", "stonea
         ("ana", "stoneage"), ("ana", "demirkapi"), ("ana", "yesilsu")]
 PAZAR = {                        # sikke marketi: ürün -> (ödül, fiyat)
     "gt1": ({"mats": {"gt1": 1}}, 500), "gt2": ({"mats": {"gt2": 1}}, 1000), "gt3": ({"mats": {"gt3": 1}}, 1500),
-    "kagit": ({"mats": {"kagit": 1}}, 400), "muhur": ({"mats": {"muhur": 1}}, 700),
-    "toz": ({"mats": {"toz": 3}}, 450), "kostum": (None, 10000),
+    "muhur": ({"mats": {"muhur": 1}}, 700), "kostum": (None, 10000),
 }
 
 
@@ -151,8 +150,8 @@ def routes(g):
         if key not in PAZAR:
             raise Err(400, "Geçersiz ürün")
         rew, price = PAZAR[key]
-        if key == "kostum" and kv_get("kostum:%d" % u["id"]):
-            raise Err(409, "Kervan kostümü zaten sende")
+        if key == "kostum":   # Altın Kervan kostümü şimdilik satışta değil ("Yakında")
+            raise Err(409, "Kervan kostümü zaten sende" if kv_get("kostum:%d" % u["id"]) else "Altın Kervan kostümü yakında satışa çıkacak")
         if sikke(u["id"]) < price:
             raise Err(400, "Yetersiz sikke")
         add(u["id"], -price)

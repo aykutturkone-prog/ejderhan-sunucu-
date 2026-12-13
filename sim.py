@@ -147,7 +147,7 @@ def _dodge(rng, e):
 def new_unit(p):
     u = {**p}
     u.update(cur=u["hp"], sh=0, shT=0, dr=0.0, drT=0, bfA=0.0, bfC=0.0, bfT=0, th=0.0, thT=0, hb=0.0, hbT=0, stun=0, sumT=0, sumM=0.0,
-             dots=[], cds=[0, 0, 0], dealt=0, alive=True, hid=0, sure=0, mn=[], noatk=(u.get("c") == "ruhban"))
+             dots=[], cds=[0, 0, 0], dealt=0, tank=0, healed=0, alive=True, hid=0, sure=0, mn=[], noatk=(u.get("c") == "ruhban"))
     if p.get("cur0") is not None:
         u["cur"] = max(1, min(u["hp"], int(p["cur0"])))
     u["skl"] = norm_loadout(u)
@@ -340,11 +340,13 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
         if h.get("all"):
             for a in al:
                 amt = round(min(a["hp"] * h["p"] * pp * hp_, a["hp"] * 0.2) * (1 - a.get("hb", 0)))
+                u["healed"] = u.get("healed", 0) + max(0, min(amt, a["hp"] - a["cur"]))
                 a["cur"] = min(a["hp"], a["cur"] + amt)
                 hl.append([a["i"], amt, a["cur"]])
         else:
             a = min(al, key=lambda x: x["cur"] / x["hp"]) if "mul" in d else u
             amt = round(min(a["hp"] * h["p"] * pp * hp_, a["hp"] * 0.2) * (1 - a.get("hb", 0)))
+            u["healed"] = u.get("healed", 0) + max(0, min(amt, a["hp"] - a["cur"]))
             a["cur"] = min(a["hp"], a["cur"] + amt)
             hl.append([a["i"], amt, a["cur"]])
         act["hl"] = hl
@@ -427,7 +429,9 @@ def basic(rng, u, e):
     e["cur"] = max(0, e["cur"] - d)
     u["dealt"] += d
     if u.get("ls"):
-        u["cur"] = min(u["hp"], u["cur"] + round(d * u["ls"] / 100))
+        lh = round(d * u["ls"] / 100)
+        u["healed"] = u.get("healed", 0) + max(0, min(lh, u["hp"] - u["cur"]))
+        u["cur"] = min(u["hp"], u["cur"] + lh)
     return [d, k]
 
 
@@ -645,6 +649,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 d = _hit(rng, src["atk"] * atk_mul * mult, q["def"])
                 if rng.random() * 100 < src.get("crit", 8):
                     d *= 1.5
+                q["tank"] = q.get("tank", 0) + d
                 d, bl, ab = take(rng, q, d, can_block=not ign_guard)
                 if q["cur"] <= 0:
                     q["alive"] = False
@@ -786,7 +791,11 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 p["dots"] = []
                 hl.append([p["i"], amt, p["cur"]])
         turns[-1]["acts"].append({"a": "r", "hl": hl})
-    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "pt": p.get("pt", "")} for p in P]
+    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "pt": p.get("pt", "")} for p in P]
+    # Toplam katkı = hasar + savunma (karşılanan hasar) + iyileştirme; kt = tüm katkının yüzde kaçı bu oyuncunun
+    tot_k = sum(x["dealt"] + x["tank"] + x["heal"] for x in out_p) or 1
+    for x in out_p:
+        x["kt"] = round(100 * (x["dealt"] + x["tank"] + x["heal"]) / tot_k, 1)
     last = stages[-1]
     fb = last["boss"]
     return {

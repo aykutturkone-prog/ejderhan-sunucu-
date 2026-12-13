@@ -806,13 +806,13 @@ def wb_run(gen, wb=None):
     res = sim.wb_fight(strip_uid(ps), gen, wb=wb)
     res.update({"kind": "wb", "title": "Dünya Bossu · " + wb["name"], "bg": wb["bg"], "gen": gen})
     rid = store_report("wb", res)
-    order = sorted(range(len(ps)), key=lambda i: -res["players"][i]["dealt"])
-    total = max(1, sum(p["dealt"] for p in res["players"]))
+    # Sıralama toplam katkıya göre: hasar + savunma (karşılanan hasar) + iyileştirme payları (sim "kt", toplamı %100)
+    order = sorted(range(len(ps)), key=lambda i: (-res["players"][i].get("kt", 0), -res["players"][i]["dealt"]))
     n = len(ps)
     for rank, i in enumerate(order, 1):
         p, rp = ps[i], res["players"][i]
         L = p["l"]
-        f = min(3.0, 0.6 + rp["dealt"] / total * n * 0.4)
+        f = min(3.0, 0.6 + rp.get("kt", 0) / 100 * n * 0.4)
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if res["win"] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
@@ -824,10 +824,10 @@ def wb_run(gen, wb=None):
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
         send_mail(p["uid"], "wb", "Dünya Bossu · Savaş Raporu",
-                  f"{wb['name']} savaşı {res['nt']} turda sona erdi. Hasarın: {fnum(rp['dealt'])} · Sıran: {rank}/{n}. Ödüllerin ektedir.", rew, rid)
-    top = [[res["players"][i]["n"], res["players"][i]["dealt"], res["players"][i]["c"]] for i in order[:10]]
+                  f"{wb['name']} savaşı {res['nt']} turda sona erdi. Toplam katkın: %{rp.get('kt', 0)} · Sıran: {rank}/{n}.\nHasar: {fnum(rp['dealt'])} · Savunma: {fnum(rp.get('tank', 0))} · İyileştirme: {fnum(rp.get('heal', 0))}\nSıralama hasar, savunma ve iyileştirmedeki toplam katkıya göre yapılır. Ödüllerin ektedir.", rew, rid)
+    top = [[res["players"][i]["n"], res["players"][i].get("kt", 0), res["players"][i]["c"], res["players"][i]["dealt"], res["players"][i].get("tank", 0), res["players"][i].get("heal", 0)] for i in order[:10]]
     kv_set("wb_last", {"gen": gen, "ts": time.time(), "boss": wb["name"], "key": wb["key"], "n": n, "turns": res["nt"], "win": res["win"], "top": top, "pct": round(100 * (1 - res["boss"]["end"] / res["boss"]["hp"]), 1)})
-    sys_chat("dunya", f"{wb['name']} savaşı bitti: {n} kahraman katıldı. En çok hasar: {top[0][0]}. Ödüller postaya gönderildi.")
+    sys_chat("dunya", f"{wb['name']} savaşı bitti: {n} kahraman katıldı. En çok katkı: {top[0][0]} (%{top[0][1]}). Ödüller postaya gönderildi.")
 
 
 # ======================= grup zindanları =======================
@@ -1221,7 +1221,7 @@ def raid_run(r):
 # ======================= pazar =======================
 MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
-MK_MATS = {"toz", "kagit", "muhur", "iksir", "sus"}
+MK_MATS = {"iksir"}   # Pazar: yalnızca iksir; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
                "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 5, 3, 0.10, 999_999_999

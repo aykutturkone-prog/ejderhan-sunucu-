@@ -56,3 +56,8 @@ Bu pakette sunucu dosyaları var (Python, dış paket gerekmez). Oyun istemcisi 
 - Profil bilgisinde "au" (aura seviyesi: tüm ekipmanların en düşüğü, +5 ve üstü) taşınır; arena, turnuva ve kervan kayıtlarında rakibin aurası görünür.
 - guncelleme.py: üçüncü duyuru (10×Taş I, 5×Taş II, 3×Taş III, 2×Taş IV, 1×Taş V) eklendi; ilk açılışta o an kayıtlı herkese bir kez gider.
 
+## Bu sürümde sunucuda değişenler (Aralık 2026 · 4. güncelleme)
+- Pazar: yalnızca Kırmızı İksir satılabilir (MK_MATS = iksir). Güçlendirme taşları, Koruma/Şans Parşömeni, Efsun Tozu ve etkinlik malzemeleri (Noel süsü vb.) satılamaz.
+- Sikke Marketi (kervan.py): Koruma Parşömeni ve Efsun Tozu kaldırıldı; Altın Kervan kostümü "Yakında" (satın alma reddedilir, daha önce alanlarınki korunur).
+- Dünya bossu: sıralama ve ödüller toplam katkıya göre (hasar + savunma [karşılanan hasar] + iyileştirme). sim.py oyuncu sonucuna "tank", "heal" ve "kt" (katkı yüzdesi) ekler; posta ve "Son Savaş" listesi bunları gösterir.
+
