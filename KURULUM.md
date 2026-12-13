@@ -41,3 +41,11 @@ Bu pakette sunucu dosyaları var (Python, dış paket gerekmez). Oyun istemcisi 
 - Eski oyuncuların stat puanları yeni 12'li sisteme geçerken iade edilir.
 - Grup tekrarlarında yaratık vuruşları hâlâ "RUH SAVAŞÇISI" diye yazıyor.
 - Testler yalnızca başsız tarayıcı ve Python simülasyonlarıyla yapıldı; gerçek cihaz ve yük testi yapılmadı.
+
+## Bu sürümde sunucuda değişenler (Aralık 2026 · 2. güncelleme)
+- Güçlendirme Taşı I–V (gt1–gt5): dünya bossu, grup zindanı ve lonca raidi ödüllerinde düşer; Çelik / Ruh Kabuğu ödülleri kaldırıldı. Eski "Koruma Parşömeni" ödülleri artık Koruma Parşömeni (kagit) olarak verilir.
+- Pazar: Güçlendirme Taşları ve eski malzemeler (Çelik, Ruh Kabuğu) satılamaz. Sikke Marketi: Taş I 500, Taş II 1.000, Taş III 1.500 sikke.
+- Kervan yağması: saldıran ile kervan sahibi sunucuda savaşır (sim.duel). Kazanırsa taşınan miktarın %30'u; kaybetse de yağma hakkı gider; kervan başına 1 başarılı yağma. İki tarafa izlenebilir savaş kaydı postalanır. Nadir ve üstü kervanlar ile başarılı yağmalar dünya sohbetinde duyurulur.
+- Eşya temizliğinde "gt" işareti korunur (yeni sistemde basılmış silah → aura).
+- guncelleme.py: ikinci duyuru (200 elmas + 500 Noel süsü) eklendi; sunucu ilk açıldığında o an kayıtlı herkese bir kez gider.
+- Render adresi: https://ejderhan-sunucu.onrender.com (Netlify _redirects ve itch.io paketi buna göre ayarlı).

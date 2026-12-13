@@ -6,10 +6,13 @@ HAK = 5                          # günlük kervan ve yağma hakkı (00:00 İsta
 AD = ["Sıradan", "Sağlam", "Nadir", "Destansı", "Efsanevi"]
 ORAN = [45, 28, 17, 8, 2]        # nadirlik yüzdeleri (en yüksek: Efsanevi)
 PUAN = [20, 40, 80, 130, 200]    # sikke puanı (Efsanevi = 200)
-YAGMA_PAY = 0.4                  # başarılı yağmada kervan değerinin payı
+YAGMA_PAY = 0.3                  # başarılı yağmada taşınan miktarın payı (%30)
+DUYUR = 2                        # bu nadirlik ve üstü (Nadir, Destansı, Efsanevi) yola çıkınca dünya sohbetinde duyurulur
+YAGMA_BG = ["ova", "orman", "dag", "kale", "col", "bataklik", "lav", "gok", "wb"]   # yağma savaşı arka planları (rastgele)
 ROTA = [("stoneage", "demirkapi"), ("demirkapi", "yesilsu"), ("yesilsu", "stoneage"),
         ("ana", "stoneage"), ("ana", "demirkapi"), ("ana", "yesilsu")]
 PAZAR = {                        # sikke marketi: ürün -> (ödül, fiyat)
+    "gt1": ({"mats": {"gt1": 1}}, 500), "gt2": ({"mats": {"gt2": 1}}, 1000), "gt3": ({"mats": {"gt3": 1}}, 1500),
     "kagit": ({"mats": {"kagit": 1}}, 400), "muhur": ({"mats": {"muhur": 1}}, 700),
     "toz": ({"mats": {"toz": 3}}, 450), "kostum": (None, 10000),
 }
@@ -17,6 +20,7 @@ PAZAR = {                        # sikke marketi: ürün -> (ödül, fiyat)
 
 def routes(g):
     db, LOCK, kv_get, kv_set = g["db"], g["LOCK"], g["kv_get"], g["kv_set"]
+    g.setdefault("kv_last", {})
     auth, ist_day, Err = g["auth"], g["ist_day"], g["HTTPException"]
     with LOCK:
         db.executescript("""CREATE TABLE IF NOT EXISTS kervan (id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL,
@@ -70,6 +74,9 @@ def routes(g):
                 out = view(u)
             if msg:
                 out["msg"] = msg
+            fight = g["kv_last"].pop(u["id"], None)
+            if fight:
+                out["fight"] = fight
             return out
         return run
 
@@ -88,8 +95,8 @@ def routes(g):
         if not r:
             raise Err(409, "Bekleyen görev yok")
         db.execute("UPDATE kervan SET st = 'yolda', start = ? WHERE id = ?", (time.time(), r[0]["id"]))
-        if r[0]["rar"] == 4:
-            g["sys_chat"]("dunya", "%s efsanevi bir kervanla yola çıktı! Haritada görebilirsiniz." % u["username"])
+        if r[0]["rar"] >= DUYUR:
+            g["sys_chat"]("dunya", "%s %s bir kervanla yola çıktı (%d sikke)! Haritada görebilirsiniz." % (u["username"], AD[r[0]["rar"]].lower(), r[0]["val"]))
         return "Kervan yola çıktı. Varış: 30 dakika."
 
     def yagma(u, b):
@@ -104,18 +111,40 @@ def routes(g):
             raise Err(409, "Bu kervana zaten saldırdın")
         if len(rows("SELECT 1 FROM yagma WHERE uid = ? AND day = ?", u["id"], ist_day())) >= HAK:
             raise Err(400, "Bugünkü 5 yağma hakkın bitti. Haklar gece 00:00'da yenilenir.")
-        owner = db.execute("SELECT meta FROM users WHERE id = ?", (r["uid"],)).fetchone()
-        pw = lambda m: max(1.0, float(json.loads(m or "{}").get("p") or 1))
-        mine, his = pw(u["meta"]), pw(owner["meta"] if owner else "{}")
-        db.execute("INSERT INTO yagma (kid, uid, day) VALUES (?, ?, ?)", (r["id"], u["id"], ist_day()))
-        if random.random() >= max(0.1, min(0.9, mine / (mine + his))):
-            return "Yağma başarısız: kervan muhafızları seni püskürttü."
-        loot = max(1, round(r["val"] * YAGMA_PAY))
-        db.execute("UPDATE kervan SET stolen = ? WHERE id = ?", (loot, r["id"]))
-        add(u["id"], loot)
-        g["send_mail"](r["uid"], "shop", "Kervanın yağmalandı",
-                       "%s adlı oyuncu %s kervanına saldırdı ve %d sikke götürdü." % (u["username"], AD[r["rar"]], loot))
-        return "Yağma başarılı: +%d sikke" % loot
+        owner = db.execute("SELECT username, meta FROM users WHERE id = ?", (r["uid"],)).fetchone()
+        db.execute("INSERT INTO yagma (kid, uid, day) VALUES (?, ?, ?)", (r["id"], u["id"], ist_day()))   # başarısız yağma da hakkı götürür
+        sim = g["sim"]
+        ma = json.loads(u["meta"] or "{}")
+        mb = json.loads(owner["meta"] if owner and owner["meta"] else "{}")
+        an, bn = u["username"], owner["username"] if owner else r["name"]
+        ma["n"], mb["n"] = an, bn
+        if int(mb.get("hp", 0) or 0) <= 10:   # sahibinin profili yoksa kervanı seviyesine göre muhafızlar korur
+            L = int(mb.get("l") or ma.get("l") or 1)
+            mb.update({"c": mb.get("c") or "muhafiz", "l": L, **{k: round(v) for k, v in sim.ref_hero(L).items()}})
+        res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(r["id"], u["id"], time.time()))
+        win = bool(res["win"])
+        loot = max(1, round(r["val"] * YAGMA_PAY)) if win else 0
+        bg = random.choice(YAGMA_BG)
+        s_ = ""   # tekrar oynatma kazananı birebir gösterir ama tur sayısı farklı olabilir; bu yüzden tur/can yazılmaz
+        clean = lambda m: {k: v for k, v in m.items() if k not in ("fr", "mt", "g")}
+        rid = g["store_report"]("pvp", {"kind": "pvp", "title": "Kervan Yağması · %s kervan" % AD[r["rar"]], "an": an, "bn": bn,
+                                        "a": clean(ma), "b": clean(mb), "win": win, "t": res["t"], "s": s_, "bg": bg,
+                                        "kv": {"rar": r["rar"], "val": r["val"], "loot": loot}})
+        if win:
+            db.execute("UPDATE kervan SET stolen = ? WHERE id = ?", (loot, r["id"]))
+            add(u["id"], loot)
+            g["sys_chat"]("dunya", "%s, %s adlı oyuncunun %s kervanını yağmaladı ve %d sikke götürdü!" % (an, bn, AD[r["rar"]].lower(), loot))
+        g["send_mail"](u["id"], "kervan", "Yağma %s" % ("başarılı" if win else "başarısız"),
+                       ("%s adlı oyuncunun %s kervanına saldırdın ve kazandın: +%d sikke (taşınan %d sikkenin %%30'u)." % (bn, AD[r["rar"]].lower(), loot, r["val"]))
+                       if win else ("%s adlı oyuncunun %s kervanına saldırdın ama savaşı kaybettin. Yağma hakkın gitti." % (bn, AD[r["rar"]].lower())),
+                       None, rid)
+        g["send_mail"](r["uid"], "kervan", "Kervanına saldırı" + (": yağmalandı" if win else ": püskürtüldü"),
+                       ("%s kervanına saldırdı ve savaşı kazandı; %d sikke götürdü. Kervanın yoluna devam ediyor." % (an, loot))
+                       if win else ("%s kervanına saldırdı ama savaşı kazandın, kervanın korundu." % an), None, rid)
+        g["kv_last"][u["id"]] = {"kind": "pvp", "title": "Kervan Yağması · %s kervan" % AD[r["rar"]], "an": an, "bn": bn,
+                                 "a": clean(ma), "b": clean(mb), "win": win, "t": res["t"], "s": s_, "bg": bg, "rid": rid,
+                                 "kv": {"rar": r["rar"], "val": r["val"], "loot": loot}}
+        return ("Yağma başarılı: +%d sikke" % loot) if win else "Yağma başarısız: savaşı kaybettin"
 
     def al(u, b):
         key = b.get("k")

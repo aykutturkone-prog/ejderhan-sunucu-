@@ -44,4 +44,35 @@ DUYURULAR = [
         ),
         "rew": {"gems": 1000, "sus": 1000, "mats": {"sifirla": 1}},
     },
+    {
+        "id": "2026-12-guclendirme-aura-yagma",
+        "title": "Güncelleme: Güçlendirme Taşları, Aura ve Kervan Savaşları",
+        "body": (
+            "Yeni güncelleme yayında! Hediyen ekte: 200 elmas ve 500 Noel süsü. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "GÜÇLENDİRME TAŞLARI\n"
+            "Demirci'de yeni güçlendirme sistemi: eşyana 3 Güçlendirme Taşı koy, başarı oranını ekranda gör ve bas. "
+            "Taşlar I'den V'e 5 seviyedir; 4 aynı taş birleşerek bir üst seviye taş olur. "
+            "Şans Parşömeni oranı artırır, Koruma Parşömeni +5 ve üstünde başarısızlıkta seviyenin düşmesini engeller.\n"
+            "• En yüksek artı seviyesi artık +10. +10 basmak çok zordur.\n"
+            "• Taşlar macera, dünya bossu, grup zindanı ve lonca raidinden düşer; Taş I–III Sikke Marketi'nden de alınabilir.\n"
+            "• Eski Çelik, Ruh Kabuğu ve yaratık parçaların otomatik olarak Güçlendirme Taşı I'e çevrildi.\n"
+            "\n"
+            "EŞSİZ AURA\n"
+            "Silahını yeni sistemde +5 ve üstüne bastığında karakterinin arkasında eşsiz bir aura belirir: "
+            "+5 beyaz-sarı, +6 yeşil, +7 mavi, +8 mor, +9 turuncu, +10 kırmızı.\n"
+            "\n"
+            "KERVAN SAVAŞLARI\n"
+            "Kervan yağmasında artık kervan sahibiyle karşılıklı savaşıyorsun. Kazanırsan taşınan sikkenin %30'unu alırsın; "
+            "kaybedersen yağma hakkın gider. Her kervan bir yolculukta yalnızca 1 kez yağmalanabilir. "
+            "Savaş kaydı iki tarafa da postayla gelir ve izlenebilir. Nadir ve üstü kervanlar ile başarılı yağmalar dünya sohbetinde duyurulur.\n"
+            "\n"
+            "ARENA\n"
+            "Arenada elmasla bilet alımı kaldırıldı. Arena hakkı her 30 dakikada 1 dolar (en fazla 5).\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 200, "sus": 500},
+    },
 ]

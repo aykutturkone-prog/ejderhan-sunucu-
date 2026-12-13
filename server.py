@@ -151,6 +151,24 @@ def check_state(st):
         raise HTTPException(400, "Kayıt reddedildi: geçersiz değer")
 
 
+# Güçlendirme Taşı (gt1..gt5) düşme tablosu: her seviye için (şans, en az, en çok)
+GT_WB_TOP = [(1.0, 2, 4), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]     # dünya bossu ilk 3
+GT_WB = [(1.0, 1, 3), (0.5, 1, 1), (0.12, 1, 1), (0.02, 1, 1), (0.004, 1, 1)]        # dünya bossu diğerleri
+GT_DG_WIN = [(1.0, 1, 2), (0.35, 1, 1), (0.08, 1, 1), (0.015, 1, 1), (0.003, 1, 1)]  # grup zindanı zafer
+GT_DG_LOSE = [(0.5, 1, 1), (0.05, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]            # grup zindanı yenilgi
+GT_RAID = [(1.0, 2, 3), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]       # lonca raidi zafer
+
+
+def gt_roll(tbl, mats=None):
+    """Taş düşmelerini mats sözlüğüne ekler (yoksa yeni sözlük)."""
+    mats = dict(mats or {})
+    for i, (p, lo, hi) in enumerate(tbl):
+        if p and R.random() < p:
+            k = "gt%d" % (i + 1)
+            mats[k] = mats.get(k, 0) + R.randint(lo, hi)
+    return mats
+
+
 def flag_jump(uid, old, new):
     """Şüpheli sıçramaları engellemeden kaydeder (inceleme için)."""
     for k, lim in (("gold", 5_000_000), ("gems", 3000), ("level", 10)):
@@ -777,7 +795,8 @@ def wb_run(gen, wb=None):
         if R.random() < (0.9 if rank <= 3 else 0.4):
             rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": R.randint(0, 3)})
         if R.random() < (0.6 if rank <= 3 else 0.3):
-            rew["mats"] = {"parsomen": 1}
+            rew["mats"] = {"kagit": 1}
+        rew["mats"] = gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
@@ -904,19 +923,18 @@ def dg_run(d, uids, bots=False):
         over = p["l"] > Ld + 10
         if res["win"]:
             rew = {"exp": round(exp_unit(Ld) * 30 * (0.5 if over else 1)), "gold": round(gold_unit(Ld) * 50), "gems": R.randint(8, 15),
-                   "celik": R.randint(4, 8), "toz": R.randint(1, 2), "items": []}
-            if Ld >= 20:
-                rew["kabuk"] = R.randint(3, 5)
+                   "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
                 rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": R.randint(0, 3)})
             if R.random() < 0.3:
-                rew["mats"] = {"parsomen": 1}
+                rew["mats"] = {"kagit": 1}
+            rew["mats"] = gt_roll(GT_DG_WIN, rew.get("mats"))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
             title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
         else:
-            rew = {"exp": round(exp_unit(Ld) * 9), "gold": round(gold_unit(Ld) * 15), "celik": R.randint(1, 2), "items": []}
+            rew = {"exp": round(exp_unit(Ld) * 9), "gold": round(gold_unit(Ld) * 15), "items": [], "mats": gt_roll(GT_DG_LOSE)}
             if R.random() < 0.25:
                 rew["items"].append({"r": 2, "t": tier_of(Ld), "p": 0})
             title, body = f"{d['name']} · Yenilgi", f"Grubun ({names}) {res.get('reached', 1)}/{len(res.get('stages') or [1] * 5)}. aşamada düştü ({d['bname']} zindanı). Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Teselli ödülün ektedir."
@@ -1161,7 +1179,7 @@ def raid_run(r):
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": R.randint(0, 3)})
             if R.random() < 0.10:
                 rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": R.randint(1, 4)})
-            rew["mats"] = {"parsomen": 1 if R.random() < 0.6 else 2}
+            rew["mats"] = gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
@@ -1180,8 +1198,9 @@ def raid_run(r):
 # ======================= pazar =======================
 MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
-MK_MATS = {"celik", "kabuk", "toz", "kagit", "muhur", "iksir", "sus"}
-MK_MAT_NAME = {"celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Kâğıdı", "muhur": "Koruma Mührü", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
+MK_MATS = {"toz", "kagit", "muhur", "iksir", "sus"}
+MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 5, 3, 0.10, 999_999_999
 TIER_NAME = ["Demir", "Tunç", "Çelik", "Gümüş", "Ejder", "Obsidyen", "Kadim", "Göksel"]
 SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan"}
@@ -1218,6 +1237,8 @@ def clean_item(it):
         out["ec"] = ec
     if slot == "silah":
         out["w"] = it.get("w") if it.get("w") in WEAPON_NAME else "kilic"
+    if it.get("gt"):
+        out["gt"] = 1   # yeni güçlendirme sisteminde basıldı (aura)
     return out
 
 
