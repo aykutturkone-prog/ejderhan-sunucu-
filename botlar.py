@@ -1,6 +1,6 @@
 """Ejderhan · yapay oyuncular (botlar)
 
-60 bot gerçek bir oyuncu gibi davranır: günün belli saatlerinde çevrimiçi olur (kasabada görünür), maceraya çıkıp
+100 bot gerçek bir oyuncu gibi davranır: günün belli saatlerinde çevrimiçi olur (kasabada görünür), maceraya çıkıp
 seviye atlar, ekipman kuşanır, dünya bossuna ve seviyesine uygun grup zindanlarına katılır, bazıları loncalara girer,
 ara sıra dünya sohbetinde birbirleriyle kısa ve doğal konuşmalar yapar.
 
@@ -17,29 +17,117 @@ import time
 import traceback
 
 S = None            # sunucu modülü (server.py) — start() ile verilir
-BOT_N = int(os.environ.get("BOT_SAYI") or 60)
+BOT_N = int(os.environ.get("BOT_SAYI") or 100)
 TICK = int(os.environ.get("BOT_TICK") or 10)   # saniye
 TEST_ON = os.environ.get("BOT_TEST") == "1"     # test: tüm botlar çevrimiçi, sohbet sık
 
 # ---------- isimler (Almanca, Portekizce, Vietnamca, Endonezce, Filipince, İngilizce) ----------
 NAMES = [
-    ("Lukas88", "de"), ("FelixBauer", "de"), ("JonasKraus", "de"), ("maxhoffmann", "de"), ("LeonSchulz", "de"),
-    ("PaulRichter", "de"), ("TimoBeck", "de"), ("NinaFischer", "de"), ("LenaVogel", "de"), ("SvenKoch", "de"),
-    ("JoaoPedro7", "pt"), ("LucasSilva", "pt"), ("MateusCosta", "pt"), ("GabrielRocha", "pt"), ("RafaFerreira", "pt"),
-    ("brunoalves", "pt"), ("AnaSouza", "pt"), ("CaioMendes", "pt"), ("TiagoNunes", "pt"), ("PedroLima22", "pt"),
-    ("NguyenMinh", "vi"), ("TranHuy99", "vi"), ("LeThanhDat", "vi"), ("PhamDuc", "vi"), ("HoangLong", "vi"),
-    ("VuQuang", "vi"), ("DangKhoa", "vi"), ("BuiTuan", "vi"), ("DoHai", "vi"), ("NgocAnh", "vi"),
-    ("BudiSantoso", "id"), ("AgusPratama", "id"), ("RizkyFajar", "id"), ("DimasAdi", "id"), ("AndiWijaya", "id"),
-    ("EkoSaputra", "id"), ("PutriAyu", "id"), ("YogaPutra", "id"), ("FarhanRizal", "id"), ("IndahSari", "id"),
-    ("JhunReyes", "ph"), ("MarkDelaCruz", "ph"), ("JomarSantos", "ph"), ("KevinBautista", "ph"), ("PaoloGarcia", "ph"),
-    ("JericRamos", "ph"), ("AngeloCruz", "ph"), ("RenzMendoza", "ph"), ("JuanMiguel", "ph"), ("KyleAquino", "ph"),
-    ("OliverHayes", "en"), ("JackMorgan", "en"), ("HarryCole", "en"), ("EthanBrooks", "en"), ("LiamCarter", "en"),
-    ("NoahReed", "en"), ("ChloeBennett", "en"), ("DylanWard", "en"), ("RyanFoster", "en"), ("MasonGray", "en"),
+    ("Lukas88", "de"),
+    ("FelixBauer", "de"),
+    ("JonasKraus", "de"),
+    ("maxhoffmann", "de"),
+    ("LeonSchulz", "de"),
+    ("PaulRichter", "de"),
+    ("TimoBeck", "de"),
+    ("NinaFischer", "de"),
+    ("LenaVogel", "de"),
+    ("SvenKoch", "de"),
+    ("JoaoPedro7", "pt"),
+    ("LucasSilva", "pt"),
+    ("MateusCosta", "pt"),
+    ("GabrielRocha", "pt"),
+    ("RafaFerreira", "pt"),
+    ("brunoalves", "pt"),
+    ("AnaSouza", "pt"),
+    ("CaioMendes", "pt"),
+    ("TiagoNunes", "pt"),
+    ("PedroLima22", "pt"),
+    ("NguyenMinh", "vi"),
+    ("TranHuy99", "vi"),
+    ("LeThanhDat", "vi"),
+    ("PhamDuc", "vi"),
+    ("HoangLong", "vi"),
+    ("VuQuang", "vi"),
+    ("DangKhoa", "vi"),
+    ("BuiTuan", "vi"),
+    ("DoHai", "vi"),
+    ("NgocAnh", "vi"),
+    ("BudiSantoso", "id"),
+    ("AgusPratama", "id"),
+    ("RizkyFajar", "id"),
+    ("DimasAdi", "id"),
+    ("AndiWijaya", "id"),
+    ("EkoSaputra", "id"),
+    ("PutriAyu", "id"),
+    ("YogaPutra", "id"),
+    ("FarhanRizal", "id"),
+    ("IndahSari", "id"),
+    ("JhunReyes", "ph"),
+    ("MarkDelaCruz", "ph"),
+    ("JomarSantos", "ph"),
+    ("KevinBautista", "ph"),
+    ("PaoloGarcia", "ph"),
+    ("JericRamos", "ph"),
+    ("AngeloCruz", "ph"),
+    ("RenzMendoza", "ph"),
+    ("JuanMiguel", "ph"),
+    ("KyleAquino", "ph"),
+    ("OliverHayes", "en"),
+    ("JackMorgan", "en"),
+    ("HarryCole", "en"),
+    ("EthanBrooks", "en"),
+    ("LiamCarter", "en"),
+    ("NoahReed", "en"),
+    ("ChloeBennett", "en"),
+    ("DylanWard", "en"),
+    ("RyanFoster", "en"),
+    ("MasonGray", "en"),
+    ("Yeni61", "de"),
+    ("Yeni62", "pt"),
+    ("Yeni63", "vi"),
+    ("Yeni64", "id"),
+    ("Yeni65", "ph"),
+    ("Yeni66", "en"),
+    ("Yeni67", "de"),
+    ("Yeni68", "pt"),
+    ("Yeni69", "vi"),
+    ("Yeni70", "id"),
+    ("Yeni71", "ph"),
+    ("Yeni72", "en"),
+    ("Yeni73", "de"),
+    ("Yeni74", "pt"),
+    ("Yeni75", "vi"),
+    ("Yeni76", "id"),
+    ("Yeni77", "ph"),
+    ("Yeni78", "en"),
+    ("Yeni79", "de"),
+    ("Yeni80", "pt"),
+    ("Yeni81", "vi"),
+    ("Yeni82", "id"),
+    ("Yeni83", "ph"),
+    ("Yeni84", "en"),
+    ("Yeni85", "de"),
+    ("Yeni86", "pt"),
+    ("Yeni87", "vi"),
+    ("Yeni88", "id"),
+    ("Yeni89", "ph"),
+    ("Yeni90", "en"),
+    ("Yeni91", "de"),
+    ("Yeni92", "pt"),
+    ("Yeni93", "vi"),
+    ("Yeni94", "id"),
+    ("Yeni95", "ph"),
+    ("Yeni96", "en"),
+    ("Yeni97", "de"),
+    ("Yeni98", "pt"),
+    ("Yeni99", "vi"),
+    ("Yeni100", "id"),
 ]
 # Bot hesaplarının şifreleri (yalnızca tuz + özet; düz şifreler ayrı bir listede sahibinde)
-BOT_PW = {"Lukas88":["a98c4c77e6df22bb3bdfafc3e617a60e","b177b096276a18b0baecd8e0e96eb90f707bd576d10bcd5b5c6a5c5ddbeba68a"],"FelixBauer":["d97fed46ab8b1ee242021693230691c3","059cf816415c1ca9efb49319d1a2721ae02791a61702b8159c46ea5bfb3d59a3"],"JonasKraus":["d972afb0735943b8caea065464f8d609","2b0d5918a55d75f2339227d6b933c0e76ee337d1c6d246b5c8481f3c05b7291e"],"maxhoffmann":["4e742322e2d330bd16c1f7cd3b800678","1c5398190830226345551cab7b656f5e3fd723bf8155f3f47e45fa6d87f84452"],"LeonSchulz":["56673c6f96580dd9fefc784049fa98ad","91f5a0cc2dcc143b4a1e3a7a8283cd80a0200a723edd083320193472eb5ec04d"],"PaulRichter":["288d589e7f222aa34421aba8c7bd6653","9410fe0d98dce805a8a1fcdce05a33bd0fd2349153cd3414cc9cf4a7d9382c50"],"TimoBeck":["6b16b06e1a97451c0730d3385a7ec871","27ee70391ab9fe639d0048956943e381b914aabbdcc25dc63514b15979e79a8a"],"NinaFischer":["dcea3d41561a1052548cb438307d8bbb","0ece0966ae174e871a3395e2dcf646a68c4b84a0051079aed73d058b453a1be5"],"LenaVogel":["caa7cff8642a1a15586e998e982a4bcc","374bba1b4f5f24f6d250ff9fcac14a673e1e35b13ed0cd4ad21328f941c26be6"],"SvenKoch":["4ba5e77984b98859d5eb71d5e2b43a3d","a2ff18b01affa9fba4fd3032a017db3f67308bccbf94d788c3b4b3f3265f2c99"],"JoaoPedro7":["678560c5513af7c9c406992fa1519a37","e0dfeb8ff3f36dc3b119635b0ecfbf68c17443deaec29332d59ecbb1e1918ab7"],"LucasSilva":["8b5cc73f2aa8d22fa8d8a5de1da1b7f1","ce8592bc928a94440c5e16db364f977be383412ba998f53daa3fb8c34677aa7c"],"MateusCosta":["51bd83be1f2b3e0e6a9c30dfd2a083dd","a17d6d7e00ed53fb531633c57224e8bdc772b852a2637bd4ea6846ea0e2f47dd"],"GabrielRocha":["2b4b5f68b0414308c72235559120a784","f74a2c2f123343f854e423ef270938e770cc47a3acee692d0ef8b5e9084a4d39"],"RafaFerreira":["3131804a00174a943d7740db96bcec51","04ca1fa1e7ddfbe84bc1b7cdd2d73127a0d878d4cbba4e3cc1d308fe4571dd27"],"brunoalves":["7088f3330d39db3002ae241777e1348d","6d2e30895f2af067ad788da89141b0cc8de0a63e2e64d7a7f5a66c1ace60a401"],"AnaSouza":["6189b25462b5402390827f84f182724d","392d2b4502f3d7d451395fd0dac95e59720a668cf3c1206b752853f800d4021c"],"CaioMendes":["9ef4cfacfbd3565d55328a756e02fb2d","97067a5e5c9a469767c11e01bc30255d119dc7b82838b144684e91336f92fc7e"],"TiagoNunes":["45420b3432ca3ee3e7d89245fe579758","490a7641333bbe2e2a4e054cc8598d33e1b0d9184f50a2a241efe69c7cc7a68d"],"PedroLima22":["fbd49d60defd1e93ee67f4472bd15936","3a7ee572c5ba7eca80ef4312f62c67834b8a5b62108c8fa5d4bd9481e1efd714"],"NguyenMinh":["dd1370890d646215593b0c2e3e25d580","9b0f1075667ef249de9880050b0fbcade79f8f68140017961d74d7324330b626"],"TranHuy99":["b7b82eea73d1fef98c88024da35cc787","88d6a467bae5f1f68bcede138d25057bdb4c3a5b2b6cea4f6b73241175b36532"],"LeThanhDat":["023d4b10f4461569a38c9076908169ae","0c6a27c2a59680c8273767f21e7eacd01b0717f4ffedf603489d41af5bf619a9"],"PhamDuc":["68c4b4f91c7e43b38edfa581e0f04d9c","d6f65775eaf9cf7e6cadf591f7120e5ec84b2146ea1a84ebe6ff2f820832b53f"],"HoangLong":["db6711e5724aa6065a0446847b64ff9a","9c4128ed9d8a9b71ebf7fb2ace7f4fd6ae2b6b51e8afef7bd4e5db1972766d51"],"VuQuang":["b2e6e64b83b7e7e4a0c1a3ab0ad7fe96","04ba7d5b1739b69ae62b3aa70f78530094d782889f2c685ceba8ba9cea7461f7"],"DangKhoa":["85007733dbcda941e24f50111fc1c97f","7b5aeb884dcc00e941780c4d626cc7257b531b992df9732c2cdfedc34e7ad7b7"],"BuiTuan":["633e50348fc9b735d31ef7506ea90348","1e9865a9e13e955f920c83e2cf2687c6d726b98311e0928a7456b7e7f30a9880"],"DoHai":["7c70e0af0c347b2bb6f3bfb1056a9509","9142a163177aee2b2b473671469dd1a8188f281fead6eef8a0cca8b38f7ee9ee"],"NgocAnh":["8918cbb6df7ff34060725191ff61ff9a","d0f013c44be38cbf98cc3c6b1d8aea2cb856c71d60e67dc05245af686c525540"],"BudiSantoso":["5ffb590b5b1f90a60b0b5a5806de2ac5","f7dffa057fe2e3bb562686211cb78ea9066951a9a35a94416c0aacbe3f41cbf6"],"AgusPratama":["4dde1413ce54a165dcc123306f6c4e6e","f1e7b4d007668837d34eac3d9d36a0d7840ae29750cc0ab1d31ba1e0865e7f86"],"RizkyFajar":["c79f0f35b2c9607bd2eaf2a900dd6841","519e1d7cd194bbc26619c572b21cce0ad40052a27e518c869ef63b1b79775078"],"DimasAdi":["889f84eeb77eae38d7b8c3f3d82e6a9d","6294258bde2e9f157458716f0fd5495b21aaf620e86c725262e7ccd99d8f2fb5"],"AndiWijaya":["6d681e0e0c9195ec031eb84e51687ae1","c031acd738966e44a43d57517cec36d15208369cd3d66ba8970b74e23ed46bac"],"EkoSaputra":["abc76a141c3b26a05398055dd536fc3a","da8d08b55930e678aa7a4f70830c5c602cd1ac99751ebf72b1384dbcfdd5b907"],"PutriAyu":["d8567bc84bd983c2d141251e87cc1d02","3e86db222fbfe241a7acbc01ecd94098b97d31322ab135a1fbbce4f3b80b278d"],"YogaPutra":["ae90cb42bf48fba40b6ccd5b1d2db446","7d5f3255b1959f7ad1ec251dbc418e78bb623f92ab3c52967c2720b72cee163d"],"FarhanRizal":["96390f77259eb16f46f330e0527904f4","f5dd06e7b68445a5162b87397fe6bb13b01e1a636e734c4584767a462612470e"],"IndahSari":["5cab88c34ec845053bc6503e66b37ca0","d116d4d5e3763cfd8039f1b8a41307400f53b13c0064d85bb7a9f5b1c665a994"],"JhunReyes":["293fb17e250db68ede51c227f888031c","450a03a605c1c477793dfef92196a6a006a7617e9b377583493d88e054004462"],"MarkDelaCruz":["51926589eed00404f3bfaa4d36010470","bf25935129ccb4c467776a6864e0bdccd9bb0732e03dc3f8a249d1d492f29564"],"JomarSantos":["b01d9c704fb7f3d56bfe3b37b8adce41","8aa740adf1be50d62cfad9be33bd4b0fabd9203c23b13a83123701749534459f"],"KevinBautista":["00b970f0e0acc4b98c4100576acc48cc","044a3937b8059396804f5e7b5dbdec9268242f3d9db911056d22b168ebb674e7"],"PaoloGarcia":["ca9417acfdd3b4a8c1f4c1272d4a437c","dfd4749006121eb915850c7c2069625c3ae420ab777f57211c87dce49fb43784"],"JericRamos":["c47d38a06648ad439657febfa1688683","7115655340efac318ed3a4c10cd903d51b4fa71f66ab540b7e45f819d0a7583b"],"AngeloCruz":["1bb6fa4d2612744c60f4183dd7ab7441","befdad847dbc3f58d256a05411623727951d1e76279f8a7147fa96d72be103a0"],"RenzMendoza":["6326c963c0bcc6984e38c5893890acae","54f941b294469e2bbccb51a114f5c1d4a72b46e61a734213949a48be8e7ae807"],"JuanMiguel":["9890d7c9ea2a70f60fd3fdb88e9e0f3a","578d9d1b89109323df4936850cfed0aac33699cf350e271cb03e52c12618f72c"],"KyleAquino":["7d81e7c5e8f0288dad3253d7f201107e","556d2cf8cde5928d4977683bf4b075256515da24875d1b8eabdaac4fd70e0060"],"OliverHayes":["1a16776f64c5cc04d8ed29ab9e020715","89e82d8978f2a62f956e6086ad76f6da719f154c884e57af3f8e2f24b476d78c"],"JackMorgan":["6fb31aeb008988a09c848f6058595d05","c7ee21074a5fee30c5433baf4ca4b8783977ba2a4a5fc461a7aeaf2c17551512"],"HarryCole":["06e238f8dd3bb90dcef090bf93a211b4","dfea9eed1eaaecbd602c5b224eb7316744fdde9e19f2edd02c73f873a814f733"],"EthanBrooks":["2f0e602698dd5d40a767686b4ff3a237","2a15d63b4bbbc364a57fee0635eb4c538870d8435fd5c96ab7052c9789297b84"],"LiamCarter":["75704215f369d1fb19f61ce84551dbb9","93e3a7d1022ec4e97f131634eec4d9bf7e7c206b3b73469e77b770cc33b81292"],"NoahReed":["7a16c6ccc0a69677d625fcf2c0575dc3","eeda3ad3d257ccfa76ee64276e579a1cafcea9a4bb44033b7ce40f7c9ba9c852"],"ChloeBennett":["2ce4ae2a010084752a01d215f3133be2","6483ff4308b6e9ba8e116c62f615bf91ebc134d84abb20460414806326eb7ce5"],"DylanWard":["8f57f38974da96f5290617f8b7aee2d9","69cffd8512969646cddfb9f2d7b63e1e3523f70d2e4b28694ab8b3911adf1df0"],"RyanFoster":["dd27f803964c01c0494bd57d83b3b65b","9fd0374b6901a8a2a84a2484d5048e412e3d195199f6b5d8f0a0ff694f79935d"],"MasonGray":["6b56f2c20ce26ecea8ada6c4d8191f22","8e783b56967cfcd8fadafa25a7d9e66fb9550edae1d517ccba1514aa84abf69a"]}
+BOT_PW = {"Lukas88":["a98c4c77e6df22bb3bdfafc3e617a60e","b177b096276a18b0baecd8e0e96eb90f707bd576d10bcd5b5c6a5c5ddbeba68a"],"FelixBauer":["d97fed46ab8b1ee242021693230691c3","059cf816415c1ca9efb49319d1a2721ae02791a61702b8159c46ea5bfb3d59a3"],"JonasKraus":["d972afb0735943b8caea065464f8d609","2b0d5918a55d75f2339227d6b933c0e76ee337d1c6d246b5c8481f3c05b7291e"],"maxhoffmann":["4e742322e2d330bd16c1f7cd3b800678","1c5398190830226345551cab7b656f5e3fd723bf8155f3f47e45fa6d87f84452"],"LeonSchulz":["56673c6f96580dd9fefc784049fa98ad","91f5a0cc2dcc143b4a1e3a7a8283cd80a0200a723edd083320193472eb5ec04d"],"PaulRichter":["288d589e7f222aa34421aba8c7bd6653","9410fe0d98dce805a8a1fcdce05a33bd0fd2349153cd3414cc9cf4a7d9382c50"],"TimoBeck":["6b16b06e1a97451c0730d3385a7ec871","27ee70391ab9fe639d0048956943e381b914aabbdcc25dc63514b15979e79a8a"],"NinaFischer":["dcea3d41561a1052548cb438307d8bbb","0ece0966ae174e871a3395e2dcf646a68c4b84a0051079aed73d058b453a1be5"],"LenaVogel":["caa7cff8642a1a15586e998e982a4bcc","374bba1b4f5f24f6d250ff9fcac14a673e1e35b13ed0cd4ad21328f941c26be6"],"SvenKoch":["4ba5e77984b98859d5eb71d5e2b43a3d","a2ff18b01affa9fba4fd3032a017db3f67308bccbf94d788c3b4b3f3265f2c99"],"JoaoPedro7":["678560c5513af7c9c406992fa1519a37","e0dfeb8ff3f36dc3b119635b0ecfbf68c17443deaec29332d59ecbb1e1918ab7"],"LucasSilva":["8b5cc73f2aa8d22fa8d8a5de1da1b7f1","ce8592bc928a94440c5e16db364f977be383412ba998f53daa3fb8c34677aa7c"],"MateusCosta":["51bd83be1f2b3e0e6a9c30dfd2a083dd","a17d6d7e00ed53fb531633c57224e8bdc772b852a2637bd4ea6846ea0e2f47dd"],"GabrielRocha":["2b4b5f68b0414308c72235559120a784","f74a2c2f123343f854e423ef270938e770cc47a3acee692d0ef8b5e9084a4d39"],"RafaFerreira":["3131804a00174a943d7740db96bcec51","04ca1fa1e7ddfbe84bc1b7cdd2d73127a0d878d4cbba4e3cc1d308fe4571dd27"],"brunoalves":["7088f3330d39db3002ae241777e1348d","6d2e30895f2af067ad788da89141b0cc8de0a63e2e64d7a7f5a66c1ace60a401"],"AnaSouza":["6189b25462b5402390827f84f182724d","392d2b4502f3d7d451395fd0dac95e59720a668cf3c1206b752853f800d4021c"],"CaioMendes":["9ef4cfacfbd3565d55328a756e02fb2d","97067a5e5c9a469767c11e01bc30255d119dc7b82838b144684e91336f92fc7e"],"TiagoNunes":["45420b3432ca3ee3e7d89245fe579758","490a7641333bbe2e2a4e054cc8598d33e1b0d9184f50a2a241efe69c7cc7a68d"],"PedroLima22":["fbd49d60defd1e93ee67f4472bd15936","3a7ee572c5ba7eca80ef4312f62c67834b8a5b62108c8fa5d4bd9481e1efd714"],"NguyenMinh":["dd1370890d646215593b0c2e3e25d580","9b0f1075667ef249de9880050b0fbcade79f8f68140017961d74d7324330b626"],"TranHuy99":["b7b82eea73d1fef98c88024da35cc787","88d6a467bae5f1f68bcede138d25057bdb4c3a5b2b6cea4f6b73241175b36532"],"LeThanhDat":["023d4b10f4461569a38c9076908169ae","0c6a27c2a59680c8273767f21e7eacd01b0717f4ffedf603489d41af5bf619a9"],"PhamDuc":["68c4b4f91c7e43b38edfa581e0f04d9c","d6f65775eaf9cf7e6cadf591f7120e5ec84b2146ea1a84ebe6ff2f820832b53f"],"HoangLong":["db6711e5724aa6065a0446847b64ff9a","9c4128ed9d8a9b71ebf7fb2ace7f4fd6ae2b6b51e8afef7bd4e5db1972766d51"],"VuQuang":["b2e6e64b83b7e7e4a0c1a3ab0ad7fe96","04ba7d5b1739b69ae62b3aa70f78530094d782889f2c685ceba8ba9cea7461f7"],"DangKhoa":["85007733dbcda941e24f50111fc1c97f","7b5aeb884dcc00e941780c4d626cc7257b531b992df9732c2cdfedc34e7ad7b7"],"BuiTuan":["633e50348fc9b735d31ef7506ea90348","1e9865a9e13e955f920c83e2cf2687c6d726b98311e0928a7456b7e7f30a9880"],"DoHai":["7c70e0af0c347b2bb6f3bfb1056a9509","9142a163177aee2b2b473671469dd1a8188f281fead6eef8a0cca8b38f7ee9ee"],"NgocAnh":["8918cbb6df7ff34060725191ff61ff9a","d0f013c44be38cbf98cc3c6b1d8aea2cb856c71d60e67dc05245af686c525540"],"BudiSantoso":["5ffb590b5b1f90a60b0b5a5806de2ac5","f7dffa057fe2e3bb562686211cb78ea9066951a9a35a94416c0aacbe3f41cbf6"],"AgusPratama":["4dde1413ce54a165dcc123306f6c4e6e","f1e7b4d007668837d34eac3d9d36a0d7840ae29750cc0ab1d31ba1e0865e7f86"],"RizkyFajar":["c79f0f35b2c9607bd2eaf2a900dd6841","519e1d7cd194bbc26619c572b21cce0ad40052a27e518c869ef63b1b79775078"],"DimasAdi":["889f84eeb77eae38d7b8c3f3d82e6a9d","6294258bde2e9f157458716f0fd5495b21aaf620e86c725262e7ccd99d8f2fb5"],"AndiWijaya":["6d681e0e0c9195ec031eb84e51687ae1","c031acd738966e44a43d57517cec36d15208369cd3d66ba8970b74e23ed46bac"],"EkoSaputra":["abc76a141c3b26a05398055dd536fc3a","da8d08b55930e678aa7a4f70830c5c602cd1ac99751ebf72b1384dbcfdd5b907"],"PutriAyu":["d8567bc84bd983c2d141251e87cc1d02","3e86db222fbfe241a7acbc01ecd94098b97d31322ab135a1fbbce4f3b80b278d"],"YogaPutra":["ae90cb42bf48fba40b6ccd5b1d2db446","7d5f3255b1959f7ad1ec251dbc418e78bb623f92ab3c52967c2720b72cee163d"],"FarhanRizal":["96390f77259eb16f46f330e0527904f4","f5dd06e7b68445a5162b87397fe6bb13b01e1a636e734c4584767a462612470e"],"IndahSari":["5cab88c34ec845053bc6503e66b37ca0","d116d4d5e3763cfd8039f1b8a41307400f53b13c0064d85bb7a9f5b1c665a994"],"JhunReyes":["293fb17e250db68ede51c227f888031c","450a03a605c1c477793dfef92196a6a006a7617e9b377583493d88e054004462"],"MarkDelaCruz":["51926589eed00404f3bfaa4d36010470","bf25935129ccb4c467776a6864e0bdccd9bb0732e03dc3f8a249d1d492f29564"],"JomarSantos":["b01d9c704fb7f3d56bfe3b37b8adce41","8aa740adf1be50d62cfad9be33bd4b0fabd9203c23b13a83123701749534459f"],"KevinBautista":["00b970f0e0acc4b98c4100576acc48cc","044a3937b8059396804f5e7b5dbdec9268242f3d9db911056d22b168ebb674e7"],"PaoloGarcia":["ca9417acfdd3b4a8c1f4c1272d4a437c","dfd4749006121eb915850c7c2069625c3ae420ab777f57211c87dce49fb43784"],"JericRamos":["c47d38a06648ad439657febfa1688683","7115655340efac318ed3a4c10cd903d51b4fa71f66ab540b7e45f819d0a7583b"],"AngeloCruz":["1bb6fa4d2612744c60f4183dd7ab7441","befdad847dbc3f58d256a05411623727951d1e76279f8a7147fa96d72be103a0"],"RenzMendoza":["6326c963c0bcc6984e38c5893890acae","54f941b294469e2bbccb51a114f5c1d4a72b46e61a734213949a48be8e7ae807"],"JuanMiguel":["9890d7c9ea2a70f60fd3fdb88e9e0f3a","578d9d1b89109323df4936850cfed0aac33699cf350e271cb03e52c12618f72c"],"KyleAquino":["7d81e7c5e8f0288dad3253d7f201107e","556d2cf8cde5928d4977683bf4b075256515da24875d1b8eabdaac4fd70e0060"],"OliverHayes":["1a16776f64c5cc04d8ed29ab9e020715","89e82d8978f2a62f956e6086ad76f6da719f154c884e57af3f8e2f24b476d78c"],"JackMorgan":["6fb31aeb008988a09c848f6058595d05","c7ee21074a5fee30c5433baf4ca4b8783977ba2a4a5fc461a7aeaf2c17551512"],"HarryCole":["06e238f8dd3bb90dcef090bf93a211b4","dfea9eed1eaaecbd602c5b224eb7316744fdde9e19f2edd02c73f873a814f733"],"EthanBrooks":["2f0e602698dd5d40a767686b4ff3a237","2a15d63b4bbbc364a57fee0635eb4c538870d8435fd5c96ab7052c9789297b84"],"LiamCarter":["75704215f369d1fb19f61ce84551dbb9","93e3a7d1022ec4e97f131634eec4d9bf7e7c206b3b73469e77b770cc33b81292"],"NoahReed":["7a16c6ccc0a69677d625fcf2c0575dc3","eeda3ad3d257ccfa76ee64276e579a1cafcea9a4bb44033b7ce40f7c9ba9c852"],"ChloeBennett":["2ce4ae2a010084752a01d215f3133be2","6483ff4308b6e9ba8e116c62f615bf91ebc134d84abb20460414806326eb7ce5"],"DylanWard":["8f57f38974da96f5290617f8b7aee2d9","69cffd8512969646cddfb9f2d7b63e1e3523f70d2e4b28694ab8b3911adf1df0"],"RyanFoster":["dd27f803964c01c0494bd57d83b3b65b","9fd0374b6901a8a2a84a2484d5048e412e3d195199f6b5d8f0a0ff694f79935d"],"MasonGray":["6b56f2c20ce26ecea8ada6c4d8191f22","8e783b56967cfcd8fadafa25a7d9e66fb9550edae1d517ccba1514aa84abf69a"],"Yeni61":["d3952d0498085f315144319db875d696","d74efc830f88bd524f419492a1020e8d83be26a3460b9c266572bfc56d2214af"],"Yeni62":["6e846701d448bc0a53618a4290a808d7","b31cced8068c42c1862541ba3c65ac6d037d282421b00391c0d61eb4da79ea3c"],"Yeni63":["808e01798971c8a9fc2aa2629ec1f96d","7f43d6f854e88751418169ad767aa6e6a750d8a9f45bf0a9bf9d6e022b72ebb0"],"Yeni64":["b18cf2309b9ebe672e72eae6a65fce71","3e8186349c4f3f51e993ff18ea8be03c5189acd200bf0c5f09b72f880955c0fd"],"Yeni65":["fd3d3193610089956b68b78d3a3b6e96","0c79bb14c127fede3dc5dc92e22c03ab4d69ec20d6b9cfede2899dc2a3217d78"],"Yeni66":["d3149fa81fd9b04867dcc0b9330b8856","09b4bf2140d5b53868eaa61dffdfd5b307d7019eaa428c2a1fbdff17ad68842b"],"Yeni67":["5bde41bfb5e530c8f69c5e237161eedd","cefd38fa3bbbdfffa12641c2fe3487e1c6cd94034c48ed9c48cfbe927cc1b748"],"Yeni68":["5cab8a0047be9fc6257c65a0666f7321","1f25c17b1ab1f4e2179dc05b0351b553e4aa16d2c3b2f03cdbf6ea53134f24b7"],"Yeni69":["bac6d100e588c91eefbb483be26b4fc3","7e2ef24077c09bb76b74891cfc90521b76a99bfc472a0021441fef7829ae8c57"],"Yeni70":["d813e0ae12b04bc1ed59e2b1a1661b11","5e294d1ccd1a0a463a986607245f7add536f7d6475d6de0c413c10c50ea1d7d6"],"Yeni71":["15a8415f641cd667882aac650354e116","fe748f0a9ef365ad3b58c2b341c5396b1abe42d4db71541084449d9cb9b0843e"],"Yeni72":["e78efd52b93ab5c0088cc0887cf0d2b4","f62ab9a54e4c87cbbf4fc39f2dc4fa7e8c20956c9650b9fb7f2a51e14969f2aa"],"Yeni73":["1ce8b53997c09462075371eef3e1d3a2","116615c04650c7af985a17463a931a5e902eaff967bb0656091f8e3cf60c6b2d"],"Yeni74":["deaade76c29aaa7f7686c0a7e051357c","b27ce99d01270aff5f9e6e9e290749605645057040b0a66be04768c646fc5da6"],"Yeni75":["4398e03f9f3d963b56ca9fcd8af6bd1b","d89fcff1dfd8090a820d3af83750af298d5457ca713a1cdf586a6c6272ae0fb9"],"Yeni76":["998dda1cfeffdf9415a51ee8af0ad048","69e1bbbcfc72c54a7d0fd410a383d729d75aa55545e90c43588bfbed20558330"],"Yeni77":["d459197997e1941a48b462c462c19161","93747f4cd560d88cabf6baefbd38c59af3b55a1365dc2c776b729f134aad8f2b"],"Yeni78":["1f2b3173f3dea2b081d865aca2583a26","d2c14b01edaae11b9bb4759298d87e3cfeb6ea75051ffed52da06f32ddee947f"],"Yeni79":["52bfc965e493d5b35df9eccba4255871","652006891e62149f04850101ca1e2e77a7ae49c24a0ba63ced63452f6aee1816"],"Yeni80":["58e856f59d66da0e5a8243006e72c494","2cac6a843b02bd23b1c2a2a13446513f94e86f97540e4edff908fa4c9995b4a2"],"Yeni81":["26bbee15121a24d85ea3e161fb433757","716801fe9fe84b3234180ea8d3ca431f24bcfe034eaf29f951739493332c6f0e"],"Yeni82":["0d00ce2a9bf47e1bf9e7b51fda4f34c9","de558a931c2a3e5b20f8765794bfd23857bfa65a622771c3cbeb14df4caa0ef8"],"Yeni83":["17d3e8ca651b2c99fd9aa99179261da2","631108c94d49d9ef490289d3b18d9a6bb31aaf1cac5ce03d93d21444da947fbe"],"Yeni84":["78a141435294577e0c15d8223732eeba","99d93478dca452e5b13ce4d21cdc121f06e639d10c8e05c37791412e6314233a"],"Yeni85":["a1961b30b9743dffa4140c29559f3fca","2f0745bb6d993d5c21aa0e2c261932ca6d82d8c7c89a0c7107d61f18dbbc1c95"],"Yeni86":["83b73f3d6bdaef5885dbbe83b9bdc095","fafde8ae25a214dd956d8afa136ee8cd94a1c2315da8a90b4ebf7478f2138dda"],"Yeni87":["e93bf9371bfc26dada3ee096d1925d50","0188cfa48f344b122baf71b244030f8c419cc30c5c8aabd26701b9906e281e9a"],"Yeni88":["c324885d5e1daba6a187b376d164e6de","5bfe0e28af68392649151d4d6d96ea8bf38df8a3a90c6da80872a23d9a55fe9b"],"Yeni89":["8b40ba19f5d89fe91d59f2422c248430","e4bb2e000206c35d054ea94e51758bf15d3249cd0fd1788fffaab8ebb5065597"],"Yeni90":["0b09466958c6a221a8a075c3b9349d50","eb2bce2051d6b55885ac6a85ea94a6545848b167829c5897caa508fedd46124f"],"Yeni91":["c436ad97abb19dce51c11a02041fa0ee","d18f814680a20012009758ea3598747933287d15e2f59cf822481f5aedd6281d"],"Yeni92":["bc7070d8b219da31482c3f7a6c1c578d","21bd475e03662ef897764329026fccf4d78b386d78579fb7ead472c6ac963cb1"],"Yeni93":["7c0ead48983372ee34d1fd834e4da11c","e5cb2dcb977e0b46a21a4387935daafc54be9a0040d4c483d16b09512349319e"],"Yeni94":["63e26ed32e9519fc818c000e19295c51","6db86c5ddc86829ec1537a16265acd90bc2fda0cb72489337fef06fc0fe8806b"],"Yeni95":["7faf96e71525945f8508ff45049d4dd0","bf3b7b3c6b3c5ca06b84a7f748d351d8ef56fa4fd966cc60150da62a4d8057d5"],"Yeni96":["4066cda72a2300f294b7deec1bab4581","49bc8ce64f9ad00ee2630e87de693262252ddc3bc84c0cb72f13c0e4dc42e945"],"Yeni97":["6c93a3d75f07a0e5c1d45da9791e9f8e","3bb29bc066b2c2100dd4bbe1b1d97269b2ec1a7a145c978498cb9d33e4b52a92"],"Yeni98":["fd02ee490223efe1754c8d1edb8406c7","335991e5e111f5af7320f559c8531c4f53d454e61c9124885d0d5b820ea3d964"],"Yeni99":["9700bfdeaf8c47164c13c5bedb387c0f","dca0a045cef70d9e7cbc659b135bdba0c909f03701d38f5b0eaff754686dee4f"],"Yeni100":["3487078b70d810db5eeb2ee61c879f57","842cb7a29d8380ebde4367f553a453fa2841469741b51d309822c204dcc0c947"]}
 # Görünen oyuncu adları (MMORPG tarzı, sınıfa uygun). Anahtar: botun iç kimliği (ilk ad) → (nick, dil)
-NICK = {"Lukas88":["HealBot","en"],"FelixBauer":["SpiritCaller","en"],"JonasKraus":["Geisterruf","de"],"maxhoffmann":["BestTank","en"],"LeonSchulz":["PocketHealer","en"],"PaulRichter":["Pyro","en"],"TimoBeck":["Shadow","en"],"NinaFischer":["FrostByte","en"],"LenaVogel":["Hawkeye","en"],"SvenKoch":["SilentBlade","en"],"JoaoPedro7":["Heiler","de"],"LucasSilva":["ArrowStorm","en"],"MateusCosta":["Clerico","pt"],"GabrielRocha":["Feuerball","de"],"RafaFerreira":["IronWall","en"],"brunoalves":["Penyembuh","id"],"AnaSouza":["TankDaddy","en"],"CaioMendes":["Sombra77","pt"],"TiagoNunes":["Arqueiro","pt"],"PedroLima22":["Manggagamot","ph"],"NguyenMinh":["NightFang","en"],"TranHuy99":["MagoBR","pt"],"LeThanhDat":["Xama","pt"],"PhamDuc":["Schatten","de"],"HoangLong":["ShieldBro","en"],"VuQuang":["Dukun","id"],"DangKhoa":["Bollwerk","de"],"BuiTuan":["ParedeBR","pt"],"DoHai":["Bogenmeister","de"],"NgocAnh":["Pemanah","id"],"BudiSantoso":["Bayangan","id"],"AgusPratama":["AninoX","ph"],"RizkyFajar":["Penyihir","id"],"DimasAdi":["PanaX","ph"],"AndiWijaya":["Babaylan","ph"],"EkoSaputra":["Mahika","ph"],"PutriAyu":["PhapSu","vi"],"YogaPutra":["Kalasag","ph"],"FarhanRizal":["ManaBurn","en"],"IndahSari":["Blizzard","en"],"JhunReyes":["ThayCung","vi"],"MarkDelaCruz":["ThayThuoc","vi"],"JomarSantos":["Perisai","id"],"KevinBautista":["CungThu","vi"],"PaoloGarcia":["LongShot","en"],"JericRamos":["Lifebloom","en"],"AngeloCruz":["QuickDraw","en"],"RenzMendoza":["BeastLord","en"],"JuanMiguel":["BongDem","vi"],"KyleAquino":["VenomKiss","en"],"OliverHayes":["StoneHeart","en"],"JackMorgan":["HealPlz","en"],"HarryCole":["TotemKing","en"],"EthanBrooks":["Juggernaut","en"],"LiamCarter":["Aegis88","en"],"NoahReed":["IceQueen","en"],"ChloeBennett":["GhostCut","en"],"DylanWard":["Soulbinder","en"],"RyanFoster":["Viper99","en"],"MasonGray":["GreenAura","en"]}
+NICK = {"Lukas88":["HealBot","en"],"FelixBauer":["SpiritCaller","en"],"JonasKraus":["Geisterruf","de"],"maxhoffmann":["BestTank","en"],"LeonSchulz":["PocketHealer","en"],"PaulRichter":["Pyro","en"],"TimoBeck":["Shadow","en"],"NinaFischer":["FrostByte","en"],"LenaVogel":["Hawkeye","en"],"SvenKoch":["SilentBlade","en"],"JoaoPedro7":["Heiler","de"],"LucasSilva":["ArrowStorm","en"],"MateusCosta":["Clerico","pt"],"GabrielRocha":["Feuerball","de"],"RafaFerreira":["IronWall","en"],"brunoalves":["Penyembuh","id"],"AnaSouza":["TankDaddy","en"],"CaioMendes":["Sombra77","pt"],"TiagoNunes":["Arqueiro","pt"],"PedroLima22":["Manggagamot","ph"],"NguyenMinh":["NightFang","en"],"TranHuy99":["MagoBR","pt"],"LeThanhDat":["Xama","pt"],"PhamDuc":["Schatten","de"],"HoangLong":["ShieldBro","en"],"VuQuang":["Dukun","id"],"DangKhoa":["Bollwerk","de"],"BuiTuan":["ParedeBR","pt"],"DoHai":["Bogenmeister","de"],"NgocAnh":["Pemanah","id"],"BudiSantoso":["Bayangan","id"],"AgusPratama":["AninoX","ph"],"RizkyFajar":["Penyihir","id"],"DimasAdi":["PanaX","ph"],"AndiWijaya":["Babaylan","ph"],"EkoSaputra":["Mahika","ph"],"PutriAyu":["PhapSu","vi"],"YogaPutra":["Kalasag","ph"],"FarhanRizal":["ManaBurn","en"],"IndahSari":["Blizzard","en"],"JhunReyes":["ThayCung","vi"],"MarkDelaCruz":["ThayThuoc","vi"],"JomarSantos":["Perisai","id"],"KevinBautista":["CungThu","vi"],"PaoloGarcia":["LongShot","en"],"JericRamos":["Lifebloom","en"],"AngeloCruz":["QuickDraw","en"],"RenzMendoza":["BeastLord","en"],"JuanMiguel":["BongDem","vi"],"KyleAquino":["VenomKiss","en"],"OliverHayes":["StoneHeart","en"],"JackMorgan":["HealPlz","en"],"HarryCole":["TotemKing","en"],"EthanBrooks":["Juggernaut","en"],"LiamCarter":["Aegis88","en"],"NoahReed":["IceQueen","en"],"ChloeBennett":["GhostCut","en"],"DylanWard":["Soulbinder","en"],"RyanFoster":["Viper99","en"],"MasonGray":["GreenAura","en"],"Yeni61":["QuickShot","en"],"Yeni62":["Lifeline","en"],"Yeni63":["Bendito","pt"],"Yeni64":["Kagemaru","en"],"Yeni65":["Segen","de"],"Yeni66":["Pemulih","id"],"Yeni67":["TankItAll","en"],"Yeni68":["Incendio","en"],"Yeni69":["Invoker","en"],"Yeni70":["Flecha","pt"],"Yeni71":["Espirito","pt"],"Yeni72":["Pfeilhagel","de"],"Yeni73":["Lunas","ph"],"Yeni74":["Seelenruf","de"],"Yeni75":["Busur","id"],"Yeni76":["Arcanist","en"],"Yeni77":["Chama","pt"],"Yeni78":["Arwah","id"],"Yeni79":["Palaso","ph"],"Yeni80":["ChuaLanh","vi"],"Yeni81":["Saint","en"],"Yeni82":["Bless","en"],"Yeni83":["NoDmgTaken","en"],"Yeni84":["Sapphire","en"],"Yeni85":["Zauberer","de"],"Yeni86":["HolyLight","en"],"Yeni87":["MuiTen","vi"],"Yeni88":["DarkStep","en"],"Yeni89":["Escudo","pt"],"Yeni90":["WindArrow","en"],"Yeni91":["Renew","en"],"Yeni92":["Lamina","pt"],"Yeni93":["Sihir","id"],"Yeni94":["Eisenherz","de"],"Yeni95":["Remedy","en"],"Yeni96":["Volley","en"],"Yeni97":["Diwata","ph"],"Yeni98":["Salamangka","ph"],"Yeni99":["LuaThieng","vi"],"Yeni100":["Klinge","de"]}
 CLASSES = ["muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"]
 CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban"}
 WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa"}
@@ -149,7 +237,7 @@ def rename(uid, b, new):
 
 def start_values(b, rng):
     """Botların başlangıcı: en fazla 15. seviye, başlangıç peti (kurt), bineksiz, az elmas."""
-    b.update({"lv": rng.uniform(3, 15.9), "pet": "kurt", "pets": ["kurt"], "mt": "", "gems": rng.randint(20, 160), "plus": {}})
+    b.update({"lv": rng.uniform(3, 15.9), "pet": "kurt", "pets": ["kurt"], "mt": "", "gems": rng.randint(20, 160), "plus": {}, "arena": 1000, "onur": 0, "tk": 5})
 
 
 def ensure_bots():
@@ -186,6 +274,7 @@ def ensure_bots():
             S.db.commit()
             uid = cur.lastrowid
         start_values(b, random.Random(b["seed"]))
+        b["kd"] = ["lejyon", "bozkir", "ejder"][len(have) % 3]
         bot_put(uid, b)
         have.add(uid)
         refresh_bot(uid, b, now)
@@ -218,6 +307,14 @@ def ensure_bots():
             bot_put(uid, b)
     if lv_mig:
         S.kv_set("bot_mig:lv15", 1)
+    if S.kv_get("bot_mig:kd") != len(ids):   # botlar üç krallığa eşit dağılır (sayı değişince yeniden)
+        for i, uid in enumerate(ids):
+            b = bot_get(uid)
+            if b:
+                b["kd"] = ["lejyon", "bozkir", "ejder"][i % 3]
+                refresh_bot(uid, b, time.time())
+                bot_put(uid, b)
+        S.kv_set("bot_mig:kd", len(ids))
     return ids
 
 
@@ -364,7 +461,7 @@ def refresh_bot(uid, b, now, st=None):
         sp = next((k for k, n in sets.items() if n >= 8), "")
         sk = f"{cls}_{rng.choice(['1', '2', '3'])}" if b.get("cos") and cls != "ruhban" else ""
         pt = f"{b['pet']}{1 + min(2, L // 25)}" if b.get("pet") else ""
-        meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": b["arena"] + L * 4, "k": max(1, int(L * 0.8)),
+        meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
                 "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp}
         m = S.clean_meta(meta, b["n"])
@@ -407,25 +504,44 @@ def act_online(uid, b, now, online_ids):
                 give(b, st, new_item(b, rng, tier=tier_of(b["lv"]) if rng.random() < 0.85 else max(0, tier_of(b["lv"]) - 1)))
             if rng.random() < 0.02:
                 st.setdefault("mats", {})["iksir"] = st.get("mats", {}).get("iksir", 0) + rng.randint(1, 3)
-        # güçlendirme (Demirci): taş biriktirip yuvaları basar; +5 üstünde başarısızlıkta bir seviye düşer
+        # güçlendirme (Demirci): 3 Güçlendirme Taşı ile yuva basar; Şans Parşömeni (+şans), Koruma Parşömeni (+5 üstünde düşmeyi önler)
+        mats = st.setdefault("mats", {})
+        if adv and rng.random() < 0.035:
+            k = rng.choices(["gt1", "gt2", "gt3"], [80, 17, 3])[0]
+            mats[k] = mats.get(k, 0) + 1
         pl = b.setdefault("plus", {})
-        if rng.random() < 0.012 and st["eq"]:
-            s = min(st["eq"], key=lambda k: pl.get(k, 0)) if rng.random() < 0.6 else rng.choice(list(st["eq"]))
-            lv = pl.get(s, 0)
+        stones = sum(mats.get(f"gt{i}", 0) for i in range(1, 6))
+        if rng.random() < 0.02 and st["eq"] and stones >= 3:
+            s_ = min(st["eq"], key=lambda k: pl.get(k, 0)) if rng.random() < 0.6 else rng.choice(list(st["eq"]))
+            lv = pl.get(s_, 0)
             if lv < 10:
-                ok = rng.random() < [0.95, 0.9, 0.8, 0.7, 0.6, 0.45, 0.32, 0.22, 0.13, 0.06][lv]
+                val = 0
+                for _ in range(3):   # en değerli taşlar önce
+                    t = max((i for i in range(1, 6) if mats.get(f"gt{i}", 0) > 0), default=0)
+                    if t:
+                        mats[f"gt{t}"] -= 1
+                        val += [1, 4, 16, 64, 256][t - 1]
+                need = [3, 8, 22, 60, 160, 440, 1200, 3300, 9600, 38400][lv]
+                luck = 0.25 if mats.get("muhur", 0) > 0 and lv >= 4 else 0
+                if luck:
+                    mats["muhur"] -= 1
+                ok = rng.random() < min(1.0, val / need * (1 + luck))
                 if ok:
-                    pl[s] = lv + 1
-                elif lv >= 5 and rng.random() < 0.7:
-                    pl[s] = lv - 1
+                    pl[s_] = lv + 1
+                elif lv >= 5:
+                    if mats.get("kagit", 0) > 0:
+                        mats["kagit"] -= 1
+                    else:
+                        pl[s_] = lv - 1
                 b["dirty"] = True
-        # efsun
-        if rng.random() < 0.006 and st["eq"]:
+        # efsun: Efsun Tozu harcar
+        if rng.random() < 0.01 and st["eq"] and mats.get("toz", 0) > 0:
             it = rng.choice(list(st["eq"].values()))
             cap = 5 if it.get("rar") == 5 else 4
             k, lo, hi = rng.choice(EFS)
             efs = [e for e in (it.get("efs") or []) if e["k"] != k]
             if len(efs) < cap:
+                mats["toz"] -= 1
                 efs.append({"k": k, "v": rng.randint(lo, hi)})
                 it["efs"] = efs
                 b["dirty"] = True
@@ -442,7 +558,7 @@ def act_online(uid, b, now, online_ids):
             S.TOWN_BZ[uid] = (1, now)
         elif r < 0.32:
             S.TOWN_BZ[uid] = (2, now)
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -578,6 +694,100 @@ def shop_try(uid, b, now):
         b["gems"] = g - MOUNT_COST["domuz"]
         b["mt"] = "domuz"
         b["dirty"] = True
+
+
+def el_try(uid, b, now):
+    """Krallık seçimi: bot oyunu kendi krallığındaki adaylar arasında EŞİT dağıtır, böylece botlar sonucu değiştirmez.
+    Aday listesi oturmuş olsun diye yalnızca oylamanın son 12 saatinde oy verir; her aday en fazla (krallıktaki bot sayısı / aday sayısı) bot oyu alır."""
+    if random.random() > 0.05:
+        return
+    e = S.el_state()
+    if e.get("phase") != "oy" or b.get("el") == e["id"]:
+        return
+    if now < e["end"] - 12 * 3600:      # yalnızca oylamanın son 12 saatinde
+        return
+    kd = b["kd"]
+    cands = [r["user_id"] for r in S.q("SELECT user_id FROM kw_cand WHERE el = ? AND kd = ?", (e["id"], kd))]
+    if not cands:
+        return
+    if S.q("SELECT 1 FROM kw_vote WHERE el = ? AND user_id = ?", (e["id"], uid), one=True):
+        b["el"] = e["id"]
+        return
+    ids = bot_ids()
+    kd_bots = sum(1 for i in ids if (bot_get(i) or {}).get("kd") == kd)
+    cap = kd_bots // len(cands)
+    if cap < 1:
+        b["el"] = e["id"]          # adaylara eşit oy verilemiyorsa bot oy kullanmaz
+        return
+    got = {c: 0 for c in cands}
+    for r in S.q(f"SELECT cand, COUNT(*) n FROM kw_vote WHERE el = ? AND kd = ? AND user_id IN ({','.join('?' * len(ids))}) GROUP BY cand", (e["id"], kd, *ids)):
+        if r["cand"] in got:
+            got[r["cand"]] = r["n"]
+    c = min(cands, key=lambda x: (got[x], random.random()))
+    if got[c] >= cap:
+        b["el"] = e["id"]
+        return
+    if api(uid, "POST", "/api/kw/vote", {"id": c}) is not None:
+        b["el"] = e["id"]
+
+
+ARENA_T, ARENA_MAX = 1800, 5   # 30 dakikada 1 hak, en fazla 5 (oyundaki gibi)
+
+
+def arena_try(uid, b, now):
+    """Arena: hakları (en fazla 5, 30 dk'da bir dolar) kullanarak gerçek kurallarla PvP savaşı yapar; kazanınca onur ve puan alır."""
+    tk, t0 = b.get("tk", ARENA_MAX), b.get("tkT", now)
+    if tk < ARENA_MAX:
+        add = int((now - t0) // ARENA_T)
+        if add:
+            tk, t0 = min(ARENA_MAX, tk + add), t0 + add * ARENA_T
+    else:
+        t0 = now
+    b["tk"], b["tkT"] = tk, t0
+    if tk <= 0 or int(b["lv"]) < 5 or random.random() > 0.05:
+        return
+    opps = (api(uid, "GET", "/api/arena") or {}).get("opps") or []
+    if not opps:
+        return
+    foe = random.choice(opps)
+    me = S.q("SELECT meta FROM users WHERE id = ?", (uid,), one=True)
+    ma = json.loads(me["meta"] or "{}")
+    ma["n"], foe = b["n"], dict(foe)
+    foe["n"] = foe.get("n") or "rakip"
+    res = S.sim.duel(S.sim.player_from_meta(ma), S.sim.player_from_meta(foe), seed=(uid, now))
+    b["tk"] = tk - 1
+    if b["tk"] < ARENA_MAX and tk >= ARENA_MAX:
+        b["tkT"] = now
+    if res["win"]:
+        b["onur"] = int(b.get("onur", 0)) + random.randint(24, 38)
+        b["arena"] = int(b.get("arena", 1000)) + random.randint(22, 32)
+    else:
+        b["arena"] = max(0, int(b.get("arena", 1000)) - 12)
+    b["dirty"] = True
+
+
+def mat_shop_try(uid, b, now):
+    """Yükseltme malzemeleri: onurla Dükkân'dan (Koruma Parşömeni 1500, Efsun Tozu 400), sikkeyle Sikke Marketi'nden (Taş I–III, Şans Parşömeni)."""
+    if random.random() > 0.02:
+        return
+    pl = b.get("plus", {})
+    hi = max(pl.values(), default=0)
+    with S.LOCK:
+        st = load_state(uid)
+        mats = st.setdefault("mats", {})
+        on = int(b.get("onur", 0))
+        if hi >= 5 and mats.get("kagit", 0) < 2 and on >= 1500:
+            b["onur"] = on - 1500
+            mats["kagit"] = mats.get("kagit", 0) + 1
+        elif mats.get("toz", 0) < 3 and on >= 400:
+            b["onur"] = on - 400
+            mats["toz"] = mats.get("toz", 0) + 1
+        store_state(uid, st, now)
+    v = api(uid, "GET", "/api/kervan") or {}
+    sk = int(v.get("sikke", 0))
+    pick = "gt3" if hi >= 6 and sk >= 1500 else "muhur" if hi >= 5 and sk >= 700 and random.random() < 0.3 else "gt2" if hi >= 3 and sk >= 1000 else "gt1" if sk >= 500 else None
+    if pick:
+        api(uid, "POST", "/api/kervan/al", {"k": pick})   # ürün postayla gelir, mail_claim ile alınır
 
 
 def fair_price(it):
