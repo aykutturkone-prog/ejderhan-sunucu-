@@ -77,6 +77,215 @@ ZONES = [("Yeşil Bozkır", 1, 10), ("Sisli Orman", 10, 20), ("Buzlu Geçit", 20
 TIERS = ["Bozkır", "Börü", "Ayaz", "Kül", "Serap", "Şahmeran", "Erlik", "Ejder", "Tengri"]
 
 
+# ---------- oyun terimleri: her bot oyunu kendi dilinde oynar ----------
+# Karşılıklar oyunun kendi çeviri dosyalarından (lang_en/de/pt.js); eksik olanlar aynı tarzda tamamlandı.
+# vi / id / ph için oyunda arayüz dili yok: o oyuncular oyunu İngilizce oynar, terimleri İngilizce söyler.
+GLOSS = [  # (Türkçe, en, de, pt)
+    ("Koruma Parşömeni", "Protection Scroll", "Schutz-Schriftrolle", "Pergaminho de Proteção"),
+    ("Şans Parşömeni", "Luck Scroll", "Glücks-Schriftrolle", "Pergaminho da Sorte"),
+    ("Stat Sıfırlama Parşömeni", "Stat Reset Scroll", "Statuswerte-Reset-Schriftrolle", "Pergaminho de Redefinição"),
+    ("Güçlendirme Taşı", "Upgrade Stone", "Aufwertungsstein", "Pedra de Aprimoramento"),
+    ("Güçlendirme Taşları", "Upgrade Stones", "Aufwertungssteine", "Pedras de Aprimoramento"),
+    ("Efsun Tozu", "Enchant Dust", "Verzauberungspulver", "Pó de Encantamento"),
+    ("Dünya Bossu", "World Boss", "Weltboss", "Chefe Mundial"),
+    ("Grup Zindanları", "Group Dungeons", "Gruppen-Dungeons", "Masmorras em Grupo"),
+    ("Grup Zindanı", "Group Dungeon", "Gruppen-Dungeon", "Masmorra em Grupo"),
+    ("Lonca Raidi", "Guild Raid", "Gilden-Raid", "Raide da Guilda"),
+    ("Lonca Savaşı", "Guild War", "Gildenkrieg", "Guerra de Guildas"),
+    ("Lonca Demirhanesi", "Guild Forge", "Gildenschmiede", "Forja da Guilda"),
+    ("Han Seçimi", "Khan Election", "Khan-Wahl", "Eleição do Khan"),
+    ("Günlük Görevler", "Daily Quests", "Tagesquests", "Missões Diárias"),
+    ("Sikke Marketi", "Coin Shop", "Münzladen", "Loja de Moedas"),
+    ("Onur Marketi", "Honor Shop", "Ehrenladen", "Loja de Honra"),
+    ("Elmas Marketi", "Gem Shop", "Edelsteinladen", "Loja de Gemas"),
+    ("Demirci", "Blacksmith", "Schmied", "Ferreiro"),
+    ("Efsun", "Enchant", "Verzauberung", "Encantamento"),
+    ("Pazar", "Market", "Markt", "Mercado"),
+    ("Sipariş", "Order", "Bestellung", "Encomenda"),
+    ("Lonca", "Guild", "Gilde", "Guilda"),
+    ("Onur", "Honor", "Ehre", "Honra"),
+    ("Kervan", "Caravan", "Karawane", "Caravana"),
+    ("Sikke", "Coins", "Münzen", "Moedas"),
+    ("Yağma", "Caravan Raid", "Überfall", "Saque"),
+    ("Zindan", "Dungeon", "Dungeon", "Masmorra"),
+    ("Kule", "Tower", "Turm", "Torre"),
+    ("Kamp", "Camp", "Lager", "Acampamento"),
+    ("Elmas", "Gems", "Edelsteine", "Gemas"),
+    ("İksir", "Potion", "Trank", "Poção"),
+    ("Yoldaş", "Companion", "Begleiter", "Companheiro"),
+    ("Binek", "Mount", "Reittier", "Montaria"),
+    ("Kostüm", "Costume", "Kostüm", "Traje"),
+    ("Turnuva", "Tournament", "Turnier", "Torneio"),
+    ("Krallık", "Kingdom", "Königreich", "Reino"),
+    ("Koleksiyon", "Collection", "Sammlung", "Coleção"),
+    ("Altın", "Gold", "Gold", "Ouro"),
+    ("Toz", "Dust", "Pulver", "Pó"),
+    ("Kasaba", "Town", "Dorf", "Vila"),
+    ("Macera", "Adventure", "Abenteuer", "Aventura"),
+    ("Hükümdar", "Sovereign", "Herrscher", "Soberano"),
+    # sınıflar
+    ("Muhafız", "Guardian", "Wächter", "Guardião"), ("Akıncı", "Raider", "Plünderer", "Saqueador"), ("Büyücü", "Mage", "Magier", "Mago"),
+    ("Mistik", "Mystic", "Mystiker", "Místico"), ("Fedai", "Assassin", "Assassine", "Assassino"), ("Ruhban", "Priest", "Priester", "Sacerdote"),
+    # nadirlik
+    ("Sıradan", "Common", "Gewöhnlich", "Comum"), ("Sağlam", "Sturdy", "Solide", "Robusto"), ("Nadir", "Rare", "Selten", "Raro"),
+    ("Destansı", "Epic", "Episch", "Épico"), ("Efsanevi", "Legendary", "Legendär", "Lendário"), ("Mitik", "Mythic", "Mythisch", "Mítico"),
+    # statlar
+    ("Dayanıklılık", "Stamina", "Ausdauer", "Vigor"), ("Çeviklik", "Agility", "Beweglichkeit", "Agilidade"), ("İsabet", "Precision", "Präzision", "Precisão"),
+    ("Direnç", "Resistance", "Widerstand", "Resistência"), ("Canlılık", "Vitality", "Vitalität", "Vitalidade"), ("Bilgelik", "Wisdom", "Weisheit", "Sabedoria"),
+    ("Zeka", "Intelligence", "Intelligenz", "Inteligência"),
+    # bölgeler, zindanlar, bosslar
+    ("Yeşil Bozkır", "Green Steppe", "Grüne Steppe", "Estepe Verde"), ("Sisli Orman", "Misty Forest", "Nebelwald", "Floresta Nebulosa"),
+    ("Buzlu Geçit", "Icy Pass", "Eisiger Pass", "Passagem Gelada"), ("Kül Kalesi Zindanı", "Ash Castle Dungeon", "Kerker der Aschenburg", "Masmorra do Castelo das Cinzas"),
+    ("Kül Kalesi", "Ashen Castle", "Aschenburg", "Castelo das Cinzas"), ("Yakıcı Çöl", "Scorching Desert", "Sengende Wüste", "Deserto Escaldante"),
+    ("Kara Bataklık", "Black Swamp", "Schwarzer Sumpf", "Pântano Negro"), ("Erlik Diyarı", "Realm of Erlik", "Erliks Reich", "Reino de Erlik"),
+    ("Gök Adaları", "Sky Islands", "Himmelsinseln", "Ilhas Celestes"), ("Haydut İni", "Bandit Den", "Banditenlager", "Covil dos Bandidos"),
+    ("Cadı Ormanı", "Witch Forest", "Hexenwald", "Floresta das Bruxas"), ("Buz Mağarası", "Ice Cave", "Eishöhle", "Caverna de Gelo"),
+    ("Şahmaran Tapınağı", "Shahmaran Temple", "Shahmaran-Tempel", "Templo de Shahmaran"), ("Hidra Bataklığı", "Hydra Swamp", "Hydrasumpf", "Pântano da Hidra"),
+    ("Erlik'in Tahtı", "Erlik's Throne", "Erliks Thron", "Trono de Erlik"), ("Gök Tapınağı", "Sky Temple", "Himmelstempel", "Templo Celeste"),
+    ("Tepegöz", "Cyclops", "Zyklop", "Ciclope"), ("Dağ Devi Hükümdarı", "Mountain Giant Lord", "Bergriesen-Fürst", "Senhor dos Gigantes da Montanha"),
+    ("Lav Titanı", "Lava Titan", "Lavatitan", "Titã de Lava"), ("Çöl Cinleri Sultanı", "Sultan of the Desert Djinn", "Sultan der Wüstendschinn", "Sultão dos Djinns do Deserto"),
+    ("Kara Hidra Ana", "Black Hydra Mother", "Schwarze Hydra-Mutter", "Mãe Hidra Negra"), ("Kızıl Taç Kralı", "King of the Crimson Crown", "König der Scharlachroten Krone", "Rei da Coroa Carmesim"),
+    ("Buz Ejderi Ayazhan", "Ayazhan the Ice Dragon", "Eisdrache Ayazhan", "Ayazhan, o Dragão de Gelo"), ("Kurt Han Börühan", "Wolf Khan Börühan", "Wolfskhan Börühan", "Börühan, o Khan Lobo"),
+    ("Fırtına Kartalı Tuğrul", "Tuğrul the Storm Eagle", "Sturmadler Tuğrul", "Tuğrul, a Águia da Tempestade"), ("Lav Devi Alaz", "Alaz the Lava Giant", "Lavariese Alaz", "Alaz, o Gigante de Lava"),
+    ("Bozkurt", "Gray Wolf", "Grauwolf", "Lobo-cinzento"), ("Akdoğan", "White Falcon", "Weißfalke", "Falcão Branco"), ("Kızılhan", "Red Khan", "Rotkhan", "Khan Vermelho"),
+    ("Şahmeran", "Shahmaran", "Shahmaran", "Shahmaran"), ("Sığın", "Elk", "Elch", "Alce"), ("Ülker", "Pleiades", "Plejaden", "Plêiades"),
+    ("Ayaz", "Frost", "Frost", "Geada"), ("Serap", "Mirage", "Trugbild", "Miragem"), ("Alaz", "Blaze", "Lohe", "Chama"),
+    ("Lejyon", "Legion", "Legion", "Legião"), ("Bozkır Hanlığı", "Steppe Khanate", "Steppen-Khanat", "Canato da Estepe"), ("Ejder Hanedanı", "Dragon Dynasty", "Drachendynastie", "Dinastia do Dragão"),
+]
+# set / kademe adları: (Türkçe, en, de (birleşik ön ek), pt)
+SETL = [("Bozkurt", "Gray Wolf", "Grauwolf", "Lobo-cinzento"), ("Börü", "Börü", "Börü", "Börü"), ("Ayaz", "Frost", "Frost", "Geada"), ("Akdoğan", "White Falcon", "Weißfalken", "Falcão Branco"),
+        ("Kül", "Ash", "Aschen", "Cinzas"), ("Alaz", "Blaze", "Lohen", "Chama"), ("Serap", "Mirage", "Trugbild", "Miragem"), ("Turan", "Turan", "Turan", "Turan"),
+        ("Şahmeran", "Shahmaran", "Shahmaran", "Shahmaran"), ("Sığın", "Elk", "Elch", "Alce"), ("Erlik", "Erlik", "Erlik", "Erlik"), ("Kızılhan", "Red Khan", "Rotkhan", "Khan Vermelho"),
+        ("Ejder", "Dragon", "Drachen", "Dragão"), ("Ülker", "Pleiades", "Plejaden", "Plêiades"), ("Tengri", "Tengri", "Tengri", "Tengri"), ("Umay", "Umay", "Umay", "Umay"),
+        ("Kayra", "Kayra", "Kayra", "Kayra"), ("Alp Er Tunga", "Alp Er Tunga", "Alp-Er-Tunga", "Alp Er Tunga"), ("Bozkır", "Steppe", "Steppen", "da Estepe"),
+        ("Kurt", "Wolf", "Wolfs", "Lobo")]
+# parça adları (Türkçe tamlama ekleriyle): (kalıp, en, de, pt)
+SLOTL = [(r"z[ıi]rh[ıi]?", "Armor", "Rüstung", "Armadura"), (r"kask[ıi]?", "Helmet", "Helm", "Capacete"), (r"eldiven[ıi]?(leri)?", "Gloves", "Handschuhe", "Luvas"),
+         (r"[çc]izme(si|leri)?", "Boots", "Stiefel", "Botas"), (r"kalkan[ıi]?", "Shield", "Schild", "Escudo"), (r"kolye(si)?", "Necklace", "Halskette", "Colar"),
+         (r"k[üu]pe(si|leri)?", "Earrings", "Ohrringe", "Brincos"), (r"bilezi[ğg][ıi]|bilezik", "Bracelet", "Armband", "Bracelete"), (r"y[üu]z[üu][ğg][üu]|y[üu]z[üu]k", "Ring", "Ring", "Anel"),
+         (r"k[ıi]l[ıi][çc]([ıi])?|k[ıi]l[ıi]c[ıi]", "Sword", "Schwert", "Espada"), (r"yay[ıi]?", "Bow", "Bogen", "Arco"), (r"asa(s[ıi])?", "Staff", "Stab", "Cajado"),
+         (r"han[çc]er(i|leri)?", "Daggers", "Dolche", "Adagas"), (r"silah[ıi]?", "Weapon", "Waffe", "Arma")]
+LCOL = {"en": 1, "de": 2, "pt": 3}
+_FOLD = {"ç": "[çc]", "ğ": "[ğg]", "ı": "[ıi]", "i": "[iıİ]", "ö": "[öo]", "ş": "[şs]", "ü": "[üu]", "'": "'?", " ": r"[\s-]+"}
+
+
+def _pat(tr):
+    return "".join(_FOLD.get(c, re.escape(c)) for c in tr.replace("İ", "i").replace("I", "ı").lower())
+
+
+_SUF = r"(?:'?[a-zçğıöşü]{0,5})?"
+_GL_RX = []
+for row in sorted(GLOSS, key=lambda r: -len(r[0])):
+    short = len(row[0]) <= 4
+    _GL_RX.append((re.compile(r"(?<![\wçğıöşüÇĞİÖŞÜ])" + _pat(row[0]) + ("" if short else _SUF) + r"(?![\wçğıöşü])", re.I), row))
+_SET_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(s[0]) for s in sorted(SETL, key=lambda r: -len(r[0]))) + r")\s+(" + "|".join(p for p, *_ in SLOTL) + r")(?![\wçğıöşü])", re.I)
+_SETONLY_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(s[0]) for s in sorted(SETL, key=lambda r: -len(r[0])) if s[0] not in ("Kurt", "Bozkır")) + r")(?=\s*(?:set|seti|\d/8|8 ?pc|8 ?par[çc]a|pieces|piece|pcs|teile|pe[çc]as)\b)", re.I)
+RARL = [r for r in GLOSS if r[0] in ("Sıradan", "Sağlam", "Nadir", "Destansı", "Efsanevi", "Mitik")]
+_RAR_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(r[0]) for r in RARL) + r")\s+(" + "|".join(p for p, *_ in SLOTL) + r")(?![\wçğıöşü])", re.I)
+_SLOT1_RX = [(re.compile(r"(?<![\wçğıöşü])(?:" + p + r")(?![\wçğıöşü])", re.I), row) for row in SLOTL for p in [row[0]] if not p.startswith(("yay", "asa"))]
+_EXTRA = {  # İngilizce cümle içinde yarım kalmış Türkçe kalıplar
+    "en": [(r"\bsikke\s+(market|shop)\b", "coin shop"), (r"\bonur\s+(market|shop)\b", "honor shop"), (r"\belmas\s+(market|shop)\b", "gem shop"),
+           (r"\bkoruma\s+(scroll|parsomen|par[şs]ömen)s?\b", "protection scroll"), (r"\bsans\s+(scroll|parsomen)\b", "luck scroll"), (r"\b(parsomen|par[şs]ömen)\b", "scroll"),
+           (r"\bwb\b", "wb")],
+    "de": [(r"\bsikke\s*(market|shop|laden)\b", "Münzladen"), (r"\bonur\s*(market|shop|laden)\b", "Ehrenladen"), (r"\bkoruma\s*schriftrolle\b", "Schutz-Schriftrolle"),
+           (r"\bkoruma\s+(scroll|parsomen|par[şs]ömen)s?\b", "Schutzrolle"), (r"\b(parsomen|par[şs]ömen)\b", "Schriftrolle")],
+    "pt": [(r"\bsikke\s+(market|shop)\b", "loja de moedas"), (r"\bonur\s+(market|shop)\b", "loja de honra"), (r"\bkoruma\s+(scroll|parsomen|par[şs]ömen)s?\b", "pergaminho de proteção"), (r"\b(parsomen|par[şs]ömen)\b", "pergaminho")],
+}
+
+
+def _match_case(src, dst):
+    if src.islower():
+        return dst.lower() if not dst[:1].isupper() or len(dst.split()) > 0 else dst
+    return dst
+
+
+def term_lang(lang):
+    """Oyunu hangi dilde oynar: de ve pt kendi dilinde; diğer yabancılar İngilizce arayüzle."""
+    return lang if lang in ("de", "pt") else "en"
+
+
+def localize(txt, lang):
+    """Mesajdaki Türkçe oyun terimlerini botun oynadığı dilin karşılığıyla değiştirir (Kurt Zırhı → Wolf Armor)."""
+    if lang == "tr" or not txt:
+        return txt
+    L = term_lang(lang)
+    c = LCOL[L]
+    low = lambda s, d: d.lower() if (s.islower() and L != "de") else d
+
+    def comp(m):
+        st = next(r for r in SETL if re.fullmatch(_pat(r[0]), m.group(1), re.I))
+        sl = next(r for r in SLOTL if re.fullmatch(r[0], m.group(2), re.I))
+        if L == "en":
+            out = f"{st[1]} {sl[1]}"
+        elif L == "de":
+            out = f"{st[2]}-{sl[2]}"
+        else:
+            out = f"{sl[3]} de {st[3]}" if not st[3].startswith("da ") else f"{sl[3]} {st[3]}"
+        return low(m.group(0), out)
+
+    txt = _SET_RX.sub(comp, txt)
+
+    def rar(m):
+        r = next(x for x in RARL if re.fullmatch(_pat(x[0]), m.group(1), re.I))
+        sl = next(x for x in SLOTL if re.fullmatch(x[0], m.group(2), re.I))
+        return low(m.group(0), f"{r[c]} {sl[c]}" if L != "pt" else f"{sl[c]} {r[c].lower()}")
+
+    txt = _RAR_RX.sub(rar, txt)
+    txt = _SETONLY_RX.sub(lambda m: low(m.group(0), next(r for r in SETL if re.fullmatch(_pat(r[0]), m.group(1), re.I))[c if c != 2 else 2].rstrip("ns") if L == "de" else
+                                          next(r for r in SETL if re.fullmatch(_pat(r[0]), m.group(1), re.I))[c]), txt)
+    for rx, rep in _EXTRA.get(L, []):
+        txt = re.sub(rx, rep, txt, flags=re.I)
+    for rx, row in _GL_RX:
+        txt = rx.sub(lambda m: low(m.group(0), row[c]), txt)
+    for rx, row in _SLOT1_RX:
+        txt = rx.sub(lambda m: low(m.group(0), row[c]), txt)
+    return txt
+
+
+_REV = None
+
+
+def to_turkish_terms(text):
+    """Yabancı dilde sorulan sorudaki oyun terimlerini Türkçeye çevirir (konu tanıma için): Schmied → Demirci, pergaminho de proteção → Koruma Parşömeni."""
+    global _REV
+    if _REV is None:
+        pairs = []
+        for r in GLOSS + SETL:
+            for i in (1, 2, 3):
+                if r[i] and r[i].lower() != r[0].lower() and len(r[i]) >= 3:
+                    pairs.append((r[i], r[0]))
+        for r in SLOTL:
+            tr = {"Armor": "Zırh", "Helmet": "Kask", "Gloves": "Eldiven", "Boots": "Çizme", "Shield": "Kalkan", "Necklace": "Kolye", "Earrings": "Küpe",
+                  "Bracelet": "Bilezik", "Ring": "Yüzük", "Sword": "Kılıç", "Bow": "Yay", "Staff": "Asa", "Daggers": "Hançer", "Weapon": "Silah"}[r[1]]
+            for i in (1, 2, 3):
+                pairs.append((r[i], tr))
+        extra = [("upgrade", "güçlendirme"), ("aufwerten", "güçlendirme"), ("aprimorar", "güçlendirme"), ("aprimoramento", "güçlendirme"), ("stones", "taş"),
+                 ("steine", "taş"), ("stein", "taş"), ("pedras", "taş"), ("pedra", "taş"), ("scrolls", "parşömen"), ("schriftrolle", "parşömen"), ("pergaminho", "parşömen"),
+                 ("dungeons", "zindan"), ("masmorras", "zindan"), ("masmorra", "zindan"), ("verzauber", "efsun"), ("encantar", "efsun"), ("encantamento", "efsun"),
+                 ("gilde", "lonca"), ("guilda", "lonca"), ("markt", "pazar"), ("mercado", "pazar"), ("karawane", "kervan"), ("caravana", "kervan"),
+                 ("ehre", "onur"), ("honra", "onur"), ("edelsteine", "elmas"), ("gemas", "elmas"), ("turm", "kule"), ("torre", "kule"), ("trank", "iksir"), ("poção", "iksir"),
+                 ("reittier", "binek"), ("montaria", "binek"), ("begleiter", "pet"), ("companheiro", "pet"), ("klasse", "sınıf"), ("classe", "sınıf"), ("gruppe", "grup"),
+                 ("grupo", "grup"), ("turnier", "turnuva"), ("torneio", "turnuva"), ("weltboss", "world boss"), ("chefe mundial", "world boss"), ("schmied", "demirci"),
+                 ("ferreiro", "demirci"), ("staub", "toz"), ("pulver", "toz")]
+        pairs += extra
+        pairs.sort(key=lambda x: -len(x[0]))
+        _REV = [(re.compile(r"(?<![\w])" + re.escape(a) + r"\w{0,3}(?![\w])", re.I), b) for a, b in pairs]
+    for rx, tr in _REV:
+        text = rx.sub(tr, text)
+    return text
+
+
+def glossary_for(lang):
+    """Dil modeli için: Türkçe terim → botun dilindeki karşılığı."""
+    if lang == "tr":
+        return ""
+    c = LCOL[term_lang(lang)]
+    slots = [("Zırh", 1), ("Kask", 2), ("Eldiven", 3), ("Çizme", 4), ("Kalkan", 5), ("Kolye", 6), ("Küpe", 7), ("Bilezik", 8), ("Yüzük", 9), ("Kılıç", 10), ("Yay", 11), ("Asa", 12), ("Hançer", 13), ("Silah", 14)]
+    rows = ([f"{r[0]} = {r[c]}" for r in GLOSS] + [f"{t} = {SLOTL[i - 1][c]}" for t, i in slots]
+            + [f"{r[0]} (set) = {r[c]}" for r in SETL if r[0] not in ("Kurt", "Bozkır")])
+    return "; ".join(rows)
+
+
 # ---------- yazı düzeltme ----------
 _TRMAP = str.maketrans("ıİğĞüÜşŞöÖçÇâÂîÎûÛ", "iiggu" "uss" "oocc" "aaiiuu")
 
@@ -400,6 +609,7 @@ HOW TO WRITE
 - Type like a real human on a phone: no periods or commas, mostly lowercase, skip apostrophes, sometimes drop special letters (ş→s, ı→i), an occasional small typo is fine. React with real emotion (excited, annoyed at a fail, tired, laughing) when it fits.
 - Don't start with a greeting unless they greeted. Don't repeat their question. Don't always end with a question.
 - Write your reply in {rlang}. Sound like a native/real gamer in that language (local chat slang is fine).
+- You play the game in {glang}: call every game thing (items, sets, slots, places, bosses, currencies, menus) by its {glang} name from this list, never the Turkish one — e.g. "Bozkurt Zırhı" → the set name + slot in {glang}. {gloss}
 - You may split into 2 short chat lines (separate with a newline) if natural; usually 1.
 
 WHAT YOU KNOW (you've done this yourself — answer confidently, keep numbers exact):
@@ -423,7 +633,10 @@ RULES
 
 def build_system(v, rlang="en"):
     known, heard, far = facts_for(v["L"])
-    return SYS.format(persona=persona_text(v), rlang=LANG_NAME.get(rlang, "English"), known="\n".join("- " + x for x in known), heard="\n".join("- " + x for x in heard) or "- (nothing)",
+    gl = glossary_for(rlang)
+    glang = "Turkish" if rlang == "tr" else LANG_NAME[term_lang(rlang)].split(" (")[0]
+    return SYS.format(persona=persona_text(v), rlang=LANG_NAME.get(rlang, "English"), glang=glang,
+                      gloss=("Names: " + gl) if gl else "(Turkish names as listed.)", known="\n".join("- " + x for x in known), heard="\n".join("- " + x for x in heard) or "- (nothing)",
                       far=("; ".join(x.split(" (")[0] for x in far[:30]) or "nothing"))
 
 
@@ -553,11 +766,11 @@ def delay_for(txt):
     return random.uniform(4, 12) + len(txt) * random.uniform(0.18, 0.3)
 
 
-def push(uid, ch, lines, t0):
+def push(uid, ch, lines, t0, lang="en"):
     t = max(time.time() + 1, t0)
     for ln in lines:
         t += delay_for(ln)
-        OUT.append((t, uid, ch, ln))
+        OUT.append((t, uid, ch, ln, lang))
     return t
 
 
@@ -585,14 +798,24 @@ ML = {
     "guild": {"de": "in der gildenliste eine mit freien plätzen suchen, max 30 leute", "pt": "olha na lista de guildas alguma com vaga, max 30",
               "id": "cek daftar guild yang masih ada slot, max 30 orang", "ph": "tingnan mo yung guild list, may mga bakante pa, max 30", "vi": "xem danh sách bang, chỗ nào còn slot thì vào, tối đa 30 người"},
     "stone": {"de": "mobs und bosse droppen die, bosse viel mehr. 4 stück beim schmied = nächste stufe", "pt": "mob e boss dropam, boss bem mais. junta 4 no ferreiro pra subir",
-              "id": "mob sama boss drop, boss lebih banyak. gabung 4 di demirci jadi tier atas", "ph": "drop ng mobs at boss, mas marami sa boss. pagsamahin ang 4 sa demirci",
+              "id": "mob sama boss drop, boss lebih banyak. gabung 4 di blacksmith jadi tier atas", "ph": "drop ng mobs at boss, mas marami sa boss. pagsamahin ang 4 sa blacksmith",
               "vi": "quái với boss rớt, boss rớt nhiều hơn. gộp 4 viên ở thợ rèn lên cấp"},
-    "upgrade": {"de": "ab +5 fällt es bei fail eine stufe, nimm koruma schriftrolle", "pt": "depois do +5 se falhar cai 1, usa o pergaminho koruma",
-                "id": "dari +5 kalau gagal turun 1, pakai koruma parsomen", "ph": "pag +5 pataas at nag-fail bababa ng 1, gamit ka ng koruma scroll", "vi": "từ +5 trở lên fail là tụt 1 cấp, dùng giấy koruma"},
+    "upgrade": {"de": "ab +5 fällt es bei fail eine stufe, nimm eine Schutz-Schriftrolle", "pt": "depois do +5 se falhar cai 1, usa o pergaminho de proteção",
+                "id": "dari +5 kalau gagal turun 1, pakai protection scroll", "ph": "pag +5 pataas at nag-fail bababa ng 1, gamit ka ng protection scroll", "vi": "từ +5 trở lên fail là tụt 1 cấp, dùng protection scroll"},
     "pazar": {"de": "max 10 items, 3 tage, 10% gebühr. nur ausrüstung und tränke", "pt": "até 10 itens, 3 dias, taxa de 10%. só equipamento e poção",
               "id": "max 10 item, 3 hari, potongan 10%. cuma equip sama potion", "ph": "hanggang 10 items, 3 araw, 10% fee. gear at potion lang", "vi": "tối đa 10 món, 3 ngày, phí 10%. chỉ bán trang bị với thuốc"},
-    "arena": {"de": "5 tickets, alle 30 min kommt eins dazu. siege geben ehre (onur)", "pt": "5 tickets, 1 a cada 30 min. vitória dá onur",
-              "id": "5 tiket, tiap 30 menit nambah 1. menang dapet onur", "ph": "5 tickets, isa kada 30 min. pag nanalo may onur", "vi": "5 vé, 30 phút hồi 1 vé. thắng được onur"},
+    "arena": {"de": "5 tickets, alle 30 min kommt eins dazu. siege geben Ehre", "pt": "5 tickets, 1 a cada 30 min. vitória dá honra",
+              "id": "5 tiket, tiap 30 menit nambah 1. menang dapet honor", "ph": "5 tickets, isa kada 30 min. pag nanalo may honor", "vi": "5 vé, 30 phút hồi 1 vé. thắng được honor"},
+    "koruma": {"de": "droppt bei bossen, im ehrenladen gibts die für 1500 ehre", "pt": "cai dos boss, e na loja de honra custa 1500",
+               "id": "drop dari boss, di honor shop 1500", "ph": "drop sa boss, sa honor shop 1500", "vi": "boss rớt, honor shop bán 1500"},
+    "sans": {"de": "glücks-schriftrolle gibts im münzladen für 700 münzen, droppt auch im turm", "pt": "pergaminho da sorte na loja de moedas por 700, a torre também dá"},
+    "efsun": {"de": "verzauberung beim schmied mit verzauberungspulver, 5 versuche pro item", "pt": "encantamento no ferreiro com pó de encantamento, 5 tentativas por item"},
+    "kervan": {"de": "5 fahrten am tag, 30 min, gibt münzen", "pt": "5 viagens por dia, 30 min cada, dá moedas"},
+    "order": {"de": "bestellungen bleiben 3 tage offen, max 5", "pt": "encomenda fica 3 dias aberta, no máximo 5"},
+    "set": {"de": "sets gibts ab lv10, 2/4/6 teile geben stats und 8 teile eine passive", "pt": "set começa no lv10, 2/4/6 peças dão status e 8 peças liberam uma passiva"},
+    "pet": {"de": "begleiter kosten edelsteine, skorpion 380 golem 420 shahmaran 500", "pt": "companheiro custa gemas, escorpião 380 golem 420 shahmaran 500"},
+    "gems": {"de": "bosse geben 5-10 edelsteine, turm auch", "pt": "boss dá 5-10 gemas, a torre também"},
+    "tower": {"de": "turm gibt edelsteine, alle 5 etagen pulver, alle 10 schriftrollen", "pt": "a torre dá gemas, a cada 5 andares pó e a cada 10 pergaminhos"},
     "glow": {"de": "waffe leuchtet ab +5", "pt": "a arma brilha a partir do +5", "id": "senjata mulai nyala dari +5", "ph": "umiilaw ang weapon simula +5", "vi": "vũ khí phát sáng từ +5"},
 }
 DUNNO_ML = {"de": ["keine ahnung, bin noch nicht so weit", "bin erst lvl {L} xd", "weiß nicht, sorry"], "pt": ["não sei, ainda não cheguei lá", "sou só lv {L} kkk", "sei não mano"],
@@ -683,8 +906,10 @@ def personal(v, tr, nt):
     return None
 
 
-def fallback_answer(v, text, nt, topics, mention, lang=None):
+def fallback_answer(v, text, nt, topics, mention, lang=None, out=None):
     lang = lang or reply_lang(v, detect_lang(text))
+    if out is not None:
+        out["lang"] = lang
     tr = lang == "tr"
     p = personal(v, tr, nt) if (mention or re.search(r"\b(sen|senin|sende|you|u|ur|your|du|dein|voce|vc|kamu|ikaw|ban)\b", nt)) else None
     if p:
@@ -707,6 +932,10 @@ def fallback_answer(v, text, nt, topics, mention, lang=None):
         ans = fn(v, tr, nt) if fn else None
         if not ans:
             ans = random.choice(t["tr"] if tr else t["a"])
+        if lang not in ("tr", "en"):
+            lang = "en"                      # o konuda kendi dilinde hazır cevap yoksa İngilizce yazar
+            if out is not None:
+                out["lang"] = "en"
     if need > L:
         if lang in HEARD_ML:
             return HEARD_ML[lang] + ans
@@ -819,7 +1048,9 @@ def on_chat(u, ch, text):
             return          # "bot musun?" — botlar insan olduklarını iddia etmez, cevap vermez
         if now - LASTP.get(name.lower(), 0) < (1 if B.TEST_ON else 6):
             return
-        topics = match_topics(nt)
+        nt_terms = norm(to_turkish_terms(text)) if plang != "tr" else nt
+        topics = match_topics(nt_terms) or match_topics(nt)
+        nt = nt_terms
         if not ment and other_player_named(nt, name):
             if not (is_q and topics) or random.random() > 0.15:
                 return
@@ -961,6 +1192,7 @@ def thanks_reply(v, text):
 
 def run_fallback(job):
     STAT["fb"] += 1
+    fo = {}
     b = job["b"]
     v = bot_view(job["uid"], b)
     soc = tr_social(v, job["nt"], job["name"]) if v.get("quiet") else None
@@ -975,7 +1207,7 @@ def run_fallback(job):
     elif job["thanks"] and not job["is_q"]:
         ans = thanks_reply(v, job["text"])
     else:
-        ans = fallback_answer(v, job["text"], job["nt"], job["topics"], job["ment"])
+        ans = fallback_answer(v, job["text"], job["nt"], job["topics"], job["ment"], out=fo)
     if v.get("quiet") and ans and not job["topics"] and not job["greet"] and not job["thanks"] and ans in [d.format(L=v["L"]) for d in DUNNO_TR]:
         ans = None
     if not ans and v.get("quiet"):
@@ -990,14 +1222,15 @@ def run_fallback(job):
             ans = dunno(reply_lang(v, job["plang"]), v["L"])
         else:
             return
-    t = push(job["uid"], job["rch"], [ans], job["t0"] + job["lag"])
+    t = push(job["uid"], job["rch"], [ans], job["t0"] + job["lag"], fo.get("lang") or reply_lang(v, job["plang"]))
     h = job.get("helper")
     if h:
         hv = bot_view(h[0], h[1])
-        a2 = fallback_answer(hv, job["text"], job["nt"], job["topics"], False, reply_lang(hv, job["plang"]))
+        fo2 = {}
+        a2 = fallback_answer(hv, job["text"], job["nt"], job["topics"], False, reply_lang(hv, job["plang"]), out=fo2)
         if a2:
             pre = random.choice(["", "", "@" + job["name"] + " ", job["name"] + " "])
-            push(h[0], h[2], [pre + a2], t + (0 if B.TEST_ON else random.uniform(4, 20)))
+            push(h[0], h[2], [pre + a2], t + (0 if B.TEST_ON else random.uniform(4, 20)), fo2.get("lang") or reply_lang(hv, job["plang"]))
 
 
 def run_ai(job):
@@ -1015,7 +1248,7 @@ def run_ai(job):
         lines = ai_lines(out, v["n"])
         if not lines:
             return
-        t = push(job["uid"], job["rch"], lines, job["t0"] + job["lag"])
+        t = push(job["uid"], job["rch"], lines, job["t0"] + job["lag"], reply_lang(v, job["plang"]))
         h = job.get("helper")
         if h and ai_ready():
             hv = bot_view(h[0], h[1])
@@ -1025,7 +1258,7 @@ def run_ai(job):
             o2 = llm(build_system(hv, reply_lang(hv, job["plang"])), u2)
             l2 = ai_lines(o2, hv["n"]) if o2 else []
             if l2:
-                push(h[0], h[2], l2, t + (0 if B.TEST_ON else random.uniform(4, 18)))
+                push(h[0], h[2], l2, t + (0 if B.TEST_ON else random.uniform(4, 18)), reply_lang(hv, job["plang"]))
     except Exception:
         traceback.print_exc()
 
@@ -1046,7 +1279,7 @@ B has NOT reached: {fb}
 Game facts (use exact numbers only from here):
 {facts}
 
-Write 2-5 lines, each starting with "A:" or "B:". Real MMO chat typed on a phone: short, casual, lowercase, no periods or commas, the odd typo, real emotions (hype, frustration, laughing), abbreviations, written in {dlang} (game words like zindan, lonca, pazar, demirci stay as they are). Topics: what they're doing right now, a question about the game, gear/upgrade luck, looking for dungeon group, boss, jokes, being tired. Each player only knows things at or below their level — if one asks about something the other hasn't reached, the answer is "dunno, not there yet" style. Never invent mechanics or numbers not in the facts. No offensive content, no links. Output only the lines."""
+Write 2-5 lines, each starting with "A:" or "B:". Real MMO chat typed on a phone: short, casual, lowercase, no periods or commas, the odd typo, real emotions (hype, frustration, laughing), abbreviations, written in {dlang}; they play the game in {glang}, so game things are called by these names (never Turkish): {gloss}. Topics: what they're doing right now, a question about the game, gear/upgrade luck, looking for dungeon group, boss, jokes, being tired. Each player only knows things at or below their level — if one asks about something the other hasn't reached, the answer is "dunno, not there yet" style. Never invent mechanics or numbers not in the facts. No offensive content, no links. Output only the lines."""
 
 
 def gen_dialog(a, b2, now):
@@ -1062,7 +1295,7 @@ def gen_dialog(a, b2, now):
             kb, hb, fb = facts_for(vb["L"])
             facts = "\n".join("- " + x for x in (ka if va["L"] >= vb["L"] else kb)[:60])
             dl = va["lang"] if va["lang"] == vb["lang"] else "en"
-            sysm = DSYS.format(dlang=LANG_NAME.get(dl, "English"), pa=persona_text(va), pb=persona_text(vb), ka="; ".join(x.split(":")[0] for x in ka[:25]), kb="; ".join(x.split(":")[0] for x in kb[:25]),
+            sysm = DSYS.format(dlang=LANG_NAME.get(dl, "English"), glang=LANG_NAME[term_lang(dl)].split(" (")[0], gloss=glossary_for(dl), pa=persona_text(va), pb=persona_text(vb), ka="; ".join(x.split(":")[0] for x in ka[:25]), kb="; ".join(x.split(":")[0] for x in kb[:25]),
                                fa="; ".join(x.split(" (")[0] for x in (ha + fa)[:20]) or "-", fb="; ".join(x.split(" (")[0] for x in (hb + fb)[:20]) or "-", facts=facts)
             chat = recent_chat("dunya", 8)
             log = "\n".join(f"{n}: {clean_line(t)}" for n, t in chat)
@@ -1078,7 +1311,7 @@ def gen_dialog(a, b2, now):
                 txt = clean_line(m.group(2))
                 if not txt or txt.upper() == "SKIP":
                     continue
-                OUT.append((t, who, "dunya", txt))
+                OUT.append((t, who, "dunya", txt, dl))
                 t += (random.uniform(2, 4) if B.TEST_ON else random.uniform(10, 50) + len(txt) * 0.5)
         except Exception:
             traceback.print_exc()
@@ -1092,7 +1325,8 @@ def drain():
     out = []
     while OUT:
         try:
-            out.append(tuple(OUT.popleft()) + (True,))
+            it = OUT.popleft()
+            out.append(tuple(it[:4]) + ({"ai": 1, "lang": it[4] if len(it) > 4 else "en"},))
         except IndexError:
             break
     return out

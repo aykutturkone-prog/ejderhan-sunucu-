@@ -1199,7 +1199,8 @@ def chat_flush(now, botmap):
     keep = []
     for item in STATE["chatq"]:
         at, uid, ch, txt = item[:4]
-        ai_ok = len(item) > 4
+        meta = item[4] if len(item) > 4 and isinstance(item[4], dict) else {}
+        ai_ok = bool(meta.get("ai"))
         if at > now:
             keep.append(item)
             continue
@@ -1208,6 +1209,8 @@ def chat_flush(now, botmap):
             continue
         if not S.q("SELECT 1 FROM users WHERE id = ? AND last_seen > ?", (uid, now - 90), one=True):
             continue  # çevrimdışı olduysa konuşmaz
+        if b.get("lang", "en") != "tr":
+            txt = botai.localize(txt, meta.get("lang") or "en")   # oyun terimleri botun oynadığı dilde (Kurt Zırhı → Wolf Armor)
         txt = botai.humanize(txt, b)                 # insan gibi: noktalama yok, küçük harf, ara sıra yazım hatası
         S.q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, 0, ?)", (ch, b["n"], b["kd"], txt[:200], now), commit=True)
     STATE["chatq"] = keep
