@@ -153,4 +153,19 @@ DUYURULAR = [
         ),
         "rew": {"gems": 500, "sus": 1000},
     },
+    {
+        "id": "2026-12-ceviri-ozur",
+        "title": "Güncelleme: Tüm Diller Yeniden Çevrildi · Özür Hediyesi",
+        "body": (
+            "Değerli oyuncularımız, oyunun bazı dillerdeki çevirileri tam ve doğru değildi; bazı bölümler hiç çevrilmiyor ya da yarı Türkçe görünüyordu. Bunun için tüm oyunculardan özür dileriz.\n"
+            "Özür hediyesi olarak 500 elmas ve Güçlendirme Taşı gönderdik: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "ÇEVİRİLER YENİLENDİ\n"
+            "Oyun kuralları, günlük haklar, eşya ve taş açıklamaları, yetenekler, pazar ve sipariş ekranları, kervan, sistem mesajları ve gelen postalar artık seçtiğin dilde görünür.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 500, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
 ]
