@@ -463,6 +463,10 @@ def ensure_bots():
                 refresh_bot(uid, b, time.time())
                 bot_put(uid, b)
         S.kv_set("bot_mig:kd", len(ids))
+    if not S.kv_get("bot_mig:pz1"):          # bir kerelik: botların eski ucuz pazar ilanları güncel piyasa fiyatına çekilir
+        n = mk_reprice(ids, force=True)
+        S.kv_set("bot_mig:pz1", n)
+        print(f"[bot] {n} pazar ilanı güncel piyasa fiyatına getirildi", flush=True)
     return ids
 
 
@@ -980,7 +984,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1260,6 +1264,31 @@ def useful(b, st, it):
     return score(it) > score(st["eq"].get(it["slot"]))
 
 
+def mk_price(it, rng=random):
+    """Botun pazar ilanı fiyatı: bildiği piyasa değerinin biraz üstü (pazarlık payı), sipariş tekliflerinden biraz pahalı."""
+    v = pz_value(it) * rng.uniform(1.0, 1.25)
+    return max(S.mk_floor(it), int(round(v, -2) if v >= 1000 else round(v)))     # sistem satış fiyatının altına inmez
+
+
+def mk_reprice(ids, force=False):
+    """Botların aktif eşya ilanlarını güncel piyasa değerine göre yeniden fiyatlar (ilan ve eşya aynen kalır, yalnızca fiyat değişir).
+    force=False iken yalnızca piyasadan %35'ten fazla sapan ilanlar düzeltilir."""
+    if not ids:
+        return 0
+    n = 0
+    rows = S.q(f"SELECT id, item, price FROM market WHERE status = 'aktif' AND item IS NOT NULL AND seller_id IN ({','.join('?' * len(ids))})", tuple(ids))
+    for r in rows:
+        try:
+            it = json.loads(r["item"])
+            target = pz_value(it)
+            if force or not (0.65 <= r["price"] / max(1, target) <= 1.6):
+                S.q("UPDATE market SET price = ? WHERE id = ? AND status = 'aktif'", (mk_price(it), r["id"]), commit=True)
+                n += 1
+        except Exception:
+            pass
+    return n
+
+
 def market_try(uid, b, now):
     rng = random.Random()
     # satış: işine yaramayan her eşyayı (her nadirlikte) pazara koyar; aynı anda en fazla 10 ilan (pazar sınırı)
@@ -1275,10 +1304,13 @@ def market_try(uid, b, now):
             if len(lst) < S.MK_MAX and (junk or many_pots):
                 if junk and (not many_pots or rng.random() < 0.85):
                     it = max(junk, key=score) if rng.random() < 0.5 else rng.choice(junk)
-                    api(uid, "POST", "/api/market/list", {"item": it, "price": int(fair_price(it) * rng.uniform(1.6, 3.8))})
+                    api(uid, "POST", "/api/market/list", {"item": it, "price": mk_price(it, rng)})
                 elif many_pots:
                     n = rng.randint(5, min(20, st["mats"]["iksir"] - 10))
                     api(uid, "POST", "/api/market/list", {"mat": "iksir", "n": n, "price": n * rng.randint(40, 90)})
+    # piyasa değiştikçe kendi ilanlarının fiyatını günceller (çok sapan ilanlar)
+    if rng.random() < 0.004:
+        mk_reprice([uid])
     # alış: ihtiyacı olan, seviyesine uygun ve kuşandığından iyi bir eşyayı altını yetiyorsa alır
     if rng.random() < 0.006:
         d = api(uid, "GET", "/api/market", qs={"cat": ["tum"]}) or {}
@@ -1290,7 +1322,7 @@ def market_try(uid, b, now):
             if not it or l.get("mine") or not can_use(b, it):
                 continue
             gain = score(it) - score(st["eq"].get(it["slot"]))
-            if gain <= 0 or l["price"] > gold * 0.6 or l["price"] > fair_price(it) * 6:
+            if gain <= 0 or l["price"] > gold * 0.6 or l["price"] > pz_value(it) * 1.3:      # piyasa değerinden pahalıysa almaz
                 continue
             if not best or gain > best[0]:
                 best = (gain, l)
@@ -1355,6 +1387,107 @@ def donate_try(uid, b, now):
         b["dnn"] -= 1
     else:
         b["dnn"] = 0
+
+
+
+# ======================= PİYASA HAFIZASI ve SİPARİŞ TEKLİFLERİ =======================
+# Botlar oyuncuların siparişlerine, ellerinde (çantalarında) uygun eşya varsa teklif verir.
+# Fiyatı bir değer modelinden başlar (Lv 50 Destansı ≈ 85 bin, silah çok daha pahalı) ve gerçek piyasadan öğrenir:
+#  - onaylanan sipariş teklifleri (en güçlü sinyal), oyuncudan oyuncuya pazar satışları, oyuncuların verdiği teklifler (zayıf sinyal).
+# Öğrenilen fiyat kv "piyasa" içinde tutulur: her eşya türü (yuva · kademe · nadirlik) için hareketli ortalama, önceki değer (yükseliş/düşüş) ve gözlem sayısı.
+PZ_TIER = [0.01, 0.03, 0.08, 0.18, 0.40, 1.0, 2.0, 3.5, 6.0]     # Lv 1, 10, 20 … 80 (Lv 50 = 1)
+PZ_RAR = [0.15, 0.25, 0.50, 1.0, 2.2, 4.5]                       # Sıradan, Sağlam, Nadir, Destansı (=1), Efsanevi, Mitik
+PZ_BASE, PZ_WEAPON, PZ_SET = 85_000, 2.6, 1.25
+PZ_W = {"kabul": 0.5, "satis": 0.35, "teklif": 0.12}            # öğrenme ağırlıkları
+
+
+def pz_key(it, cat=False):
+    sl = ("silah" if it["slot"] == "silah" else "zirh") if cat else it["slot"]
+    return f"{sl}:{int(it.get('tier', 0))}:{int(it.get('rar', 0))}"
+
+
+def pz_model(it):
+    t, r = max(0, min(8, int(it.get("tier", 0)))), max(0, min(5, int(it.get("rar", 0))))
+    v = PZ_BASE * PZ_TIER[t] * PZ_RAR[r]
+    if it["slot"] == "silah":
+        v *= PZ_WEAPON
+    if it.get("set"):
+        v *= PZ_SET
+    return v * (1 + 0.15 * int(it.get("plus") or 0))
+
+
+def pz_value(it):
+    """Botun bu eşya için bildiği piyasa değeri (+N ve set farkı dahil). Yoksa modele, piyasanın genel seviyesine göre ayarlanmış olarak döner."""
+    mem = S.kv_get("piyasa") or {}
+    mul = (1 + 0.15 * int(it.get("plus") or 0)) * (PZ_SET if it.get("set") else 1)
+    for k in (pz_key(it), pz_key(it, True)):
+        e = mem.get(k)
+        if e and e.get("n", 0) >= 1:
+            return e["p"] * mul
+    ratios = sorted(e["r"] for e in mem.values() if e.get("r"))
+    g = ratios[len(ratios) // 2] if len(ratios) >= 3 else 1.0       # piyasa genel olarak modelden pahalı mı ucuz mu
+    return pz_model(it) * max(0.4, min(4.0, g))
+
+
+def pz_learn(it, price, kind):
+    """Gerçek bir fiyat gözlemini hafızaya işler. it: eşya sözlüğü (malzeme değil); kind: kabul | satis | teklif."""
+    try:
+        if not it or not isinstance(it, dict) or "slot" not in it or price <= 0:
+            return
+        w = PZ_W.get(kind, 0.1)
+        base = dict(it, plus=0, set=None)
+        mul = (1 + 0.15 * int(it.get("plus") or 0)) * (PZ_SET if it.get("set") else 1)
+        x = price / mul                                           # +N ve set farkını çıkarıp temel türe göre öğrenir
+        with S.LOCK:
+            mem = S.kv_get("piyasa") or {}
+            for k, ww in ((pz_key(base), w), (pz_key(base, True), w * 0.5)):
+                e = mem.get(k)
+                cur = e["p"] if e else pz_value(base)
+                x2 = max(cur / 3, min(cur * 3, x))                     # tek bir uç fiyat piyasayı bir anda bozamaz
+                np_ = cur * (1 - ww) + x2 * ww if e else (cur + x2) / 2
+                mem[k] = {"p": round(np_), "prev": round(cur), "n": (e or {}).get("n", 0) + 1, "ts": time.time(), "r": round(np_ / max(1, pz_model(base)), 3)}
+            S.kv_set("piyasa", mem)
+    except Exception:
+        pass
+
+
+def pz_trend(it):
+    """Botun bildiği fiyat eğilimi: 1 yükseliyor, -1 düşüyor, 0 sabit/bilinmiyor."""
+    e = (S.kv_get("piyasa") or {}).get(pz_key(it))
+    if not e or not e.get("prev"):
+        return 0
+    d = e["p"] / max(1, e["prev"])
+    return 1 if d > 1.05 else -1 if d < 0.95 else 0
+
+
+def order_try(uid, b, now):
+    """Sipariş teklifleri: açık siparişlerde aranan eşya botun çantasında varsa, bildiği piyasa değerinde teklif verir.
+    Yalnızca elinde olanı teklif eder; kuşandığı eşyayı ya da işine yarayanı vermez; bir siparişte en fazla birkaç bot teklif verir."""
+    if random.random() > 0.012:
+        return
+    st = load_state(uid)
+    bag = [it for it in (st.get("bag") or []) if isinstance(it, dict) and it.get("slot")]
+    if not bag:
+        return
+    d = api(uid, "GET", "/api/orders") or {}
+    rng = random.Random()
+    for o in d.get("list") or []:
+        sp = o.get("spec") or {}
+        if o.get("mine") or o.get("myOffer") or sp.get("k") != "item" or o.get("offers", 0) >= 6:
+            continue
+        if now - o.get("created", now) < rng.uniform(120, 1800):        # siparişi hemen değil, bir süre sonra fark eder
+            continue
+        cands = [it for it in bag if S.order_match(sp, S.clean_item(dict(it))) and not useful(b, st, it)]
+        if not cands:
+            continue
+        it = min(cands, key=lambda x: (x.get("rar", 0), x.get("plus", 0)))   # siparişe uyan en ucuz eşyasını verir
+        v = pz_value(it)
+        tr = pz_trend(it)
+        price = int(v * rng.uniform(0.88, 1.15) * (1.06 if tr > 0 else 0.95 if tr < 0 else 1.0))
+        price = max(1, round(price, -2) if price >= 1000 else price)
+        if api(uid, "POST", "/api/orders/offer", {"id": o["id"], "item": it, "price": price}) is not None:
+            b["busyT"] = now + rng.uniform(20, 60)
+            return                                                        # bir seferde tek teklif
 
 
 def mail_claim(uid, b, now):

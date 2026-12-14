@@ -533,7 +533,7 @@ RAID_SEC = int(os.environ.get("RAID_SEC") or 12 * 3600)     # lonca raidi katıl
 DG_LIMIT = 3
 NOEL = (1796504400, 1800392400)  # 6 Ara 2026 – 20 Oca 2027 (+03)
 MAX_TIER = 8
-G_MAX = 30
+G_MAX = 20       # bir loncada en fazla 20 oyuncu (mevcut fazla üyeler çıkarılmaz; yalnızca yeni katılım kapanır)
 ROLE_TR = {"baskan": "Başkan", "yetkili": "Yetkili", "uye": "Üye"}
 
 
@@ -1353,6 +1353,49 @@ def market_mine(authorization):
     return {"now": now, "list": [mk_row(r, u["id"]) for r in rows], "max": MK_MAX, "fee": MK_FEE, "days": MK_DAYS}
 
 
+MK_ILVL, MK_RMULT = [1, 10, 20, 30, 40, 50, 60, 70, 80], [0.75, 1.0, 1.5, 2.0, 2.5, 3.0]
+
+
+def mk_floor(it):
+    """Sistemin eşyaya verdiği satış fiyatı (nadirlik + seviye + güçlendirme): pazarda bunun altına ilan verilemez."""
+    t, r, p = max(0, min(8, int(it.get("tier", 0)))), max(0, min(5, int(it.get("rar", 0)))), int(it.get("plus") or 0)
+    return max(1, round((40 + MK_ILVL[t] * 25) * MK_RMULT[r] * (1 + 0.18 * p + 0.008 * p * p) * (1 + p * 0.3)))
+
+
+def mk_quote_of(it):
+    now = time.time()
+    rows = q("SELECT item, price FROM market WHERE status = 'satildi' AND sold_ts > ? AND cat = ? AND item IS NOT NULL ORDER BY id DESC LIMIT 400",
+             (now - 14 * 86400, MK_SLOT_CAT[it["slot"]]))
+    ps = []
+    for r in rows:
+        x = json.loads(r["item"])
+        if x.get("slot") == it["slot"] and x.get("tier") == it["tier"] and x.get("rar") == it["rar"]:
+            ps.append(r["price"])
+    floor = mk_floor(it)
+    if ps:
+        ps.sort()
+        avg, src = ps[len(ps) // 2], "satis"
+    else:
+        try:
+            avg, src = round(botlar.pz_value(it)), "tahmin"
+        except Exception:
+            avg, src = floor * 3, "tahmin"
+    avg = max(floor, int(round(avg, -2) if avg >= 1000 else avg))
+    try:
+        tr = botlar.pz_trend(it)
+    except Exception:
+        tr = 0
+    return {"avg": avg, "n": len(ps), "lo": ps[0] if ps else None, "hi": ps[-1] if ps else None, "floor": floor, "src": src, "trend": tr}
+
+
+def market_quote(c, authorization):
+    """İlan verirken öneri: son 14 günde pazarda satılan aynı tür eşyaların orta fiyatı (satış yoksa piyasa tahmini) ve en düşük fiyat."""
+    auth(authorization)
+    if not c.item:
+        raise HTTPException(400, "Eşya seçmedin")
+    return mk_quote_of(clean_item(c.item))
+
+
 def market_post(c, authorization):
     u = auth(authorization)
     price = int(c.price)
@@ -1364,6 +1407,9 @@ def market_post(c, authorization):
         if n >= MK_MAX:
             raise HTTPException(400, f"Aynı anda en fazla {MK_MAX} ilanın olabilir")
         if c.item:
+            fl = mk_floor(clean_item(c.item))
+            if price < fl:
+                raise HTTPException(400, f"Bu eşya için en düşük ilan fiyatı {fnum(fl)} altın")
             it = clean_item(take(u["id"], item=clean_item(c.item)))
             cat, item, mat, cnt = MK_SLOT_CAT[it["slot"]], json.dumps(it, ensure_ascii=False, separators=(",", ":")), None, 1
         elif c.mat in MK_MATS:
@@ -1402,6 +1448,9 @@ def market_buy(c, authorization):
         db.commit()
     fee = max(1, round(r["price"] * MK_FEE))
     nm = mk_name(r)
+    if r["item"] and r["seller_id"] not in set(botlar.bot_ids()):
+        botlar.pz_learn(json.loads(r["item"]), r["price"], "satis")
+
     send_mail(u["id"], "pazar", f"Satın alındı: {nm}", f"{r['seller']} oyuncusundan {fnum(r['price'])} altına satın aldığın ürün ekte.", mk_rew(r))
     send_mail(r["seller_id"], "pazar", f"Satıldı: {nm}", f"{u['username']} ilanını {fnum(r['price'])} altına satın aldı. %{int(MK_FEE * 100)} komisyon ({fnum(fee)} altın) kesildi.", {"gold": r["price"] - fee})
     return {"ok": True, "price": r["price"]}
@@ -1559,6 +1608,8 @@ def order_offer(c, authorization):
         cur = db.execute("INSERT INTO order_offers (order_id, seller_id, seller, item, mat, n, price, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (r["id"], u["id"], u["username"], item, mat, n, price, now))
         db.commit()
+    if item and u["id"] not in set(botlar.bot_ids()):
+        botlar.pz_learn(json.loads(item), price, "teklif")     # botlar oyuncuların verdiği teklifleri görüp piyasayı öğrenir
     send_mail(r["buyer_id"], "pazar", f"Siparişine teklif geldi: {order_label(sp)}", f"{u['username']} siparişin için {fnum(price)} altınlık bir teklif verdi. Pazar › Siparişler › Siparişlerim bölümünden inceleyip onaylayabilirsin.")
     return {"ok": True, "id": cur.lastrowid}
 
@@ -1575,6 +1626,8 @@ def order_accept(c, authorization):
         db.execute("UPDATE order_offers SET status = 'kabul' WHERE id = ?", (o["id"],))
         db.commit()
     _order_close(r, "tamam", keep_offer=o["id"])
+    if o["item"]:
+        botlar.pz_learn(json.loads(o["item"]), o["price"], "kabul")   # onaylanan fiyat: botlar için en güçlü piyasa bilgisi
     fee = max(1, round(o["price"] * MK_FEE))
     nm = of_name(o)
     send_mail(u["id"], "pazar", f"Sipariş tamamlandı: {nm}", f"{o['seller']} oyuncusunun teklifini {fnum(o['price'])} altına onayladın. Ürün ekte.", of_rew(o))
@@ -2700,6 +2753,7 @@ ROUTES = {
     ("POST", "/api/gwar/attack"): lambda b, a, qs: war_attack(a),
     ("GET", "/api/guild/rank"): lambda b, a, qs: (auth(a), guild_rank((qs.get("by") or ["power"])[0]))[1],
     ("GET", "/api/market"): lambda b, a, qs: market_list_view((qs.get("cat") or ["tum"])[0], a, (qs.get("slot") or [""])[0]),
+    ("POST", "/api/market/quote"): lambda b, a, qs: market_quote(Obj(b, item=None), a),
     ("GET", "/api/orders"): lambda b, a, qs: orders_view(a),
     ("POST", "/api/orders/new"): lambda b, a, qs: order_new(Obj(b, spec=None), a),
     ("POST", "/api/orders/cancel"): lambda b, a, qs: order_cancel(Obj(b, id=0), a),
