@@ -364,7 +364,7 @@ def save(s, authorization):
 
 
 def visible_ch(meta, uid=None):
-    chs = ["dunya", "krallik:" + meta.get("kd", "bozkir")]
+    chs = ["dunya", "savas", "krallik:" + meta.get("kd", "bozkir")]
     if uid:
         gm = q("SELECT guild_id FROM gmembers WHERE user_id = ?", (uid,), one=True)
         if gm:
@@ -460,7 +460,7 @@ def chat(since, authorization):
     else:
         rows = q(f"SELECT * FROM messages WHERE id > ? AND ch IN ({','.join('?' * len(chs))}) ORDER BY id LIMIT 200", (since, *chs))
     last = q("SELECT MAX(id) m FROM messages", one=True)["m"] or 0
-    msgs = [{"id": r["id"], "ch": "dunya" if r["ch"] == "dunya" else "lonca" if r["ch"].startswith("lonca:") else "krallik", "who": r["user"], "kd": r["kingdom"], "msg": r["text"], "sys": bool(r["sys"]), "t": r["ts"]} for r in rows]
+    msgs = [{"id": r["id"], "ch": r["ch"] if r["ch"] in ("dunya", "savas") else "lonca" if r["ch"].startswith("lonca:") else "krallik", "who": r["user"], "kd": r["kingdom"], "msg": r["text"], "sys": bool(r["sys"]), "t": r["ts"]} for r in rows]
     mail_n = q("SELECT COUNT(*) n FROM mail WHERE user_id = ? AND (read = 0 OR (rew IS NOT NULL AND claimed = 0))", (u["id"],), one=True)["n"]
     return {"msgs": msgs, "last": max(last, since), "online": online_list(), "mail": mail_n, "now": time.time(), "ann": kv_get("ann"), "ruler": (kv_get("ruler") or {}).get("n"), "gms": gm_names(), "dm": dm_unread(u["id"]),
             "hans": han_names(), "kwown": (kv_get("kw") or {}).get("own")}
@@ -472,8 +472,8 @@ def chat_post(c, authorization):
     text = re.sub(r"[\x00-\x1f\x7f]", " ", c.text).strip()[:200]
     if not text:
         raise HTTPException(400, "Boş mesaj")
-    if c.ch not in ("dunya", "krallik", "lonca"):
-        raise HTTPException(400, "Geçersiz kanal")
+    if c.ch not in ("dunya", "krallik", "lonca", "savas") or (c.ch == "savas" and not c.sys):
+        raise HTTPException(400, "Geçersiz kanal")     # Savaş kanalı yalnızca bildirimler içindir, oyuncular yazamaz
     ml = sanc_left(u["id"], "mute")
     if ml and not c.sys:
         raise HTTPException(403, "Susturuldun. Kalan süre: " + dur_text(ml))
@@ -490,7 +490,7 @@ def chat_post(c, authorization):
     if c.sys and u["username"].lower() not in text.lower():
         raise HTTPException(400, "Geçersiz sistem mesajı")
     LAST_MSG[key] = now
-    ch = gch or ("dunya" if c.ch == "dunya" else "krallik:" + meta.get("kd", "bozkir"))
+    ch = gch or (c.ch if c.ch in ("dunya", "savas") else "krallik:" + meta.get("kd", "bozkir"))
     q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, ?, ?)", (ch, "Sistem" if c.sys else u["username"], meta.get("kd"), text, 1 if c.sys else 0, now), commit=True)
     q("DELETE FROM messages WHERE id < (SELECT MAX(id) - 5000 FROM messages)", commit=True)
     if not c.sys:
@@ -676,6 +676,18 @@ def mail_list(authorization):
 def mail_read(c, authorization):
     u = auth(authorization)
     q("UPDATE mail SET read = 1 WHERE id = ? AND user_id = ?", (int(c.id), u["id"]), commit=True)
+    return {"ok": True}
+
+
+MAIL_KINDS_OK = {"kervan", "wb", "dg", "raid", "lsavas", "krallik", "turnuva"}
+
+
+def mail_readall(c, authorization):
+    """Posta'daki Savaş Kayıtları sekmesine girilince o sekmedeki tüm postalar okundu sayılır."""
+    u = auth(authorization)
+    kinds = [k for k in (getattr(c, "kinds", None) or []) if isinstance(k, str) and k in MAIL_KINDS_OK]
+    if kinds:
+        q(f"UPDATE mail SET read = 1 WHERE user_id = ? AND read = 0 AND kind IN ({','.join('?' * len(kinds))})", (u["id"], *kinds), commit=True)
     return {"ok": True}
 
 
@@ -2663,6 +2675,7 @@ ROUTES = {
     ("GET", "/api/arena"): lambda b, a, qs: arena(a),
     ("GET", "/api/mail"): lambda b, a, qs: mail_list(a),
     ("POST", "/api/mail/read"): lambda b, a, qs: mail_read(Obj(b, id=0), a),
+    ("POST", "/api/mail/readall"): lambda b, a, qs: mail_readall(Obj(b, kinds=[]), a),
     ("POST", "/api/mail/claim"): lambda b, a, qs: mail_claim(Obj(b, id=0), a),
     ("POST", "/api/shop/stamina"): lambda b, a, qs: shop_stamina(a),
     ("POST", "/api/mail/delete"): lambda b, a, qs: mail_delete(Obj(b, id=0), a),

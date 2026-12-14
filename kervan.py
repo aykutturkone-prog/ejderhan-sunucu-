@@ -95,7 +95,9 @@ def routes(g):
             raise Err(409, "Bekleyen görev yok")
         db.execute("UPDATE kervan SET st = 'yolda', start = ? WHERE id = ?", (time.time(), r[0]["id"]))
         if r[0]["rar"] >= DUYUR:
-            g["sys_chat"]("dunya", "%s %s bir kervanla yola çıktı (%d sikke)! Haritada görebilirsiniz." % (u["username"], AD[r[0]["rar"]].lower(), r[0]["val"]))
+            txt = "%s %s bir kervanla yola çıktı (%d sikke)! Haritada görebilirsiniz." % (u["username"], AD[r[0]["rar"]].lower(), r[0]["val"])
+            g["sys_chat"]("dunya", txt)
+            g["sys_chat"]("savas", txt)
         return "Kervan yola çıktı. Varış: 30 dakika."
 
     def yagma(u, b):
@@ -132,7 +134,9 @@ def routes(g):
         if win:
             db.execute("UPDATE kervan SET stolen = ? WHERE id = ?", (loot, r["id"]))
             add(u["id"], loot)
-            g["sys_chat"]("dunya", "%s, %s adlı oyuncunun %s kervanını yağmaladı ve %d sikke götürdü!" % (an, bn, AD[r["rar"]].lower(), loot))
+            txt = "%s, %s adlı oyuncunun %s kervanını yağmaladı ve %d sikke götürdü!" % (an, bn, AD[r["rar"]].lower(), loot)
+            g["sys_chat"]("dunya", txt)
+            g["sys_chat"]("savas", txt)
         g["send_mail"](u["id"], "kervan", "Yağma %s" % ("başarılı" if win else "başarısız"),
                        ("%s adlı oyuncunun %s kervanına saldırdın ve kazandın: +%d sikke (taşınan %d sikkenin %%30'u)." % (bn, AD[r["rar"]].lower(), loot, r["val"]))
                        if win else ("%s adlı oyuncunun %s kervanına saldırdın ama savaşı kaybettin. Yağma hakkın gitti." % (bn, AD[r["rar"]].lower())),

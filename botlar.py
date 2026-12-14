@@ -1158,6 +1158,31 @@ def el_try(uid, b, now):
 ARENA_T, ARENA_MAX = 1800, 5   # 30 dakikada 1 hak, en fazla 5 (oyundaki gibi)
 
 
+def my_power(uid):
+    r = S.q("SELECT meta FROM users WHERE id = ?", (uid,), one=True)
+    try:
+        return max(1, int(json.loads(r["meta"] or "{}").get("p", 0))) if r else 1
+    except Exception:
+        return 1
+
+
+def pick_foe(myp, cands, rng, pw=lambda c: c.get("p", 0)):
+    """Akıllı rakip seçimi: çoğunlukla kendi gücüne yakın (en fazla ~%8 üstü) ya da daha zayıf rakip seçer;
+    ara sıra (%12) kendinden güçlü birine şansını dener (en fazla ~%60 üstü). Uygun rakip yoksa None (saldırmaz, hakkını saklar)."""
+    if not cands:
+        return None
+    if rng.random() < 0.12:
+        up = [c for c in cands if myp * 1.08 < pw(c) <= myp * 1.6]
+        if up:
+            return rng.choice(up)
+    ok = [c for c in cands if 0 < pw(c) <= myp * 1.08]
+    if not ok:
+        return None
+    # yakın güçteki rakipler daha sık seçilir; çok zayıflar da seçilebilir ama daha seyrek
+    wts = [0.25 + max(0.0, 1 - abs(1 - pw(c) / myp)) ** 2 for c in ok]
+    return rng.choices(ok, wts)[0]
+
+
 def arena_try(uid, b, now):
     """Arena: hakları (en fazla 5, 30 dk'da bir dolar) kullanarak gerçek kurallarla PvP savaşı yapar; kazanınca onur ve puan alır."""
     tk, t0 = b.get("tk", ARENA_MAX), b.get("tkT", now)
@@ -1170,10 +1195,14 @@ def arena_try(uid, b, now):
     b["tk"], b["tkT"] = tk, t0
     if tk <= 0 or int(b["lv"]) < 5 or random.random() > 0.05:
         return
-    opps = (api(uid, "GET", "/api/arena") or {}).get("opps") or []
-    if not opps:
+    myp, foe = my_power(uid), None
+    for _ in range(3):                           # uygun rakip çıkmazsa listeyi yeniler (en fazla 3 kez)
+        opps = (api(uid, "GET", "/api/arena") or {}).get("opps") or []
+        foe = pick_foe(myp, opps, random)
+        if foe:
+            break
+    if not foe:
         return
-    foe = random.choice(opps)
     me = S.q("SELECT meta FROM users WHERE id = ?", (uid,), one=True)
     ma = json.loads(me["meta"] or "{}")
     ma["n"], foe = b["n"], dict(foe)
@@ -1185,6 +1214,8 @@ def arena_try(uid, b, now):
         b["tkT"] = now
     if res["win"]:
         quest(b, "arena")
+        if foe["n"] != "rakip" and random.random() < 0.35:     # her zaferi değil, bir kısmını Savaş kanalında duyurur (kanal dolup taşmasın)
+            S.sys_chat("savas", f"{b['n']} arenada {foe['n']} oyuncusunu yendi.")
         b["onur"] = int(b.get("onur", 0)) + random.randint(24, 38)
         b["arena"] = int(b.get("arena", 1000)) + random.randint(22, 32)
     else:
@@ -1289,8 +1320,15 @@ def kervan_try(uid, b, now):
             return
         sure = (v.get("sure") or 1800) - 60
         c = [k for k in v.get("yol") or [] if not k["me"] and not k["soyuldu"] and not k["denedin"] and now - k["start"] < sure]
-        if c:
-            k = rng.choice(c)                         # rastgele bir rakibe saldırır (çoğu zaman güçlü rakibe denk gelip kaybedebilir)
+        pw = {}
+        for k in c:
+            r = S.q("SELECT meta FROM users WHERE username = ?", (k["n"],), one=True)
+            try:
+                pw[k["id"]] = int(json.loads(r["meta"] or "{}").get("p", 0)) if r else 0
+            except Exception:
+                pw[k["id"]] = 0
+        k = pick_foe(my_power(uid), c, rng, pw=lambda x: pw.get(x["id"], 0))   # gücüne uygun ya da daha zayıf kervan; ara sıra güçlü birine dener
+        if k:
             b["busyT"] = now + rng.uniform(30, 90)
             api(uid, "POST", "/api/kervan/yagma", {"id": k["id"]})
 
