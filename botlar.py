@@ -582,6 +582,50 @@ def store_state(uid, st, now):
         (uid, json.dumps(st, ensure_ascii=False, separators=(",", ":")), now), commit=True)
 
 
+BOT_TITLES = [  # (id, istatistik, eşik) · oyundaki ünvan listesiyle aynı kimlikler (v2.js TITLES)
+    ("avci1", "kills", 25), ("avci2", "kills", 250), ("avci3", "kills", 1000), ("avci4", "kills", 5000), ("avci5", "kills", 20000),
+    ("boss1", "bosses", 10), ("boss2", "bosses", 50), ("boss3", "bosses", 250), ("boss4", "bosses", 1000),
+    ("arena1", "arenaW", 10), ("arena2", "arenaW", 100), ("arena3", "arenaW", 500), ("arena4", "arenaW", 1500),
+    ("kule1", "tower", 10), ("kule2", "tower", 30), ("kule3", "tower", 60), ("kule4", "tower", 100),
+    ("dem1", "maxPlus", 5), ("dem2", "maxPlus", 7), ("dem3", "maxPlus", 9), ("dem4", "maxPlus", 10),
+    ("lv0", "level", 5), ("lv1", "level", 10), ("lv2", "level", 20), ("lv3", "level", 30), ("lv4", "level", 40), ("lv5", "level", 60), ("lv6", "level", 80),
+    ("kos1", "costumes", 1), ("zen1", "gold", 1e6), ("zen2", "gold", 1e7), ("zen3", "gold", 1e8),
+    ("lonca1", "guild", 1), ("lonca2", "guildHead", 1), ("mitik1", "mythic", 1),
+]
+
+
+def bot_titles(uid, b, st):
+    """Botun kazandığı ünvanlar: oyuncularla aynı kurallar (seviye, kule katı, arena galibiyeti, en yüksek +, servet, lonca…).
+    Kesilen yaratık ve boss sayısı bot için tutulmadığından seviyesine göre tahmin edilir."""
+    L = int(b["lv"])
+    eq = st.get("eq") or {}
+    head = bool(b.get("lead")) or bool(S.q("SELECT 1 FROM gmembers WHERE user_id = ? AND role = 'baskan'", (uid,), one=True))
+    stat = {"kills": int(L ** 1.6 * 12), "bosses": int(L * 2.2), "arenaW": int(b.get("aw", 0)), "tower": max(0, int(b.get("tw", 1)) - 1),
+            "maxPlus": max([int(v) for v in (b.get("plus") or {}).values()] + [0]), "level": L, "costumes": 1 if b.get("cos") else 0,
+            "gold": int(st.get("gold", 0)), "guild": 1 if b.get("gtag") else 0, "guildHead": 1 if head else 0,
+            "mythic": 1 if any(isinstance(it, dict) and it.get("rar", 0) >= 5 for it in eq.values()) else 0}
+    return [tid for tid, k, n in BOT_TITLES if stat.get(k, 0) >= n]
+
+
+def pick_title(b, owned, now):
+    """Ünvan seçimi: her botun kendi huyu var (kimi hiç ünvan takmaz); takanlar sahip oldukları arasından rastgele birini seçer,
+    arada bir değiştirir ya da çıkarır."""
+    if "ttw" not in b:
+        b["ttw"] = round(random.uniform(0.35, 0.95), 2) if random.random() < 0.8 else 0.0   # ünvan takma isteği
+    day = S.ist_day()
+    cur = b.get("tt", "")
+    if cur and cur not in owned:
+        cur = ""
+    if b.get("ttd") != day or not cur and owned and b.get("ttn") != len(owned):
+        b["ttd"], b["ttn"] = day, len(owned)
+        if not owned or random.random() > b["ttw"]:
+            cur = ""                                    # bugün ünvan takmıyor
+        elif not cur or random.random() < 0.25:
+            cur = random.choice(owned)                  # sahip olduklarından rastgele biri
+    b["tt"] = cur
+    return cur
+
+
 def refresh_bot(uid, b, now, st=None):
     """Ekipmana, güçlendirme ve seviyeye göre istatistikleri (meta) yeniler; kayıt yoksa ekipman oluşturur."""
     L = int(b["lv"])
@@ -624,9 +668,12 @@ def refresh_bot(uid, b, now, st=None):
         sp = next((k for k, n in sets.items() if n >= 8), "")
         sk = f"{cls}_{rng.choice(['1', '2', '3'])}" if b.get("cos") and cls != "ruhban" else ""
         pt = f"{b['pet']}{1 + min(2, L // 25)}" if b.get("pet") else ""
+        owned = bot_titles(uid, b, st)
+        tt = pick_title(b, owned, now)
+        st["titles"] = {"owned": owned, "on": tt or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
-                "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp}
+                "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt}
         m = S.clean_meta(meta, b["n"])
         store_state(uid, st, now)
         S.q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(m), uid), commit=True)
@@ -895,6 +942,8 @@ def tower_try(uid, b, now):
 def act_online(uid, b, now, online_ids):
     rng = random.Random()
     S.q("UPDATE users SET last_seen = ? WHERE id = ?", (now, uid), commit=True)
+    if b.get("ttd") != S.ist_day():
+        b["dirty"] = True                     # günde bir kez ünvanını gözden geçirir (takar, değiştirir ya da çıkarır)
     # kamp: çevrimdışıyken biriken kamp ganimetini (en fazla 8 saat) girişte toplar
     seen = b.get("seen")
     b["seen"] = now
@@ -1218,6 +1267,7 @@ def arena_try(uid, b, now):
         b["tkT"] = now
     if res["win"]:
         quest(b, "arena")
+        b["aw"] = int(b.get("aw", 0)) + 1
         if foe["n"] != "rakip" and random.random() < 0.35:     # her zaferi değil, bir kısmını Savaş kanalında duyurur (kanal dolup taşmasın)
             S.sys_chat("savas", f"{b['n']} arenada {foe['n']} oyuncusunu yendi.")
         b["onur"] = int(b.get("onur", 0)) + random.randint(24, 38)
