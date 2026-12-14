@@ -8,6 +8,7 @@ from urllib.parse import urlparse, parse_qs
 
 import shutil, signal, sys
 import yedek
+import botlar
 
 # Oyuncu verileri oyun dosyalarından ayrı bir klasörde tutulur (varsayılan: <uygulama>/veri/).
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -493,6 +494,8 @@ def chat_post(c, authorization):
     ch = gch or ("dunya" if c.ch == "dunya" else "krallik:" + meta.get("kd", "bozkir"))
     q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, ?, ?)", (ch, "Sistem" if c.sys else u["username"], meta.get("kd"), text, 1 if c.sys else 0, now), commit=True)
     q("DELETE FROM messages WHERE id < (SELECT MAX(id) - 5000 FROM messages)", commit=True)
+    if not c.sys:
+        botlar.on_player_chat(u, c.ch, text)
     return {"ok": True}
 
 
@@ -2750,6 +2753,7 @@ if __name__ == "__main__":
     pazar_arti_sifirla()
     duyuru_postala()
     threading.Thread(target=scheduler, daemon=True).start()
+    botlar.start(sys.modules[__name__])
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)
     srv.daemon_threads = True
     yedek.start(db, LOCK)
