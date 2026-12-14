@@ -453,7 +453,7 @@ def take(rng, q, d, can_block=True):
 
 # ---- Ekipman seti pasifleri (8 parça) · istemcideki SKE.setTick ile aynı kurallar ----
 SET_PAS = {
-    "bozkurt": {"ev": 2, "dur": 4, "dmg": 0.05}, "boru": {"ev": 4, "sh": 0.05}, "ayaz": {"ev": 3, "dur": 2, "dr": 0.15},
+    "bozkurt": {"ev": 4, "dur": 2, "dmg": 0.1}, "boru": {"ev": 4, "sh": 0.05}, "ayaz": {"ev": 3, "dur": 2, "dr": 0.15},
     "akdogan": {"ev": 3, "dur": 2, "crit": 15}, "kul": {"ev": 3, "dot": 0.08, "dur": 3}, "alaz": {"low": 0.5, "dmg": 0.12},
     "serap": {"ev": 6}, "turan": {"ev": 5}, "sahmeran": {"ev": 3, "heal": 0.04}, "sigin": {"th": 0.08},
     "erlik": {"exe": 0.35, "dmg": 0.2}, "kizilhan": {"low": 0.5, "ls": 10}, "ejder": {"low": 0.3, "sh": 0.12, "dur": 3}, "ulker": {"ev": 3, "heal": 0.03, "base": 0.02},
@@ -473,7 +473,7 @@ def set_tick(u, t, e, rng=None, allies=None):
     dmg, on = 0.0, False
     ev = bool(P.get("ev")) and t % P["ev"] == 0
     if sid == "bozkurt":
-        if ev:
+        if ev and s["bt"] <= 0:  # etkiyken yeniden tetiklenmez (süre üst üste binmez)
             s["bt"], on = P["dur"], True
         if s["bt"] > 0:
             dmg += P["dmg"]

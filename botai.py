@@ -50,7 +50,7 @@ CLS_DESC = {
     "ruhban": "Ruhban: summoner (staff), doesn't attack himself; summons spirits (armored war bear tanks, white tiger hits hard; black wolf, Tepegöz and Erlik spirits). Minions show in group fights too. Suggested stats: Ruh, Dayanıklılık, Zeka.",
 }
 SET_EN = {
-    "bozkurt": "every 2 turns +5% damage for 4 turns", "boru": "every 4 turns a shield of 5% max HP",
+    "bozkurt": "every 4 turns +10% damage for 2 turns", "boru": "every 4 turns a shield of 5% max HP",
     "ayaz": "every 3 turns -15% damage taken for 2 turns", "akdogan": "every 3 turns +15% crit for 2 turns",
     "kul": "every 3 turns burns the enemy (8% of atk per turn, 3 turns, ignores def)", "alaz": "+12% damage when you're under 50% HP",
     "serap": "every 6 turns the enemy's next attack misses", "turan": "every 5 turns your next hit is a sure crit",
@@ -64,7 +64,7 @@ SET_NAME = {"bozkurt": "Bozkurt", "boru": "Börü", "ayaz": "Ayaz", "akdogan": "
             "sahmeran": "Şahmeran", "sigin": "Sığın", "erlik": "Erlik", "kizilhan": "Kızılhan", "ejder": "Ejder", "ulker": "Ülker", "tengri": "Tengri",
             "umay": "Umay", "kayra": "Kayra", "tunga": "Alp Er Tunga"}
 SET_TR = {
-    "bozkurt": "2 turda bir 4 tur %5 hasar", "boru": "4 turda bir canının %5i kadar kalkan", "ayaz": "3 turda bir 2 tur %15 az hasar alıyorsun",
+    "bozkurt": "4 turda bir 2 tur %10 hasar", "boru": "4 turda bir canının %5i kadar kalkan", "ayaz": "3 turda bir 2 tur %15 az hasar alıyorsun",
     "akdogan": "3 turda bir 2 tur +%15 kritik", "kul": "3 turda bir yakıyor, savunmayı saymıyor", "alaz": "canın yarının altına inince +%12 hasar",
     "serap": "6 turda bir düşmanın vuruşu boşa gidiyor", "turan": "5 turda bir kesin kritik", "sahmeran": "3 turda bir canının %4ü kadar iyileşiyorsun",
     "sigin": "aldığın hasarın %8ini geri yansıtıyor", "erlik": "canı %35in altındaki düşmana +%20 hasar", "kizilhan": "canın yarının altındayken ekstra can çalma",

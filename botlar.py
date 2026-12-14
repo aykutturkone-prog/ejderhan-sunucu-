@@ -163,7 +163,7 @@ DIALOGS = [
     [("A", "anyone for {dg}?"), ("B", "me, joining queue"), ("A", "ok im in")],
     [("A", "how do u get guclendirme stones"), ("B", "mobs drop them, bosses drop more. sikke market sells I to III too"), ("A", "{okA}")],
     [("A", "is world boss up?"), ("B", "check boss tab, u can register till the last 5 min"), ("A", "{okA}")],
-    [("A", "what does 8 piece set do"), ("B", "every set gives its own passive. bozkurt is +5% dmg every 2 turns"), ("A", "nice")],
+    [("A", "what does 8 piece set do"), ("B", "every set gives its own passive. bozkurt is +10% dmg for 2 turns every 4 turns"), ("A", "nice")],
     [("A", "how do i get the aura"), ("B", "all gear has to be +5 or more. color goes by your lowest piece"), ("A", "oof thats a lot of stones"), ("B", "lol yeah")],
     [("A", "why cant i sell stones in pazar"), ("B", "only potions can be sold there now"), ("A", "{okA}")],
     [("A", "how many dungeons per day"), ("B", "3"), ("A", "ty")],
