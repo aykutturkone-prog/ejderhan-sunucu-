@@ -37,7 +37,9 @@ NAMES = [
     ("NoahReed", "en"), ("ChloeBennett", "en"), ("DylanWard", "en"), ("RyanFoster", "en"), ("MasonGray", "en"),
 ]
 # Bot hesaplarının şifreleri (yalnızca tuz + özet; düz şifreler ayrı bir listede sahibinde)
-BOT_PW = {"Lukas88":["64a878a585c30ce93079a1a2e916fd18","ac4fec82f18520be1e94ca510f2348b9398d99a66cae60f3c57b6c39d60e7356"],"FelixBauer":["82e123da4e0589085e7e8752cffa252c","79af7e4e84d36dee37472d84b9a5df10808d0e69b18114e9d2343e920bc54634"],"JonasKraus":["419b99d9c6e76444bad943dd8ba34b00","f0bb790bcf1e6d4b7952ddf287f568f2ecaabe32a44ae6e64f28c805db7c6b1c"],"maxhoffmann":["2ec8b7bddc39eb6b43806e3840d632b2","4592ebed4115b9cf6a577992b2efd772ba3d85dc7d3a10ebbcc2684961a6844e"],"LeonSchulz":["3e0ce87d56c9aecf5883fd72d2bb50e4","0c731e2e4176b02acffee4e3abcd794f38d5e0b83d139f0e6d78fa74bcea301b"],"PaulRichter":["703dbbd1db2206c317eac1e02de3c440","eeac9ead22e3c7005ed17f7699470c1d50fd45f6bc1576ff4e660578ff889611"],"TimoBeck":["0b482f1f14d300de038df19a9ba10588","22fb0a138100fd4aca98ac2d1aeb8436c14c86439df6eb7f4b4a0f16cce93bc2"],"NinaFischer":["7ba6ac2898b15ab0c7ce6db49c9180ca","1de8fb8e0daad5d8a6b82ccebf5d7e4ec516a2da5e6b909b3541a4a9858fef9c"],"LenaVogel":["90b57fb8f89b1ac96d0136542107f5b7","6e23003d70287887f6b803ea0907bc6f96ac9110a3b8c6afe5007dcf8130afcb"],"SvenKoch":["c233538d796726a9da8ea8c0bdcba16d","6e83b8e51b8b06e29999da447f14a58bfbfc0eed3f9769a200ed3b0121ff47d0"],"JoaoPedro7":["5cf1e41d3d0867e292489fcf661e7795","f384cba3ff221f71efd11ca757cacb004e555756b80d45db3321e086fc53278d"],"LucasSilva":["d57f54fab1692130aa8533655be1bd97","6c7ef424262a53c1756b6abbd98e32f7ce4934f7e445160008c48233b4bd9b61"],"MateusCosta":["afd9eb87eb7411f289f20d49cc191050","4f7a3d040a95530dbc6f475700930bc9a01a653f2c473e85c47a4fb3b99062f1"],"GabrielRocha":["5e8d93f2891cdc4fe96fd721c5eb14de","4924dff14bdb422d3bd2802cdffd139a425359472f6e77fcaa47ded95b4c48e4"],"RafaFerreira":["765ac67281b1dd4bc02f7e4f86a1d5d1","1061e00791ba79f489eec286cd9bd82a846b62c8814627ea0584b98e4390e1b5"],"brunoalves":["3459601f29680359f463e0d294962303","64599828106e8ef42dd2e458891e67ce1a98befae2c4093b901f7384eed6d0d2"],"AnaSouza":["12854044b8251d5c1d9b6effadb1ede7","16739d7dabb7b16934f67cbd5f1f592ae263a43013dd092075fdee0eca74c62d"],"CaioMendes":["070a9de7ee65e6c29fa288f73d587dc3","ca7239392625fa6f960a16ca23dbbe0d6b1e9ddc928a97fb1408494c21fa72b3"],"TiagoNunes":["684e68ca0ec3908c9c73c277bbbb160c","dc424cd36fd2d08b9e5b79b7fc098cf1afb290cb27a7412d59c126f511cf3a96"],"PedroLima22":["0b83e6fd89fd399456b4a37cc73023c0","f2fa4804e8956f37ca714a1bf11752c6d0e4e10c81b5021f28be4967ac745333"],"NguyenMinh":["72e87f8ac1dcc089227160f0594767f2","57142b7a3ed389c3f0228992d997b94b822eb0f48c34196373b547895aa6e369"],"TranHuy99":["d9202e5c8402be29e2c1ed82f7369212","c5ef65cb445d67f5c03a03b60b91addc67d3ee91181197b15f6e35a65213fb23"],"LeThanhDat":["8b26c8faceb57986b8f967ede59f12b7","8cac347d978fe0ca8ce07724f0dd6f30b295e241a68afa48569131df6f579322"],"PhamDuc":["3faf2d29a907c43b4e98d2832eacdd97","ced7c03808722fade2801ee9d496040d449eb9a92cf23eda8715c1bdaeefb23a"],"HoangLong":["6d52b8baab42d6c0bf27251fe6008f5f","db0afdf77803a777afef59f8320aa2d95932ba8a02c94d1090bc4664b471f5c8"],"VuQuang":["9ba6d34a42e24a913c65de1a1687d67c","2509ef6abc2c9a08b4b4fc8ae6325ef462e079a9a27fcdb7d2022f3d7c712821"],"DangKhoa":["f2effa2b5bd7bbfc530fcdfb6255099e","cba5c61b64be84f4afa61aaa14b88ecc745a572833f7f2f35cc8ffc4776eaf31"],"BuiTuan":["e4d3f790d8b4b83d801a4170666fe920","54f5f7290abe15021f40260820351d5d287fa28b0780c1abe9659847e986b05e"],"DoHai":["c161c369cec9911dfd93eab431c72a5d","2bf9e06e6472aed45a9a0f482a176950676379860a7bd2adc039cb833e3a7665"],"NgocAnh":["e0f357171530c1078d1ec0508c145444","2e7cc94ed8a2c1775ded614604bff951237f14e3c57f5ceac008d65ccf7098e9"],"BudiSantoso":["be77a406f7035aea3215eec8900d9f25","3456443b28b1699a11f97b51d18c50d831cb3f888b176acba48fe885af6a18b9"],"AgusPratama":["ce95692c5a38f3a4940002c7391cc177","93c4bcf98af14de08c8f44d6817fba6849dcb19c740a030c1e47127824cefeaf"],"RizkyFajar":["13ddd822d6ecde81e9b8faafcb411e0a","9545be5159f75b9e7f3b53ba443973e0eea34f55a60a4e0425eb1834b8ff8633"],"DimasAdi":["e1a9ecf51027e32a23925177af0256f8","3747804a26dacb183393c58eeb9000232dd5cc62131c56c4ca978adc0daf3857"],"AndiWijaya":["19d48f39e5cafe318ecccef2ddb8de1a","bf89c94393885bbd75ddf0fd0fe6b472f22c2ba0e04785193dd457f8e0640d76"],"EkoSaputra":["33597c503ea63313690f1a9c9deeb9cb","ae3fb76ec36bc0502381bed8e74c5294ee4b9a83c4fc82a0b9a463f6f4468f84"],"PutriAyu":["9e0e2081b9e8f118acae2dd1a94200e4","ab5913283ebfe5bdafbb55ee4c9fa8bc274441b3658183c04ce555c20e54c17f"],"YogaPutra":["7002a921ec66c30f457963bd38d61410","b8b08a9d12577d87b2910cc6e73d7fa144fc28165af11658fd3bd169ac818648"],"FarhanRizal":["583e8816a00a8a9b7a8220a2e653b9cc","99219a02aa3dbcd32ed4d3b3cd305610fc304b4c31d61dda2c6d53efa5ae00f1"],"IndahSari":["c881ef68be440d50edc65c088ab5df85","170a743a50078e955f9591dde1b79b0c610d2681065650bcd7026cba4e70cf54"],"JhunReyes":["a610219a07ed2df0964862c365fdcd67","d5e81af47a1ae47ca506fe1fef987c11132106d50953972732e9bb00a068ccc3"],"MarkDelaCruz":["96e849cb66812055b4fa782154b4f10e","21a556cd2a81bbb6dbba41af461e849a0b990c27c815bdecebd0ad98b23c0576"],"JomarSantos":["cb9427252f8865d59ca69d80d21b4538","395c806fe2abba9481539baca746e60c14390d49d88e75b00d98feeebc5355d4"],"KevinBautista":["555873892a63ea0b9224202866623776","14bd903882cb8181e5354e1aa413516b5dfbb61099c9dced41e6a0762b12d0e0"],"PaoloGarcia":["337483fb9cfdfcc5b00b05fdde5780a7","bb7a50bf5ddda9f94a10490e41fb0f6660d424d07dcd37bb3d90256744698cc8"],"JericRamos":["2bbc530b79d51465d987e60da8c50210","82cc722f612994e81ff83eee2bc498bf3ac422a8f767df72ac6d5db113d41ae2"],"AngeloCruz":["897ae10d76b0eca9a72f2e9d4b2a09df","36bd9f8d8933eee90155ac7178709cf514d18dd40ae4104529deb0ff06ea3de7"],"RenzMendoza":["14c13d5e2c05be973f5de64f7e6ad997","8685295ff466142cba8aa99003d0f4bb0a908052c081601f4420617d56101342"],"JuanMiguel":["763d4a76e63ff33539baab590a4ae6d9","44f7895c63baf2c116f10965723fbe100abf171df2dbfc856090805d37d1a298"],"KyleAquino":["50deec5731772c319df28ae6800a2f1a","3c02857533fc3359ee398fe6c10372aeb915e97c7afda41381f72f2c4604f04b"],"OliverHayes":["7ab0f38b6348e4192ac05021d2fc0464","f12b62d7c370a8cf0ca8701a72be5958f773d8c460dbfb75107986fbd58fddc6"],"JackMorgan":["6d44f90826564d972fafcacbf3e386a3","ab3ec131fd3c2b027e14d14b06d19ca66f20754ee22cadddafd4fc7292054041"],"HarryCole":["c9d28a9b8bbfcce1a40dafa94257d085","4d5c12698e2eb5559dca4c448254e6a4d8cbcd72d8a9e72e12dd08e05cec3cbe"],"EthanBrooks":["c29d3f865df1079856ef8e9e71e26757","d7cc9630b01ae53443593a52ccf7ee7b41410ce7d31225c1e841ab09e943931e"],"LiamCarter":["18afc18c973a700771726bcfc32bbb60","fa0dc6634114dc2e714815f629ae2064c1f0405ca2b0fea5d6d5ea34a71dd555"],"NoahReed":["db96a72d3fde5ceddb22c6ea26aab757","fbbe20cddbb9834a37d6d68962f825f0a53928a2f690e73274e738ae51079409"],"ChloeBennett":["a15fe17e593e322cc69d5c9bcd3d956d","3131aad5651bff96aba1b173b12e3cb354a60a59266f24d397e1bb967241ed78"],"DylanWard":["91a4f4b64a796541a5b76a5510973880","a758c3c2e32fadad556354766adf655a112897b8f09c6267cf72317978a83d0e"],"RyanFoster":["285410207567f0aae43ad48c88c3cbe4","26db76ce7a7e34c5c33e22db9d3cd0764923b9e37ed2bc4879215c7506d42f48"],"MasonGray":["2841f7eca892a980ff8498ed06302155","c1669e42999ab29d17c1304f6b43f3709857a827f4f0e27404becc4f76f8133b"]}
+BOT_PW = {"Lukas88":["a98c4c77e6df22bb3bdfafc3e617a60e","b177b096276a18b0baecd8e0e96eb90f707bd576d10bcd5b5c6a5c5ddbeba68a"],"FelixBauer":["d97fed46ab8b1ee242021693230691c3","059cf816415c1ca9efb49319d1a2721ae02791a61702b8159c46ea5bfb3d59a3"],"JonasKraus":["d972afb0735943b8caea065464f8d609","2b0d5918a55d75f2339227d6b933c0e76ee337d1c6d246b5c8481f3c05b7291e"],"maxhoffmann":["4e742322e2d330bd16c1f7cd3b800678","1c5398190830226345551cab7b656f5e3fd723bf8155f3f47e45fa6d87f84452"],"LeonSchulz":["56673c6f96580dd9fefc784049fa98ad","91f5a0cc2dcc143b4a1e3a7a8283cd80a0200a723edd083320193472eb5ec04d"],"PaulRichter":["288d589e7f222aa34421aba8c7bd6653","9410fe0d98dce805a8a1fcdce05a33bd0fd2349153cd3414cc9cf4a7d9382c50"],"TimoBeck":["6b16b06e1a97451c0730d3385a7ec871","27ee70391ab9fe639d0048956943e381b914aabbdcc25dc63514b15979e79a8a"],"NinaFischer":["dcea3d41561a1052548cb438307d8bbb","0ece0966ae174e871a3395e2dcf646a68c4b84a0051079aed73d058b453a1be5"],"LenaVogel":["caa7cff8642a1a15586e998e982a4bcc","374bba1b4f5f24f6d250ff9fcac14a673e1e35b13ed0cd4ad21328f941c26be6"],"SvenKoch":["4ba5e77984b98859d5eb71d5e2b43a3d","a2ff18b01affa9fba4fd3032a017db3f67308bccbf94d788c3b4b3f3265f2c99"],"JoaoPedro7":["678560c5513af7c9c406992fa1519a37","e0dfeb8ff3f36dc3b119635b0ecfbf68c17443deaec29332d59ecbb1e1918ab7"],"LucasSilva":["8b5cc73f2aa8d22fa8d8a5de1da1b7f1","ce8592bc928a94440c5e16db364f977be383412ba998f53daa3fb8c34677aa7c"],"MateusCosta":["51bd83be1f2b3e0e6a9c30dfd2a083dd","a17d6d7e00ed53fb531633c57224e8bdc772b852a2637bd4ea6846ea0e2f47dd"],"GabrielRocha":["2b4b5f68b0414308c72235559120a784","f74a2c2f123343f854e423ef270938e770cc47a3acee692d0ef8b5e9084a4d39"],"RafaFerreira":["3131804a00174a943d7740db96bcec51","04ca1fa1e7ddfbe84bc1b7cdd2d73127a0d878d4cbba4e3cc1d308fe4571dd27"],"brunoalves":["7088f3330d39db3002ae241777e1348d","6d2e30895f2af067ad788da89141b0cc8de0a63e2e64d7a7f5a66c1ace60a401"],"AnaSouza":["6189b25462b5402390827f84f182724d","392d2b4502f3d7d451395fd0dac95e59720a668cf3c1206b752853f800d4021c"],"CaioMendes":["9ef4cfacfbd3565d55328a756e02fb2d","97067a5e5c9a469767c11e01bc30255d119dc7b82838b144684e91336f92fc7e"],"TiagoNunes":["45420b3432ca3ee3e7d89245fe579758","490a7641333bbe2e2a4e054cc8598d33e1b0d9184f50a2a241efe69c7cc7a68d"],"PedroLima22":["fbd49d60defd1e93ee67f4472bd15936","3a7ee572c5ba7eca80ef4312f62c67834b8a5b62108c8fa5d4bd9481e1efd714"],"NguyenMinh":["dd1370890d646215593b0c2e3e25d580","9b0f1075667ef249de9880050b0fbcade79f8f68140017961d74d7324330b626"],"TranHuy99":["b7b82eea73d1fef98c88024da35cc787","88d6a467bae5f1f68bcede138d25057bdb4c3a5b2b6cea4f6b73241175b36532"],"LeThanhDat":["023d4b10f4461569a38c9076908169ae","0c6a27c2a59680c8273767f21e7eacd01b0717f4ffedf603489d41af5bf619a9"],"PhamDuc":["68c4b4f91c7e43b38edfa581e0f04d9c","d6f65775eaf9cf7e6cadf591f7120e5ec84b2146ea1a84ebe6ff2f820832b53f"],"HoangLong":["db6711e5724aa6065a0446847b64ff9a","9c4128ed9d8a9b71ebf7fb2ace7f4fd6ae2b6b51e8afef7bd4e5db1972766d51"],"VuQuang":["b2e6e64b83b7e7e4a0c1a3ab0ad7fe96","04ba7d5b1739b69ae62b3aa70f78530094d782889f2c685ceba8ba9cea7461f7"],"DangKhoa":["85007733dbcda941e24f50111fc1c97f","7b5aeb884dcc00e941780c4d626cc7257b531b992df9732c2cdfedc34e7ad7b7"],"BuiTuan":["633e50348fc9b735d31ef7506ea90348","1e9865a9e13e955f920c83e2cf2687c6d726b98311e0928a7456b7e7f30a9880"],"DoHai":["7c70e0af0c347b2bb6f3bfb1056a9509","9142a163177aee2b2b473671469dd1a8188f281fead6eef8a0cca8b38f7ee9ee"],"NgocAnh":["8918cbb6df7ff34060725191ff61ff9a","d0f013c44be38cbf98cc3c6b1d8aea2cb856c71d60e67dc05245af686c525540"],"BudiSantoso":["5ffb590b5b1f90a60b0b5a5806de2ac5","f7dffa057fe2e3bb562686211cb78ea9066951a9a35a94416c0aacbe3f41cbf6"],"AgusPratama":["4dde1413ce54a165dcc123306f6c4e6e","f1e7b4d007668837d34eac3d9d36a0d7840ae29750cc0ab1d31ba1e0865e7f86"],"RizkyFajar":["c79f0f35b2c9607bd2eaf2a900dd6841","519e1d7cd194bbc26619c572b21cce0ad40052a27e518c869ef63b1b79775078"],"DimasAdi":["889f84eeb77eae38d7b8c3f3d82e6a9d","6294258bde2e9f157458716f0fd5495b21aaf620e86c725262e7ccd99d8f2fb5"],"AndiWijaya":["6d681e0e0c9195ec031eb84e51687ae1","c031acd738966e44a43d57517cec36d15208369cd3d66ba8970b74e23ed46bac"],"EkoSaputra":["abc76a141c3b26a05398055dd536fc3a","da8d08b55930e678aa7a4f70830c5c602cd1ac99751ebf72b1384dbcfdd5b907"],"PutriAyu":["d8567bc84bd983c2d141251e87cc1d02","3e86db222fbfe241a7acbc01ecd94098b97d31322ab135a1fbbce4f3b80b278d"],"YogaPutra":["ae90cb42bf48fba40b6ccd5b1d2db446","7d5f3255b1959f7ad1ec251dbc418e78bb623f92ab3c52967c2720b72cee163d"],"FarhanRizal":["96390f77259eb16f46f330e0527904f4","f5dd06e7b68445a5162b87397fe6bb13b01e1a636e734c4584767a462612470e"],"IndahSari":["5cab88c34ec845053bc6503e66b37ca0","d116d4d5e3763cfd8039f1b8a41307400f53b13c0064d85bb7a9f5b1c665a994"],"JhunReyes":["293fb17e250db68ede51c227f888031c","450a03a605c1c477793dfef92196a6a006a7617e9b377583493d88e054004462"],"MarkDelaCruz":["51926589eed00404f3bfaa4d36010470","bf25935129ccb4c467776a6864e0bdccd9bb0732e03dc3f8a249d1d492f29564"],"JomarSantos":["b01d9c704fb7f3d56bfe3b37b8adce41","8aa740adf1be50d62cfad9be33bd4b0fabd9203c23b13a83123701749534459f"],"KevinBautista":["00b970f0e0acc4b98c4100576acc48cc","044a3937b8059396804f5e7b5dbdec9268242f3d9db911056d22b168ebb674e7"],"PaoloGarcia":["ca9417acfdd3b4a8c1f4c1272d4a437c","dfd4749006121eb915850c7c2069625c3ae420ab777f57211c87dce49fb43784"],"JericRamos":["c47d38a06648ad439657febfa1688683","7115655340efac318ed3a4c10cd903d51b4fa71f66ab540b7e45f819d0a7583b"],"AngeloCruz":["1bb6fa4d2612744c60f4183dd7ab7441","befdad847dbc3f58d256a05411623727951d1e76279f8a7147fa96d72be103a0"],"RenzMendoza":["6326c963c0bcc6984e38c5893890acae","54f941b294469e2bbccb51a114f5c1d4a72b46e61a734213949a48be8e7ae807"],"JuanMiguel":["9890d7c9ea2a70f60fd3fdb88e9e0f3a","578d9d1b89109323df4936850cfed0aac33699cf350e271cb03e52c12618f72c"],"KyleAquino":["7d81e7c5e8f0288dad3253d7f201107e","556d2cf8cde5928d4977683bf4b075256515da24875d1b8eabdaac4fd70e0060"],"OliverHayes":["1a16776f64c5cc04d8ed29ab9e020715","89e82d8978f2a62f956e6086ad76f6da719f154c884e57af3f8e2f24b476d78c"],"JackMorgan":["6fb31aeb008988a09c848f6058595d05","c7ee21074a5fee30c5433baf4ca4b8783977ba2a4a5fc461a7aeaf2c17551512"],"HarryCole":["06e238f8dd3bb90dcef090bf93a211b4","dfea9eed1eaaecbd602c5b224eb7316744fdde9e19f2edd02c73f873a814f733"],"EthanBrooks":["2f0e602698dd5d40a767686b4ff3a237","2a15d63b4bbbc364a57fee0635eb4c538870d8435fd5c96ab7052c9789297b84"],"LiamCarter":["75704215f369d1fb19f61ce84551dbb9","93e3a7d1022ec4e97f131634eec4d9bf7e7c206b3b73469e77b770cc33b81292"],"NoahReed":["7a16c6ccc0a69677d625fcf2c0575dc3","eeda3ad3d257ccfa76ee64276e579a1cafcea9a4bb44033b7ce40f7c9ba9c852"],"ChloeBennett":["2ce4ae2a010084752a01d215f3133be2","6483ff4308b6e9ba8e116c62f615bf91ebc134d84abb20460414806326eb7ce5"],"DylanWard":["8f57f38974da96f5290617f8b7aee2d9","69cffd8512969646cddfb9f2d7b63e1e3523f70d2e4b28694ab8b3911adf1df0"],"RyanFoster":["dd27f803964c01c0494bd57d83b3b65b","9fd0374b6901a8a2a84a2484d5048e412e3d195199f6b5d8f0a0ff694f79935d"],"MasonGray":["6b56f2c20ce26ecea8ada6c4d8191f22","8e783b56967cfcd8fadafa25a7d9e66fb9550edae1d517ccba1514aa84abf69a"]}
+# Görünen oyuncu adları (MMORPG tarzı, sınıfa uygun). Anahtar: botun iç kimliği (ilk ad) → (nick, dil)
+NICK = {"Lukas88":["HealBot","en"],"FelixBauer":["SpiritCaller","en"],"JonasKraus":["Geisterruf","de"],"maxhoffmann":["BestTank","en"],"LeonSchulz":["PocketHealer","en"],"PaulRichter":["Pyro","en"],"TimoBeck":["Shadow","en"],"NinaFischer":["FrostByte","en"],"LenaVogel":["Hawkeye","en"],"SvenKoch":["SilentBlade","en"],"JoaoPedro7":["Heiler","de"],"LucasSilva":["ArrowStorm","en"],"MateusCosta":["Clerico","pt"],"GabrielRocha":["Feuerball","de"],"RafaFerreira":["IronWall","en"],"brunoalves":["Penyembuh","id"],"AnaSouza":["TankDaddy","en"],"CaioMendes":["Sombra77","pt"],"TiagoNunes":["Arqueiro","pt"],"PedroLima22":["Manggagamot","ph"],"NguyenMinh":["NightFang","en"],"TranHuy99":["MagoBR","pt"],"LeThanhDat":["Xama","pt"],"PhamDuc":["Schatten","de"],"HoangLong":["ShieldBro","en"],"VuQuang":["Dukun","id"],"DangKhoa":["Bollwerk","de"],"BuiTuan":["ParedeBR","pt"],"DoHai":["Bogenmeister","de"],"NgocAnh":["Pemanah","id"],"BudiSantoso":["Bayangan","id"],"AgusPratama":["AninoX","ph"],"RizkyFajar":["Penyihir","id"],"DimasAdi":["PanaX","ph"],"AndiWijaya":["Babaylan","ph"],"EkoSaputra":["Mahika","ph"],"PutriAyu":["PhapSu","vi"],"YogaPutra":["Kalasag","ph"],"FarhanRizal":["ManaBurn","en"],"IndahSari":["Blizzard","en"],"JhunReyes":["ThayCung","vi"],"MarkDelaCruz":["ThayThuoc","vi"],"JomarSantos":["Perisai","id"],"KevinBautista":["CungThu","vi"],"PaoloGarcia":["LongShot","en"],"JericRamos":["Lifebloom","en"],"AngeloCruz":["QuickDraw","en"],"RenzMendoza":["BeastLord","en"],"JuanMiguel":["BongDem","vi"],"KyleAquino":["VenomKiss","en"],"OliverHayes":["StoneHeart","en"],"JackMorgan":["HealPlz","en"],"HarryCole":["TotemKing","en"],"EthanBrooks":["Juggernaut","en"],"LiamCarter":["Aegis88","en"],"NoahReed":["IceQueen","en"],"ChloeBennett":["GhostCut","en"],"DylanWard":["Soulbinder","en"],"RyanFoster":["Viper99","en"],"MasonGray":["GreenAura","en"]}
 CLASSES = ["muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"]
 CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban"}
 WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa"}
@@ -117,41 +119,105 @@ def bot_ids():
     return [int(x) for x in r]
 
 
+def taken(name, uid=None):
+    r = S.q("SELECT id FROM users WHERE username = ?", (name,), one=True)
+    return bool(r) and r["id"] != uid
+
+
+def rename(uid, b, new):
+    """Botun görünen adını değiştirir; ilanlar, siparişler, kervanlar ve sohbet geçmişi de yeni adı gösterir."""
+    old = b["n"]
+    if old == new:
+        return
+    base, k = new, 1
+    while taken(new, uid):
+        k += 1
+        new = f"{base}{k}"[:16]
+    with S.LOCK:
+        S.db.execute("UPDATE users SET username = ? WHERE id = ?", (new, uid))
+        for sql in ("UPDATE messages SET user = ? WHERE user = ?", "UPDATE market SET seller = ? WHERE seller = ?",
+                    "UPDATE orders SET buyer = ? WHERE buyer = ?", "UPDATE order_offers SET seller = ? WHERE seller = ?",
+                    "UPDATE kervan SET name = ? WHERE name = ?"):
+            try:
+                S.db.execute(sql, (new, old))
+            except Exception:
+                pass
+        S.db.commit()
+    b["n"] = new
+    b["dirty"] = True
+
+
+def start_values(b, rng):
+    """Botların başlangıcı: en fazla 15. seviye, başlangıç peti (kurt), bineksiz, az elmas."""
+    b.update({"lv": rng.uniform(3, 15.9), "pet": "kurt", "pets": ["kurt"], "mt": "", "gems": rng.randint(20, 160), "plus": {}})
+
+
 def ensure_bots():
-    """Bot hesaplarını ilk açılışta oluşturur (var olanlara dokunmaz)."""
+    """Bot hesaplarını ilk açılışta oluşturur; var olanları korur (adlarını MMORPG tarzı nicklere çevirir)."""
     ids = bot_ids()
     rng = random.Random(4242)
     have = set(ids)
+    known = {}
+    for uid in ids:
+        b = bot_get(uid) or {}
+        known[b.get("id0") or b.get("n")] = uid
     for name, lang in NAMES[:BOT_N]:
-        row = S.q("SELECT id FROM users WHERE username = ?", (name,), one=True)
-        if row:
-            if row["id"] in have or S.kv_get("bot:%d" % row["id"]):
+        nick, nlang = NICK.get(name, (name, lang))
+        # sıra aynı kalsın diye (sınıf eşlemesi) rastgele değerler her durumda çekilir
+        created_off = rng.uniform(3, 40) * 86400
+        lv0 = rng.gauss(26, 12)
+        b = {"n": nick, "id0": name, "lang": nlang, "c": rng.choice(CLASSES), "kd": rng.choice(["lejyon", "bozkir", "ejder"]), "lv": rng.random(),
+             "gear": round(rng.uniform(0.88, 1.18), 3), "chat": round(rng.uniform(0.2, 1.0), 2), "guildy": rng.random() < 0.55,
+             "pet": rng.choice(PETS) if rng.random() < 0.7 else "", "mt": rng.choice(MOUNTS) if rng.random() < 0.45 else "",
+             "cos": rng.random() < 0.25, "arena": rng.randint(900, 1600), "seed": rng.randint(1, 10**9), "plus": {}}
+        if name in known:
+            continue
+        if taken(name) or taken(nick):
+            row = S.q("SELECT id FROM users WHERE username = ? OR username = ?", (name, nick), one=True)
+            if row and S.kv_get("bot:%d" % row["id"]):
                 have.add(row["id"])
             continue  # isim gerçek bir oyuncuya ait: atla
         salt, ph = BOT_PW.get(name) or (secrets.token_hex(16), None)
         now = time.time()
-        # hesap biraz eski görünsün
-        created = now - rng.uniform(3, 40) * 86400
+        created = now - created_off
         with S.LOCK:
             cur = S.db.execute("INSERT INTO users (username, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?)",
-                               (name, ph or S.hash_pw(secrets.token_hex(24), salt), salt, created, created))
+                               (nick, ph or S.hash_pw(secrets.token_hex(24), salt), salt, created, created))
             S.db.commit()
             uid = cur.lastrowid
-        lv = int(min(62, max(6, rng.gauss(26, 12))))
-        b = {"n": name, "lang": lang, "c": rng.choice(CLASSES), "kd": rng.choice(["lejyon", "bozkir", "ejder"]), "lv": lv + rng.random(),
-             "gear": round(rng.uniform(0.88, 1.18), 3), "chat": round(rng.uniform(0.2, 1.0), 2), "guildy": rng.random() < 0.55,
-             "pet": rng.choice(PETS) if rng.random() < 0.7 else "", "mt": rng.choice(MOUNTS) if rng.random() < 0.45 else "",
-             "cos": rng.random() < 0.25, "arena": rng.randint(900, 1600), "seed": rng.randint(1, 10**9), "plus": {}}
+        start_values(b, random.Random(b["seed"]))
         bot_put(uid, b)
         have.add(uid)
         refresh_bot(uid, b, now)
     ids = sorted(have)
     S.kv_set("bots", ids)
+    lv_mig = not S.kv_get("bot_mig:lv15")
     for uid in ids:
         b = bot_get(uid) or {}
-        sp = BOT_PW.get(b.get("n", ""))
+        if not b:
+            continue
+        key = b.get("id0") or b.get("n", "")
+        b["id0"] = key
+        # ilk sürümde oluşan botlar: yeni nick + en fazla 15. seviyeden yeniden başlangıç
+        if key in NICK and b.get("n") != NICK[key][0] and b.get("n") == key:
+            rename(uid, b, NICK[key][0])
+            b["lang"] = NICK[key][1]
+        if lv_mig:
+            start_values(b, random.Random(b["seed"] + 15))
+            with S.LOCK:
+                st = load_state(uid)
+                st.update({"eq": {}, "bag": [], "gold": 0})
+                store_state(uid, st, time.time())
+            S.q("DELETE FROM market WHERE seller_id = ? AND status = 'aktif'", (uid,), commit=True)
+        bot_put(uid, b)
+        sp = BOT_PW.get(key)
         if sp:
             S.q("UPDATE users SET salt = ?, pass_hash = ? WHERE id = ? AND pass_hash != ?", (sp[0], sp[1], uid, sp[1]), commit=True)
+        if lv_mig or b.get("dirty"):
+            refresh_bot(uid, b, time.time())
+            bot_put(uid, b)
+    if lv_mig:
+        S.kv_set("bot_mig:lv15", 1)
     return ids
 
 
@@ -376,7 +442,7 @@ def act_online(uid, b, now, online_ids):
             S.TOWN_BZ[uid] = (1, now)
         elif r < 0.32:
             S.TOWN_BZ[uid] = (2, now)
-    for fn in (wb_try, dg_try, guild_try, market_try, kervan_try, mail_claim):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -434,6 +500,84 @@ def guild_try(uid, b, now):
     b["dirty"] = True
     if random.random() < 0.6:
         STATE["chatq"].append((now + random.uniform(15, 60), uid, f"lonca:{g['id']}", random.choice(["hi guys", "hello", "thx", "hey all", "hi :)"])))
+
+
+def guild_events_try(uid, b, now):
+    """Loncadaki bot: açık raide (seviyesi yetiyorsa), lonca savaşı kaydına katılır; savaş sürerken saldırı haklarını kullanır."""
+    if random.random() > 0.06:
+        return
+    m = S.q("SELECT guild_id FROM gmembers WHERE user_id = ?", (uid,), one=True)
+    if not m:
+        return
+    gid, L = m["guild_id"], int(b["lv"])
+    r = S.raid_active(gid)
+    if r and not S.q("SELECT 1 FROM raid_regs WHERE raid_id = ? AND user_id = ?", (r["id"], uid), one=True):
+        rd = S.sim.RAID.get(r["tier"]) or {}
+        if L >= rd.get("lv", 1) - 5 and random.random() < 0.5:
+            if api(uid, "POST", "/api/raid/join") is not None and random.random() < 0.3:
+                STATE["chatq"].append((now + random.uniform(10, 40), uid, f"lonca:{gid}", random.choice(["joined raid", "im in", "in", "count me in"])))
+    if S.q("SELECT 1 FROM gwreg WHERE guild_id = ?", (gid,), one=True) and not S.q("SELECT 1 FROM gwmem WHERE guild_id = ? AND user_id = ?", (gid, uid), one=True):
+        if random.random() < 0.5:
+            api(uid, "POST", "/api/gwar/join")
+    w = S.war_of(gid)
+    if w and w["end_ts"] > now:
+        me = S.q("SELECT att FROM gwp WHERE war_id = ? AND user_id = ?", (w["id"], uid), one=True)
+        if me and me["att"] < S.WAR_ATT and random.random() < 0.35:
+            api(uid, "POST", "/api/gwar/attack")
+
+
+def tourn_try(uid, b, now):
+    """Seviyesi 10 ve üstü olan bot ara sıra turnuvaya kayıt olur (turnuvanın yarısından fazlasını botlar doldurmaz)."""
+    if int(b["lv"]) < 10 or random.random() > 0.01:
+        return
+    T, N = S.tourn_starts(now)
+    if b.get("tn") == N:
+        return
+    regs = [r["user_id"] for r in S.q("SELECT user_id FROM tourn_reg WHERE start = ?", (N,))]
+    ids = set(bot_ids())
+    if uid in regs or len(regs) >= S.T_MAX * 0.8 or sum(1 for x in regs if x in ids) >= max(2, S.T_MAX // 2):
+        b["tn"] = N
+        return
+    if random.random() < 0.5:
+        api(uid, "POST", "/api/tourn/join")
+    b["tn"] = N
+
+
+# Elmasla alınan yoldaş ve binekler (oyundaki fiyatlar). Her sınıf kendine uygun olanı hedefler.
+PET_COST = {"kurt": 0, "rengeyigi": 0, "buz": 120, "tazi": 260, "guvercin": 300, "akrep": 380, "golem": 420, "anka": 450, "sahmaran": 500}
+MOUNT_COST = {"domuz": 150, "ejder": 600, "aslan": 700, "kaplan": 800, "unicorn": 900, "kutupayisi": 950, "alfakurt": 1000, "griffon": 1200}
+PET_FOR = {"muhafiz": "golem", "akinci": "akrep", "fedai": "akrep", "buyucu": "sahmaran", "mistik": "sahmaran", "ruhban": "golem"}
+MOUNT_FOR = {"muhafiz": "kutupayisi", "akinci": "alfakurt", "fedai": "alfakurt", "buyucu": "griffon", "mistik": "griffon", "ruhban": "griffon"}
+
+
+def shop_try(uid, b, now):
+    """Günlük giriş elması; elmas biriktikçe önce sınıfına uygun yoldaşı, sonra bineği alır."""
+    day = S.ist_day()
+    if b.get("gday") != day:
+        b["gday"] = day
+        b["gems"] = int(b.get("gems", 0)) + random.randint(10, 40)
+    if random.random() > 0.03:
+        return
+    g = int(b.get("gems", 0))
+    want_pet, want_mt = PET_FOR[b["c"]], MOUNT_FOR[b["c"]]
+    pets = b.setdefault("pets", [b.get("pet") or "kurt"])
+    if want_pet not in pets and g >= PET_COST[want_pet]:
+        b["gems"] = g - PET_COST[want_pet]
+        pets.append(want_pet)
+        b["pet"] = want_pet
+        b["dirty"] = True
+        return
+    if b.get("mt") != want_mt and g >= MOUNT_COST[want_mt] and want_pet in pets:
+        b["gems"] = g - MOUNT_COST[want_mt]
+        b["mt"] = want_mt
+        b["dirty"] = True
+        if random.random() < 0.4:
+            queue_solo(uid, b, random.choice(["finally got my mount", "new mount yay", "saved gems for weeks for this mount lol"]), now + random.uniform(10, 60))
+        return
+    if not b.get("mt") and want_pet in pets and g >= MOUNT_COST["domuz"] and random.random() < 0.15:
+        b["gems"] = g - MOUNT_COST["domuz"]
+        b["mt"] = "domuz"
+        b["dirty"] = True
 
 
 def fair_price(it):
@@ -506,6 +650,7 @@ def mail_claim(uid, b, now):
             except Exception:
                 rew = {}
             st["gold"] = int(st.get("gold", 0)) + int(rew.get("gold", 0) or 0)
+            b["gems"] = int(b.get("gems", 0)) + int(rew.get("gems", 0) or 0)
             for k, n in (rew.get("mats") or {}).items():
                 st.setdefault("mats", {})[k] = st["mats"].get(k, 0) + int(n)
             for it in rew.get("xitems") or []:
