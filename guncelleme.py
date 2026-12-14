@@ -168,4 +168,22 @@ DUYURULAR = [
         ),
         "rew": {"gems": 500, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-setler-sekmesi",
+        "title": "Küçük Güncelleme: Setler Sekmesi",
+        "body": (
+            "Küçük bir güncelleme geldi! Güncelleme hediyesi olarak 500 elmas, Güçlendirme Taşı ve 1 adet Koruma Parşömeni gönderdik: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "SETLER SEKMESİ\n"
+            "Kahraman ekranında, Koleksiyon'un yanında artık Setler adında yeni bir sekme var. Burada oyundaki tüm ekipman setlerini görebilirsin: her setin parçaları, 2, 4 ve 6 parça bonusları ve 8 parçada açılan eşsiz pasifi. "
+            "Ekipman buildlerini bunlara göre planlayabilirsin.\n"
+            "\n"
+            "BOZKURT SETİ DÜZELTİLDİ\n"
+            "Bozkurt setinin Kurt Ruhu pasifi süresi bitmeden yeniden tetikleniyordu. Artık her 4 turda bir uyanır ve 2 tur boyunca verdiğin hasarı %10 artırır.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 500, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "kagit": 1}},
+    },
 ]
