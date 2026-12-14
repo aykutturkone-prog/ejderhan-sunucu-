@@ -84,6 +84,17 @@ CREATE TABLE IF NOT EXISTS raid_regs (raid_id INTEGER NOT NULL, user_id INTEGER 
 db.commit()
 
 USER_RE = re.compile(r"^[A-Za-z0-9]{3,16}$")
+NICK_RE = re.compile(r"^[^\W_]{3,16}$")          # kahraman adı: her dilden harf ve rakam, 3–16 karakter, boşluk/simge yok
+NICK_BAN = ("admin", "gm", "sistem", "system", "moderator", "yonetici", "yönetici")
+
+# Giriş adı (login) ile oyunda görünen kahraman adı (username) ayrıdır. Eski hesaplarda ikisi aynıdır.
+try:
+    db.execute("ALTER TABLE users ADD COLUMN login TEXT")
+except Exception:
+    pass
+db.execute("UPDATE users SET login = username WHERE login IS NULL OR login = ''")
+db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_login ON users (login COLLATE NOCASE)")
+db.commit()
 KINGDOMS = {"lejyon", "bozkir", "ejder"}
 CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"}
 ONLINE_SEC = 45
@@ -221,12 +232,13 @@ def register(c):
         raise HTTPException(400, "Bu kullanıcı adı kullanılamaz")
     if not (6 <= len(c.password) <= 64):
         raise HTTPException(400, "Şifre 6–64 karakter olmalı")
-    if q("SELECT 1 FROM users WHERE username = ?", (u,), one=True):
+    if q("SELECT 1 FROM users WHERE login = ? COLLATE NOCASE OR username = ?", (u, u), one=True):
         raise HTTPException(409, "Bu kullanıcı adı alınmış")
     salt = secrets.token_hex(16)
     now = time.time()
     with LOCK:
-        cur = db.execute("INSERT INTO users (username, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?)", (u, hash_pw(c.password, salt), salt, now, now))
+        # kahraman adı karakter yaratılırken seçilir; o zamana kadar geçici olarak giriş adı kullanılır
+        cur = db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (u, u, hash_pw(c.password, salt), salt, now, now))
         db.commit()
         uid = cur.lastrowid
     return {"token": new_session(uid), "username": u, "state": None, "rev": 0}
@@ -237,7 +249,7 @@ def login(c):
     FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 300]
     if len(FAILS[key]) >= 10:
         raise HTTPException(429, "Çok fazla hatalı deneme. 5 dakika sonra tekrar dene.")
-    row = q("SELECT * FROM users WHERE username = ?", (c.username.strip(),), one=True)
+    row = q("SELECT * FROM users WHERE login = ? COLLATE NOCASE", (c.username.strip(),), one=True)
     if not row or not hmac.compare_digest(row["pass_hash"], hash_pw(c.password, row["salt"])):
         FAILS[key].append(now)
         raise HTTPException(401, "Kullanıcı adı veya şifre hatalı")
@@ -266,6 +278,29 @@ def me(authorization):
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (u["id"],), one=True)
     return {"username": u["username"], "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
+
+
+def set_nick(c, authorization):
+    """Karakter yaratırken oyunda görünecek kahraman adını seçer (giriş adı değişmez). Yalnızca kahramanı henüz olmayan hesaplar."""
+    u = auth(authorization)
+    sv = q("SELECT state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+    try:
+        has_hero = bool(sv and json.loads(sv["state"]).get("cls"))
+    except Exception:
+        has_hero = False
+    if has_hero:
+        raise HTTPException(400, "Kahraman adı yalnızca karakter yaratırken seçilebilir")
+    n = re.sub(r"\s+", "", str(getattr(c, "nick", "") or ""))
+    if not NICK_RE.match(n):
+        raise HTTPException(400, "Kahraman adı 3–16 karakter olmalı ve yalnızca harf ile rakam içermeli")
+    if n.lower().startswith(NICK_BAN) or n.isdigit():
+        raise HTTPException(400, "Bu kahraman adı kullanılamaz")
+    if n != u["username"]:
+        if q("SELECT 1 FROM users WHERE username = ? AND id != ?", (n, u["id"]), one=True) or \
+           any(x["username"].casefold() == n.casefold() for x in q("SELECT username FROM users WHERE id != ? AND length(username) = ?", (u["id"], len(n)))):
+            raise HTTPException(409, "Bu kahraman adı alınmış")
+        q("UPDATE users SET username = ? WHERE id = ?", (n, u["id"]), commit=True)
+    return {"username": n}
 
 
 def logout(authorization):
@@ -332,7 +367,7 @@ def clean_meta(m: dict, username: str) -> dict:
         "crit": num("crit", 0, 100), "block": num("block", 0, 100),
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
         "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 60), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
-        "as": mfnum(m, "as", 35), "rg": mfnum(m, "rg", 3), "cr": mfnum(m, "cr", 30), "kr": mfnum(m, "kr", 30), "cc": mfnum(m, "cc", 50), "su": mfnum(m, "su", 100), "sh": mfnum(m, "sh", 100),
+        "as": 0, "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": mfnum(m, "cc", 50), "su": mfnum(m, "su", 100), "sh": mfnum(m, "sh", 100),
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
@@ -2719,6 +2754,7 @@ ROUTES = {
     ("GET", "/api/health"): lambda b, a, qs: health(),
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
     ("POST", "/api/login"): lambda b, a, qs: login(Obj(b, username="", password="")),
+    ("POST", "/api/nick"): lambda b, a, qs: set_nick(Obj(b, nick=""), a),
     ("POST", "/api/logout"): lambda b, a, qs: logout(a),
     ("GET", "/api/me"): lambda b, a, qs: me(a),
     ("PUT", "/api/save"): lambda b, a, qs: save(Obj(b, state={}, meta={}, rev=0), a),

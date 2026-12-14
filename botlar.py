@@ -354,8 +354,8 @@ def ensure_bots():
         now = time.time()
         created = now - created_off
         with S.LOCK:
-            cur = S.db.execute("INSERT INTO users (username, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?)",
-                               (nick, ph or S.hash_pw(secrets.token_hex(24), salt), salt, created, created))
+            cur = S.db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)",
+                               (nick, nick, ph or S.hash_pw(secrets.token_hex(24), salt), salt, created, created))
             S.db.commit()
             uid = cur.lastrowid
         start_values(b, random.Random(b["seed"]))
@@ -377,7 +377,7 @@ def ensure_bots():
         now = time.time()
         created = now - trng.uniform(1, 10) * 86400
         with S.LOCK:
-            cur = S.db.execute("INSERT INTO users (username, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?)", (nick, ph, salt, created, created))
+            cur = S.db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (nick, nick, ph, salt, created, created))
             S.db.commit()
             uid = cur.lastrowid
         start_values(b, random.Random(b["seed"]))
@@ -403,7 +403,7 @@ def ensure_bots():
             now = time.time()
             created = now - nrng.uniform(1, 20) * 86400
             with S.LOCK:
-                cur = S.db.execute("INSERT INTO users (username, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?)", (nick, ph, salt, created, created))
+                cur = S.db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (nick, nick, ph, salt, created, created))
                 S.db.commit()
                 uid = cur.lastrowid
             start_values(b, random.Random(b["seed"]))
