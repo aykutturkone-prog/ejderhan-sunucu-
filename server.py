@@ -1887,10 +1887,16 @@ def profile(name, authorization):
     r = find_user(name)
     m = json.loads(r["meta"] or "{}")
     sv = q("SELECT state FROM saves WHERE user_id = ?", (r["id"],), one=True)
-    eq = {}
+    eq, slp = {}, {}
     if sv:
         try:
             st = json.loads(sv["state"])
+            for slot, lv in (st.get("slp") or {}).items():   # yuva güçlendirme seviyeleri (profilde eşyaların +N'i)
+                if slot in SLOT_NAME:
+                    try:
+                        slp[slot] = max(0, min(20, int(lv or 0)))
+                    except (TypeError, ValueError):
+                        pass
             for slot, it in (st.get("eq") or {}).items():
                 if it:
                     try:
@@ -1900,7 +1906,7 @@ def profile(name, authorization):
         except Exception:
             pass
     return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt")},
-            "eq": eq, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
+            "eq": eq, "slp": slp, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
 def dm_unread(uid):

@@ -175,7 +175,6 @@ DIALOGS = [
     [("A", "can i use higher lvl gear"), ("B", "no, u need the item level")],
     [("A", "kervan raid worth it?"), ("B", "u get 30% of the cargo if u win"), ("A", "{okA}")],
     [("A", "how do i get more arena tickets"), ("B", "1 every 30 min, max 5")],
-    [("A", "finally {lvA}"), ("B", "gz"), ("A", "ty")],
     [("A", "{boss} hits so hard"), ("B", "bring a muhafiz lol"), ("A", "true")],
     [("A", "ruhban pets show in dungeon now"), ("B", "yeah saw it, looks cool")],
     [("A", "good morning"), ("B", "morning")],
@@ -188,7 +187,7 @@ DIALOGS = [
     [("A", "{gA}"), ("B", "{gB}"), ("A", "{clsB} right?"), ("B", "yep")],
 ]
 SOLO = ["lf {dg}", "wb soon?", "anyone selling {setname} pieces?", "{dg} anyone?", "gz to whoever got mitik lol", "this boss tho", "lag",
-        "back", "who wants to dungeon", "any guild recruiting?", "finally lvl {lvA}"]
+        "back", "who wants to dungeon", "any guild recruiting?"]
 # gerçek oyuncunun selamına cevap (ara sıra)
 GREET_RE = None
 
@@ -308,6 +307,18 @@ def ensure_bots():
         refresh_bot(uid, b, now)
     ids = sorted(have)
     S.kv_set("bots", ids)
+    # bir kerelik: yuva güçlendirme seviyelerini (slp) kayda yaz, profilde ekipmanların +N'i görünsün
+    if not S.kv_get("bot_mig:slp"):
+        now = time.time()
+        for uid in ids:
+            b = bot_get(uid)
+            if b:
+                try:
+                    refresh_bot(uid, b, now)
+                    bot_put(uid, b)
+                except Exception:
+                    traceback.print_exc()
+        S.kv_set("bot_mig:slp", {"ts": now, "n": len(ids)})
     lv_mig = not S.kv_get("bot_mig:lv15")
     for uid in ids:
         b = bot_get(uid) or {}
@@ -466,6 +477,8 @@ def refresh_bot(uid, b, now, st=None):
         avg = sum(score(it) for it in eq.values()) / max(1, len(eq))
         q_ = 1 + (avg - tier_of(L) * 10 - 2) * 0.03          # ekipman kalitesi
         pl = b.setdefault("plus", {})
+        st["slp"] = {s_: int(pl.get(s_, 0)) for s_ in SLOTS}            # oyuncularla aynı: yuva güçlendirme seviyeleri
+        st["slg"] = {s_: 1 for s_ in SLOTS if pl.get(s_, 0) > 0}
         pavg = sum(pl.get(s, 0) for s in eq) / max(1, len(eq))
         pm = 1 + 0.18 * pavg + 0.008 * pavg * pavg             # güçlendirme çarpanı (oyundaki gibi)
         efs = {}
@@ -716,10 +729,25 @@ def equip_best(b, st):
             st["bag"].append(it)
 
 
+def play_mode(b, now, rng):
+    """Oyuncu gibi ritim: bir süre savaşır (5-25 dk), sonra kısa mola verir (2-10 dk), sonra yine maceraya döner."""
+    if now >= b.get("mdu", 0):
+        if b.get("md") == "savas":
+            b["md"], b["mdu"] = "mola", now + rng.uniform(2, 10) * 60
+        else:
+            b["md"], b["mdu"] = "savas", now + rng.uniform(5, 25) * 60
+        if "mdu0" not in b:                       # ilk girişte herkes aynı anda savaşmasın
+            b["mdu0"] = 1
+            if rng.random() < 0.4:
+                b["md"], b["mdu"] = "mola", now + rng.uniform(1, 8) * 60
+    return b["md"]
+
+
 def tower_try(uid, b, now):
     """Kule: günde birkaç kat dener; kazanınca elmas, 5 katta bir toz, 10 katta bir koruma + şans parşömeni."""
-    if random.random() > 0.01:
+    if random.random() > (0.03 if b.get("md") == "mola" else 0.005):
         return
+    b["busyT"] = now + random.uniform(40, 120)    # kulede savaşırken "savaşta" görünür
     day = S.ist_day()
     if b.get("twd") != day:
         b["twd"], b["twn"] = day, 0
@@ -761,36 +789,48 @@ def act_online(uid, b, now, online_ids):
         if seen and now - seen > 15 * 60:
             camp_claim(b, st, (now - seen) / 60)
         # macera: enerjisi oldukça kendi seviyesine uygun bölgede savaşır (gerçek oyunun kuralları)
-        fought = adventure(uid, b, st, now, rng)
+        fought = adventure(uid, b, st, now, rng) if play_mode(b, now, rng) == "savas" else False
         quests_check(b, st)
         # güçlendirme (Demirci): 3 Güçlendirme Taşı ile yuva basar; Şans Parşömeni (+şans), Koruma Parşömeni (+5 üstünde düşmeyi önler)
         mats = st.setdefault("mats", {})
         pl = b.setdefault("plus", {})
         stones = sum(mats.get(f"gt{i}", 0) for i in range(1, 6))
-        if rng.random() < 0.02 and st["eq"] and stones >= 3:
-            quest(b, "upg")
-            s_ = min(st["eq"], key=lambda k: pl.get(k, 0)) if rng.random() < 0.6 else rng.choice(list(st["eq"]))
+        if rng.random() < 0.03 and st["eq"] and stones >= 3:
+            # oyuncu gibi: önce silahı basar (parlama +5'te başlar), arada en düşük parçayı yükseltir
+            lowest = min(st["eq"], key=lambda k: pl.get(k, 0))
+            s_ = "silah" if "silah" in st["eq"] and (rng.random() < 0.55 or pl.get("silah", 0) <= pl.get(lowest, 0)) else lowest
             lv = pl.get(s_, 0)
             if lv < 10:
-                val = 0
-                for _ in range(3):   # en değerli taşlar önce
-                    t = max((i for i in range(1, 6) if mats.get(f"gt{i}", 0) > 0), default=0)
-                    if t:
-                        mats[f"gt{t}"] -= 1
-                        val += [1, 4, 16, 64, 256][t - 1]
                 need = [3, 8, 22, 60, 160, 440, 1200, 3300, 9600, 38400][lv]
+                # Demirci'de 4 taşı birleştirip bir üst taşa çevirir (oyunun kuralı), hedef yüksekse daha çok birleştirir
+                for i in range(1, 5):
+                    if need >= [8, 22, 160, 1200][i - 1] and (i < 2 or s_ == "silah" or lv >= 4):
+                        keep = 3 if i == 1 and need < 60 else 0
+                        n = max(0, mats.get(f"gt{i}", 0) - keep) // 4
+                        if n:
+                            mats[f"gt{i}"] -= n * 4
+                            mats[f"gt{i + 1}"] = mats.get(f"gt{i + 1}", 0) + n
+                cap = 5 if (s_ == "silah" or lv >= 4) else 2     # değerli taşları silaha saklar, diğer parçaları ucuz taşlarla basar
+                best = sorted((i for i in range(1, cap + 1) for _ in range(mats.get(f"gt{i}", 0))), reverse=True)[:3]
+                val = sum([1, 4, 16, 64, 256][t - 1] for t in best)
                 luck = 0.25 if mats.get("muhur", 0) > 0 and lv >= 4 else 0
-                if luck:
-                    mats["muhur"] -= 1
-                ok = rng.random() < min(1.0, val / need * (1 + luck))
-                if ok:
-                    pl[s_] = lv + 1
-                elif lv >= 5:
-                    if mats.get("kagit", 0) > 0:
-                        mats["kagit"] -= 1
-                    else:
-                        pl[s_] = lv - 1
-                b["dirty"] = True
+                chance = min(1.0, val / need * (1 + luck))
+                risky = lv >= 5 and mats.get("kagit", 0) <= 0
+                # şans çok düşükse ya da +5 üstünde koruma parşömeni yoksa çoğu zaman bekler, taş biriktirir (bazen sabırsızlanıp dener)
+                if len(best) == 3 and (chance >= (0.45 if risky else 0.3) or rng.random() < 0.08):
+                    quest(b, "upg")
+                    for t in best:
+                        mats[f"gt{t}"] -= 1
+                    if luck:
+                        mats["muhur"] -= 1
+                    if rng.random() < chance:
+                        pl[s_] = lv + 1
+                    elif lv >= 5:
+                        if mats.get("kagit", 0) > 0:
+                            mats["kagit"] -= 1
+                        else:
+                            pl[s_] = lv - 1
+                    b["dirty"] = True
         # efsun: Efsun Tozu harcar
         if rng.random() < 0.01 and st["eq"] and mats.get("toz", 0) > 0:
             it = rng.choice(list(st["eq"].values()))
@@ -811,22 +851,22 @@ def act_online(uid, b, now, online_ids):
                 equip_best(b, st)          # yeni seviyede giyebildiği çantadaki daha iyi eşyaları kuşanır
                 store_state(uid, st, now)
         refresh_bot(uid, b, now)
-        if lvup and int(b["lv"]) % 10 == 0 and rng.random() < 0.5:
-            queue_solo(uid, b, "finally lvl {lvA}", now + rng.uniform(20, 120))
     # kasabada savaşta/meşgul görünme
-    r = rng.random()
+    # savaşırken "savaşta", demirci/pazar/kule gibi işlerdeyken bazen "meşgul", molada boşta görünür
     with S.LOCK:
-        if fought or r < 0.05:
+        if fought or b.get("busyT", 0) > now:
             S.TOWN_BZ[uid] = (1, now)
-        elif r < 0.12:
+        elif b.get("md") == "savas" and rng.random() < 0.03:
             S.TOWN_BZ[uid] = (2, now)
+        elif S.TOWN_BZ.get(uid, (0, 0))[0] == 1 or rng.random() < 0.05:
+            S.TOWN_BZ.pop(uid, None)
     # enerjisi bitince: enerji için girdiyse birkaç dakika içinde çıkar; diğer oturumlarda da çoğu zaman bir süre sonra çıkar
     if b.get("en", 100) < 2 and not TEST_ON:
         if b.get("sess", 0) > now:
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1025,6 +1065,7 @@ def arena_try(uid, b, now):
     ma["n"], foe = b["n"], dict(foe)
     foe["n"] = foe.get("n") or "rakip"
     res = S.sim.duel(S.sim.player_from_meta(ma), S.sim.player_from_meta(foe), seed=(uid, now))
+    b["busyT"] = now + random.uniform(30, 90)     # arenada savaşırken "savaşta" görünür
     b["tk"] = tk - 1
     if b["tk"] < ARENA_MAX and tk >= ARENA_MAX:
         b["tkT"] = now
@@ -1065,20 +1106,34 @@ def fair_price(it):
     return round((40 + [1, 10, 20, 30, 40, 50, 60, 70, 80][it["tier"]] * 25) * [0.75, 1.0, 1.5, 2.0, 2.5, 3.0][it["rar"]])
 
 
+def useful(b, st, it):
+    """Eşya bota yarar mı: sınıfı kullanabiliyor ve kuşandığından daha iyiyse (şimdi ya da seviyesi gelince) saklar; gerisi pazarlık."""
+    if it["slot"] == "kalkan" and b["c"] != "muhafiz":
+        return False
+    if it["slot"] == "silah" and it.get("w") and it["w"] != WEAPON[b["c"]]:
+        return False
+    return score(it) > score(st["eq"].get(it["slot"]))
+
+
 def market_try(uid, b, now):
     rng = random.Random()
-    # satış: çantadaki fazlalıkları ya da iksiri pazara koyar
-    if rng.random() < 0.002:
-        mine = api(uid, "GET", "/api/market/mine") or {}
-        if len(mine.get("list") or []) < 2:
-            st = load_state(uid)
-            bag = st.get("bag") or []
-            if bag and rng.random() < 0.8:
-                it = rng.choice(bag)
-                api(uid, "POST", "/api/market/list", {"item": it, "price": int(fair_price(it) * rng.uniform(2.2, 4.5))})
-            elif (st.get("mats") or {}).get("iksir", 0) >= 5:
-                n = rng.randint(3, min(15, st["mats"]["iksir"]))
-                api(uid, "POST", "/api/market/list", {"mat": "iksir", "n": n, "price": n * rng.randint(40, 90)})
+    # satış: işine yaramayan her eşyayı (her nadirlikte) pazara koyar; aynı anda en fazla 10 ilan (pazar sınırı)
+    if rng.random() < 0.05:
+        st = load_state(uid)
+        junk = [it for it in (st.get("bag") or []) if not useful(b, st, it)]
+        many_pots = (st.get("mats") or {}).get("iksir", 0) >= 30 and rng.random() < 0.15
+        if junk or many_pots:
+            mine = api(uid, "GET", "/api/market/mine") or {}
+            lst = mine.get("list") or []
+            if many_pots and sum(1 for l in lst if l.get("mat")) >= 2:
+                many_pots = False                 # en fazla 2 iksir ilanı; gerisi ekipman
+            if len(lst) < S.MK_MAX and (junk or many_pots):
+                if junk and (not many_pots or rng.random() < 0.85):
+                    it = max(junk, key=score) if rng.random() < 0.5 else rng.choice(junk)
+                    api(uid, "POST", "/api/market/list", {"item": it, "price": int(fair_price(it) * rng.uniform(1.6, 3.8))})
+                elif many_pots:
+                    n = rng.randint(5, min(20, st["mats"]["iksir"] - 10))
+                    api(uid, "POST", "/api/market/list", {"mat": "iksir", "n": n, "price": n * rng.randint(40, 90)})
     # alış: ihtiyacı olan, seviyesine uygun ve kuşandığından iyi bir eşyayı altını yetiyorsa alır
     if rng.random() < 0.006:
         d = api(uid, "GET", "/api/market", qs={"cat": ["tum"]}) or {}
@@ -1099,20 +1154,55 @@ def market_try(uid, b, now):
 
 
 def kervan_try(uid, b, now):
+    """Kervan: günlük 5 yolculuk hakkını kullanır; yağma hakkı varsa yoldaki kervanlara (oyuncu ya da bot fark etmez) saldırır."""
     rng = random.Random()
-    if rng.random() < 0.003:
+    day = S.ist_day()
+    if b.get("kvd") != day:                       # gün değişti: haklar yenilendi
+        b["kvd"], b["kvh"], b["kvy"] = day, 1, 1
+    if b.get("kvh") and rng.random() < 0.01:
         v = api(uid, "GET", "/api/kervan") or {}
         if not v.get("mine") and v.get("hak", 0) > 0:
             if api(uid, "POST", "/api/kervan/teklif") is not None:
                 api(uid, "POST", "/api/kervan/yola")
         elif v.get("mine") and v["mine"].get("st") == "teklif":
             api(uid, "POST", "/api/kervan/yola")
-    if rng.random() < 0.0012:
+        elif not v.get("mine") and v.get("hak", 0) <= 0:
+            b["kvh"] = 0
+    if b.get("kvy") and rng.random() < 0.03:
         v = api(uid, "GET", "/api/kervan") or {}
-        if v.get("yagma", 0) > 0:
-            c = [k for k in v.get("yol") or [] if not k["me"] and not k["soyuldu"] and not k["denedin"] and now - k["start"] < 1500]
-            if c:
-                api(uid, "POST", "/api/kervan/yagma", {"id": rng.choice(c)["id"]})
+        if v.get("yagma", 0) <= 0:
+            b["kvy"] = 0                          # bugünkü yağma hakları bitti
+            return
+        sure = (v.get("sure") or 1800) - 60
+        c = [k for k in v.get("yol") or [] if not k["me"] and not k["soyuldu"] and not k["denedin"] and now - k["start"] < sure]
+        if c:
+            k = rng.choice(c)                         # rastgele bir rakibe saldırır (çoğu zaman güçlü rakibe denk gelip kaybedebilir)
+            b["busyT"] = now + rng.uniform(30, 90)
+            api(uid, "POST", "/api/kervan/yagma", {"id": k["id"]})
+
+
+def donate_try(uid, b, now):
+    """Lonca bağışı: her bot her gün bağış yapmaz; yapacağı gün ve miktar kendine göre değişir (altınına bakar, kenara para ayırır)."""
+    day = S.ist_day()
+    if b.get("dnd") != day:
+        rng = random.Random(f"don:{uid}:{day}")
+        b["dnd"] = day
+        b["dnw"] = rng.random() < (0.25 + 0.3 * random.Random(f"don:{uid}").random())   # cömert botlar daha sık bağışlar
+        b["dnn"] = rng.choices([1, 2, 3], [70, 22, 8])[0]                                 # o gün kaç kez
+    if not b.get("dnw") or b.get("dnn", 0) <= 0 or random.random() > 0.01:
+        return
+    if not S.q("SELECT 1 FROM gmembers WHERE user_id = ?", (uid,), one=True):
+        return
+    gold = int(load_state(uid).get("gold", 0))
+    opts = [g for g in S.DON_OPTS if g <= gold * random.uniform(0.3, 0.7)]                # altınının bir kısmını verir, kenara para ayırır
+    if not opts:
+        b["dnn"] = 0
+        return
+    amt = random.choices(opts, [6, 3, 1][:len(opts)])[0]
+    if api(uid, "POST", "/api/guild/donate", {"gold": amt}) is not None:
+        b["dnn"] -= 1
+    else:
+        b["dnn"] = 0
 
 
 def mail_claim(uid, b, now):
