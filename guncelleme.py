@@ -128,4 +128,29 @@ DUYURULAR = [
         ),
         "rew": {"gems": 200, "sus": 500, "mats": {"gt4": 3}},
     },
+    {
+        "id": "2026-12-kasaba-wb-diller",
+        "title": "Güncelleme: 15 Kişilik Kasabalar, World Boss Ekipleri ve 5 Yeni Dil",
+        "body": (
+            "Yeni güncelleme geldi! Güncelleme hediyesi olarak 500 elmas ve 1.000 Noel süsü gönderdik. "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "15 KİŞİLİK KASABALAR\n"
+            "Her kasabada artık en fazla 15 oyuncu görünüyor. 1. kasaba dolunca yeni gelen oyuncular otomatik olarak 2. kasabaya, o da dolunca 3. kasabaya yerleşir. "
+            "Kasaba görünümünün altında açık kasabaların listesi var; bulunduğun kasaba yeşil bir noktayla işaretli. "
+            "Diğer kasabalara dokunarak göz atabilir, oradaki oyuncuları görebilirsin; ancak başka bir kasabaya geçemezsin, kendi kasabanda kalırsın.\n"
+            "\n"
+            "WORLD BOSS EKİPLERİ\n"
+            "Dünya bossuna yine tüm oyuncular aynı anda saldırıyor. Savaş kayıtları artık 15 kişilik ekiplere bölünüyor: "
+            "postana gelen savaş raporunda kendi ekibinin savaşını izlersin. Sıralama ve ödüller tüm katılımcılar arasında, "
+            "hasar, savunma ve iyileştirmedeki toplam katkına göre belirlenir.\n"
+            "\n"
+            "5 YENİ DİL\n"
+            "Oyun artık Tiếng Việt (Vietnamca), Bahasa Indonesia (Endonezce), Filipino, 中文 (Çince) ve ไทย (Tayca) dillerinde de oynanabiliyor. "
+            "Dili sağ üstteki ayarlar (dişli) düğmesinden değiştirebilirsin.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 500, "sus": 1000},
+    },
 ]

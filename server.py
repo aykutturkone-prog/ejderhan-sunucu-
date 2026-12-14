@@ -381,8 +381,9 @@ def online_list():
     return out
 
 
-# ---- kasaba (çevrim içi oyuncu odaları, en fazla 50 kişi) ----
-TOWN_MAX = 50
+# ---- kasaba (çevrim içi oyuncu odaları, en fazla 15 kişi) ----
+# Oyuncu girişte ilk boş yeri olan kasabaya yerleşir (1. kasaba dolunca 2.'ye…); başka kasabaya geçemez, yalnızca göz atabilir (?view=N).
+TOWN_MAX = 15
 TOWN_CH = {}    # kullanıcı id -> kanal numarası (yapışkan)
 TOWN_BZ = {}    # kullanıcı id -> (durum, zaman): 1 savaşta, 2 meşgul
 
@@ -421,32 +422,30 @@ def town(qs, authorization):
                 ch += 1
             return ch
 
-        # istenen kanal değişimi
-        want = 0
+        # göz atılmak istenen kasaba (yalnızca izleme; oyuncunun kasabası değişmez)
+        view = 0
         try:
-            want = int((qs.get("ch") or ["0"])[0] or 0)
+            view = int((qs.get("view") or ["0"])[0] or 0)
         except (TypeError, ValueError):
-            want = 0
-        mine_before = TOWN_CH.get(u["id"])
+            view = 0
         for uid in online:
             if uid not in TOWN_CH:
                 TOWN_CH[uid] = free_ch()
         if u["id"] not in TOWN_CH:
             TOWN_CH[u["id"]] = free_ch()
-        if want >= 1 and want != TOWN_CH[u["id"]] and want <= max(TOWN_CH.values()) and count(want) < TOWN_MAX:
-            TOWN_CH[u["id"]] = want
         my = TOWN_CH[u["id"]]
         top = max(max(TOWN_CH.values()), 1)
         chs = [count(c) for c in range(1, top + 1)]
+        show = view if 1 <= view <= top and view != my and count(view) > 0 else my
         players = []
         for uid, r in online.items():
-            if TOWN_CH.get(uid) != my:
+            if TOWN_CH.get(uid) != show:
                 continue
             m = json.loads(r["meta"] or "{}")
             bz = TOWN_BZ.get(uid)
             players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
                             "mt": m.get("mt", ""), "wp": int(m.get("wp", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
-    return {"ch": my, "chs": chs, "max": TOWN_MAX, "players": players, "now": now}
+    return {"ch": my, "view": show, "chs": chs, "max": TOWN_MAX, "players": players, "now": now}
 
 
 def chat(since, authorization):
@@ -809,6 +808,9 @@ def wb_tick():
     wb_run(c["gen"], sim.WBK.get(c["boss"], sim.WBS[0]))
 
 
+WB_TEAM = 15     # dünya bossu savaş kaydı ekip büyüklüğü: herkes aynı anda saldırır, her oyuncu kendi 15 kişilik ekibinin kaydını izler
+
+
 def wb_run(gen, wb=None):
     wb = wb or sim.WBS[0]
     uids = [r["user_id"] for r in q("SELECT user_id FROM wb_reg WHERE gen = ? ORDER BY ts", (gen,))]
@@ -816,18 +818,32 @@ def wb_run(gen, wb=None):
     ps = fight_players(uids)
     if not ps:
         return
-    res = sim.wb_fight(strip_uid(ps), gen, wb=wb)
-    res.update({"kind": "wb", "title": "Dünya Bossu · " + wb["name"], "bg": wb["bg"], "gen": gen})
-    rid = store_report("wb", res)
-    # Sıralama toplam katkıya göre: hasar + savunma (karşılanan hasar) + iyileştirme payları (sim "kt", toplamı %100)
-    order = sorted(range(len(ps)), key=lambda i: (-res["players"][i].get("kt", 0), -res["players"][i]["dealt"]))
     n = len(ps)
+    k = max(1, -(-n // WB_TEAM))
+    teams = [list(range(i, n, k)) for i in range(k)]          # dengeli ekipler (16 kişi → 8 + 8)
+    team_of, rp_of, rid_of, wins, turns, hp_tot, dmg_tot = {}, {}, {}, [], 0, 0, 0
+    for ti, idxs in enumerate(teams):
+        res = sim.wb_fight(strip_uid([ps[i] for i in idxs]), gen, wb=wb)
+        res.update({"kind": "wb", "title": "Dünya Bossu · " + wb["name"] + (f" · Ekip {ti + 1}" if k > 1 else ""), "bg": wb["bg"], "gen": gen,
+                    "team": ti + 1, "teams": k, "total": n})
+        rid = store_report("wb", res)
+        for j, i in enumerate(idxs):
+            team_of[i], rp_of[i], rid_of[i] = ti, res["players"][j], rid
+        wins.append(bool(res["win"]))
+        turns = max(turns, res["nt"])
+        hp_tot += res["boss"]["hp"]
+        dmg_tot += res["boss"]["hp"] - res["boss"]["end"]
+    # Sıralama tüm katılımcılar arasında toplam katkıya göre: hasar + savunma (karşılanan hasar) + iyileştirme
+    contrib = {i: rp_of[i]["dealt"] + rp_of[i].get("tank", 0) + rp_of[i].get("heal", 0) for i in range(n)}
+    tot = sum(contrib.values()) or 1
+    kt = {i: round(100 * contrib[i] / tot, 1) for i in range(n)}
+    order = sorted(range(n), key=lambda i: (-contrib[i], -rp_of[i]["dealt"]))
     for rank, i in enumerate(order, 1):
-        p, rp = ps[i], res["players"][i]
+        p, rp = ps[i], rp_of[i]
         L = p["l"]
-        f = min(3.0, 0.6 + rp.get("kt", 0) / 100 * n * 0.4)
+        f = min(3.0, 0.6 + kt[i] / 100 * n * 0.4)
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
-        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if res["win"] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
+        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if wins[team_of[i]] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
             rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})
         if R.random() < (0.6 if rank <= 3 else 0.3):
@@ -836,11 +852,13 @@ def wb_run(gen, wb=None):
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
+        ekip = f" Bossa {n} kahraman {k} ekip halinde aynı anda saldırdı; savaş kaydında kendi ekibini (Ekip {team_of[i] + 1}, {len(teams[team_of[i]])} kişi) izleyebilirsin." if k > 1 else ""
         send_mail(p["uid"], "wb", "Dünya Bossu · Savaş Raporu",
-                  f"{wb['name']} savaşı {res['nt']} turda sona erdi. Toplam katkın: %{rp.get('kt', 0)} · Sıran: {rank}/{n}.\nHasar: {fnum(rp['dealt'])} · Savunma: {fnum(rp.get('tank', 0))} · İyileştirme: {fnum(rp.get('heal', 0))}\nSıralama hasar, savunma ve iyileştirmedeki toplam katkıya göre yapılır. Ödüllerin ektedir.", rew, rid)
-    top = [[res["players"][i]["n"], res["players"][i].get("kt", 0), res["players"][i]["c"], res["players"][i]["dealt"], res["players"][i].get("tank", 0), res["players"][i].get("heal", 0)] for i in order[:10]]
-    kv_set("wb_last", {"gen": gen, "ts": time.time(), "boss": wb["name"], "key": wb["key"], "n": n, "turns": res["nt"], "win": res["win"], "top": top, "pct": round(100 * (1 - res["boss"]["end"] / res["boss"]["hp"]), 1)})
-    sys_chat("dunya", f"{wb['name']} savaşı bitti: {n} kahraman katıldı. En çok katkı: {top[0][0]} (%{top[0][1]}). Ödüller postaya gönderildi.")
+                  f"{wb['name']} savaşı sona erdi.{ekip} Toplam katkın: %{kt[i]} · Sıran: {rank}/{n}.\nHasar: {fnum(rp['dealt'])} · Savunma: {fnum(rp.get('tank', 0))} · İyileştirme: {fnum(rp.get('heal', 0))}\nSıralama tüm katılımcılar arasında hasar, savunma ve iyileştirmedeki toplam katkıya göre yapılır. Ödüllerin ektedir.", rew, rid_of[i])
+    top = [[rp_of[i]["n"], kt[i], rp_of[i]["c"], rp_of[i]["dealt"], rp_of[i].get("tank", 0), rp_of[i].get("heal", 0)] for i in order[:10]]
+    kv_set("wb_last", {"gen": gen, "ts": time.time(), "boss": wb["name"], "key": wb["key"], "n": n, "teams": k, "turns": turns, "win": any(wins), "top": top,
+                       "pct": round(100 * dmg_tot / max(1, hp_tot), 1)})
+    sys_chat("dunya", f"{wb['name']} savaşı bitti: {n} kahraman" + (f" ({k} ekip)" if k > 1 else "") + f" katıldı. En çok katkı: {top[0][0]} (%{top[0][1]}). Ödüller postaya gönderildi.")
 
 
 # ======================= grup zindanları =======================

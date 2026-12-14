@@ -39,7 +39,7 @@ REPLIES = collections.deque()      # son dakikadaki bot cevapları (sel olmasın
 STAT = {"llm_ok": 0, "llm_err": 0, "fb": 0, "last_err": ""}
 _LK = threading.Lock()
 
-COUNTRY = {"tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
+COUNTRY = {"ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
 CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Mistik", "fedai": "Fedai", "ruhban": "Ruhban"}
 CLS_DESC = {
     "muhafiz": "Muhafız: tank, sword + shield, high HP/defense and block. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Direnç, Güç.",
@@ -307,7 +307,7 @@ def is_tr(text):
     return bool(TR_HINT.search(t) or TR_SUFFIX.search(norm(text)))
 
 
-LANG_NAME = {"tr": "Turkish", "en": "English", "de": "German", "pt": "Portuguese (Brazilian, casual)", "vi": "Vietnamese", "id": "Indonesian (casual)",
+LANG_NAME = {"ko": "Korean (casual gamer style)", "tr": "Turkish", "en": "English", "de": "German", "pt": "Portuguese (Brazilian, casual)", "vi": "Vietnamese", "id": "Indonesian (casual)",
              "ph": "Filipino / Tagalog (casual Taglish ok)", "fr": "French", "es": "Spanish"}
 LW = {
     "de": r"ich|du|ist|nicht|und|gibt|es|hallo|wie|was|wo|spiel|gruppe|kann|man|ja|nein|danke|bitte|hat|jemand|servus|moin|der|die|das|ein|eine|hier|auch|geht|wer|welche|kein",
@@ -326,6 +326,8 @@ def detect_lang(text):
     """Oyuncunun yazdığı dili tahmin eder (tr, en, de, pt, vi, id, ph, fr, es)."""
     if re.search(r"[ăắằẳẵặđẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹơư]", text.lower()):
         return "vi"
+    if re.search(r"[\uac00-\ud7a3\u3131-\u318e]", text):
+        return "ko"
     if re.search(r"[ğışİ]", text):
         return "tr"
     nt = norm(text)
@@ -559,7 +561,7 @@ def bot_view(uid, b):
     rng = random.Random(b.get("seed", uid))
     return {"n": b["n"], "c": b["c"], "L": int(b["lv"]), "kd": b["kd"], "lang": b.get("lang", "en"), "sets": sets, "plus_w": pl.get("silah", 0), "plus_top": top,
             "pet": b.get("pet") or "kurt", "mt": b.get("mt") or "", "arena": int(b.get("arena", 1000)), "g": (g["tag"] if g else ""), "gname": (g["name"] if g else ""),
-            "quiet": bool(b.get("mute")), "city": rng.choice(CITIES), "nm": b["n"],
+            "quiet": bool(b.get("mute")), "cty": b.get("cty") or "", "city": rng.choice(CITIES), "nm": b["n"],
             "tier": TIERS[min(8, int(b["lv"]) // 10)], "trk": bot_view_trk(b),
             "mood": rng.choice(["chill and friendly", "helpful, a bit nerdy about mechanics", "funny, jokes a lot", "short and dry, few words", "hyped, uses caps sometimes", "laid-back, slightly lazy typer"]),
             "quirk": rng.choice(["writes all lowercase", "uses 'lol' a lot", "uses 'xd' sometimes", "skips punctuation", "uses 'ya' and 'tbh'", "uses ':D' sometimes", "short replies, often one line"])}
@@ -567,7 +569,7 @@ def bot_view(uid, b):
 
 def persona_text(v):
     sets = ", ".join(f"{SET_NAME.get(k, k)} {n}/8" for k, n in v["sets"].items()) or "no set pieces yet"
-    return (f"Name: {v['n']} · from {COUNTRY.get(v['lang'], 'somewhere')} · plays {CLS_TR[v['c']]} · level {v['L']} · kingdom {v['kd'].capitalize()} · "
+    return (f"Name: {v['n']} · from {v.get('cty') or COUNTRY.get(v['lang'], 'somewhere')} · plays {CLS_TR[v['c']]} · level {v['L']} · kingdom {v['kd'].capitalize()} · "
             f"guild: {('[' + v['g'] + '] ' + v['gname']) if v['g'] else 'none'} · gear tier {v['tier']}, {sets} · weapon +{v['plus_w']}, best piece +{v['plus_top']} · "
             f"pet {v['pet']}{', mount ' + v['mt'] if v['mt'] else ', no mount'} · arena {v['arena']} pts.\n"
             f"Class: {CLS_DESC[v['c']]}\n"
@@ -783,28 +785,28 @@ HEARD_EN = ["havent done it yet but i think {x}", "not sure, heard {x}", "not th
 
 
 ML = {
-    "p2w": {"de": "nein, kein p2w. alles erfarmbar, gems kriegst du von bossen und vom turm", "pt": "não, não tem p2w. tudo se consegue jogando, gema vem dos boss e da torre",
+    "p2w": {"ko": "아니요 p2w 없어요 다 플레이로 얻어요 젬도 보스랑 탑에서 나와요", "de": "nein, kein p2w. alles erfarmbar, gems kriegst du von bossen und vom turm", "pt": "não, não tem p2w. tudo se consegue jogando, gema vem dos boss e da torre",
             "id": "gak ada p2w kok, semua dapet dari main, gem dari boss sama tower", "ph": "wala pong p2w, lahat makukuha sa paglalaro, gems galing sa boss at tower",
             "vi": "không có p2w đâu, đồ với kim cương đều cày được từ boss với tháp"},
-    "party": {"de": "ja, gruppendungeons ab lv10, 3 am tag. world boss und gildenraids auch", "pt": "tem sim, dungeon em grupo a partir do lv10, 3 por dia. world boss e raid de guilda tbm",
+    "party": {"ko": "네 10렙부터 그룹 던전 있어요 하루 3번 월드보스랑 길드 레이드도 있고요", "de": "ja, gruppendungeons ab lv10, 3 am tag. world boss und gildenraids auch", "pt": "tem sim, dungeon em grupo a partir do lv10, 3 por dia. world boss e raid de guilda tbm",
               "id": "ada, dungeon grup mulai lv10, 3x sehari. world boss sama raid guild juga", "ph": "meron po, group dungeon simula lv10, 3 beses kada araw. may world boss at guild raid din",
               "vi": "có, dungeon nhóm từ lv10, 3 lần mỗi ngày. còn world boss với raid bang nữa"},
-    "dungeon": {"de": "3 pro tag, einfach in die queue, nach 30 min wird die gruppe aufgefüllt", "pt": "3 por dia, entra na fila, se não encher em 30 min completa sozinho",
+    "dungeon": {"ko": "하루 3번이고 대기열 들어가면 30분 안에 자동으로 채워줘요", "de": "3 pro tag, einfach in die queue, nach 30 min wird die gruppe aufgefüllt", "pt": "3 por dia, entra na fila, se não encher em 30 min completa sozinho",
                 "id": "3x sehari, masuk antrian, kalau 30 menit gak penuh diisi otomatis", "ph": "3 beses kada araw, sali ka sa queue, pag di napuno sa 30 min kusang napupuno",
                 "vi": "3 lần/ngày, vào hàng chờ, 30 phút không đủ người thì tự lấp"},
-    "wb": {"de": "im boss tab anmelden, die letzten 5 min ist zu und der kampf startet", "pt": "se inscreve na aba do boss, fecha nos últimos 5 min e começa a luta",
+    "wb": {"ko": "보스 탭에서 등록하면 돼요 마지막 5분에 등록 닫히고 전투 시작", "de": "im boss tab anmelden, die letzten 5 min ist zu und der kampf startet", "pt": "se inscreve na aba do boss, fecha nos últimos 5 min e começa a luta",
            "id": "daftar di tab boss, 5 menit terakhir ditutup terus langsung lawan", "ph": "mag-register ka sa boss tab, sa huling 5 min sarado na tapos laban na",
            "vi": "đăng ký ở tab boss, 5 phút cuối đóng đăng ký rồi đánh"},
-    "guild": {"de": "in der gildenliste eine mit freien plätzen suchen, max 30 leute", "pt": "olha na lista de guildas alguma com vaga, max 30",
+    "guild": {"ko": "길드 목록에서 자리 있는 데 들어가면 돼요 최대 30명", "de": "in der gildenliste eine mit freien plätzen suchen, max 30 leute", "pt": "olha na lista de guildas alguma com vaga, max 30",
               "id": "cek daftar guild yang masih ada slot, max 30 orang", "ph": "tingnan mo yung guild list, may mga bakante pa, max 30", "vi": "xem danh sách bang, chỗ nào còn slot thì vào, tối đa 30 người"},
-    "stone": {"de": "mobs und bosse droppen die, bosse viel mehr. 4 stück beim schmied = nächste stufe", "pt": "mob e boss dropam, boss bem mais. junta 4 no ferreiro pra subir",
+    "stone": {"ko": "몹이랑 보스가 드랍해요 보스가 훨씬 많이 줘요 대장장이에서 4개 합치면 다음 단계", "de": "mobs und bosse droppen die, bosse viel mehr. 4 stück beim schmied = nächste stufe", "pt": "mob e boss dropam, boss bem mais. junta 4 no ferreiro pra subir",
               "id": "mob sama boss drop, boss lebih banyak. gabung 4 di blacksmith jadi tier atas", "ph": "drop ng mobs at boss, mas marami sa boss. pagsamahin ang 4 sa blacksmith",
               "vi": "quái với boss rớt, boss rớt nhiều hơn. gộp 4 viên ở thợ rèn lên cấp"},
-    "upgrade": {"de": "ab +5 fällt es bei fail eine stufe, nimm eine Schutz-Schriftrolle", "pt": "depois do +5 se falhar cai 1, usa o pergaminho de proteção",
+    "upgrade": {"ko": "+5부터는 실패하면 1단계 떨어져요 보호 주문서 쓰세요", "de": "ab +5 fällt es bei fail eine stufe, nimm eine Schutz-Schriftrolle", "pt": "depois do +5 se falhar cai 1, usa o pergaminho de proteção",
                 "id": "dari +5 kalau gagal turun 1, pakai protection scroll", "ph": "pag +5 pataas at nag-fail bababa ng 1, gamit ka ng protection scroll", "vi": "từ +5 trở lên fail là tụt 1 cấp, dùng protection scroll"},
-    "pazar": {"de": "max 10 items, 3 tage, 10% gebühr. nur ausrüstung und tränke", "pt": "até 10 itens, 3 dias, taxa de 10%. só equipamento e poção",
+    "pazar": {"ko": "최대 10개 3일 동안 수수료 10% 장비랑 포션만 돼요", "de": "max 10 items, 3 tage, 10% gebühr. nur ausrüstung und tränke", "pt": "até 10 itens, 3 dias, taxa de 10%. só equipamento e poção",
               "id": "max 10 item, 3 hari, potongan 10%. cuma equip sama potion", "ph": "hanggang 10 items, 3 araw, 10% fee. gear at potion lang", "vi": "tối đa 10 món, 3 ngày, phí 10%. chỉ bán trang bị với thuốc"},
-    "arena": {"de": "5 tickets, alle 30 min kommt eins dazu. siege geben Ehre", "pt": "5 tickets, 1 a cada 30 min. vitória dá honra",
+    "arena": {"ko": "티켓 5장 30분마다 1장 차요 이기면 명예 줘요", "de": "5 tickets, alle 30 min kommt eins dazu. siege geben Ehre", "pt": "5 tickets, 1 a cada 30 min. vitória dá honra",
               "id": "5 tiket, tiap 30 menit nambah 1. menang dapet honor", "ph": "5 tickets, isa kada 30 min. pag nanalo may honor", "vi": "5 vé, 30 phút hồi 1 vé. thắng được honor"},
     "koruma": {"de": "droppt bei bossen, im ehrenladen gibts die für 1500 ehre", "pt": "cai dos boss, e na loja de honra custa 1500",
                "id": "drop dari boss, di honor shop 1500", "ph": "drop sa boss, sa honor shop 1500", "vi": "boss rớt, honor shop bán 1500"},
@@ -816,14 +818,15 @@ ML = {
     "pet": {"de": "begleiter kosten edelsteine, skorpion 380 golem 420 shahmaran 500", "pt": "companheiro custa gemas, escorpião 380 golem 420 shahmaran 500"},
     "gems": {"de": "bosse geben 5-10 edelsteine, turm auch", "pt": "boss dá 5-10 gemas, a torre também"},
     "tower": {"de": "turm gibt edelsteine, alle 5 etagen pulver, alle 10 schriftrollen", "pt": "a torre dá gemas, a cada 5 andares pó e a cada 10 pergaminhos"},
-    "glow": {"de": "waffe leuchtet ab +5", "pt": "a arma brilha a partir do +5", "id": "senjata mulai nyala dari +5", "ph": "umiilaw ang weapon simula +5", "vi": "vũ khí phát sáng từ +5"},
+    "glow": {"ko": "무기는 +5부터 빛나요", "de": "waffe leuchtet ab +5", "pt": "a arma brilha a partir do +5", "id": "senjata mulai nyala dari +5", "ph": "umiilaw ang weapon simula +5", "vi": "vũ khí phát sáng từ +5"},
 }
-DUNNO_ML = {"de": ["keine ahnung, bin noch nicht so weit", "bin erst lvl {L} xd", "weiß nicht, sorry"], "pt": ["não sei, ainda não cheguei lá", "sou só lv {L} kkk", "sei não mano"],
+DUNNO_ML = {"ko": ["몰라요 아직 거기까지 못 갔어요", "저 아직 {L}렙이라 ㅋㅋ", "잘 모르겠어요"],
+            "de": ["keine ahnung, bin noch nicht so weit", "bin erst lvl {L} xd", "weiß nicht, sorry"], "pt": ["não sei, ainda não cheguei lá", "sou só lv {L} kkk", "sei não mano"],
             "id": ["gak tau gan, belum nyampe situ", "aku baru lv {L} wkwk", "kurang tau"], "ph": ["di ko alam eh, di pa ako umabot dun", "lv {L} pa lang ako haha", "sorry di ko sure"],
             "vi": ["không biết nữa, chưa tới đó", "mới lv {L} thôi haha", "chịu, không rõ"]}
-THANKS_ML = {"de": ["kein ding", "gerne", "np"], "pt": ["de nada", "tmj", "nada mano"], "id": ["sama2", "santai gan", "sip"], "ph": ["walang anuman", "np po", "sige lang"],
+THANKS_ML = {"ko": ["ㅇㅇ", "별말씀을요", "ㄱㄱ"], "de": ["kein ding", "gerne", "np"], "pt": ["de nada", "tmj", "nada mano"], "id": ["sama2", "santai gan", "sip"], "ph": ["walang anuman", "np po", "sige lang"],
              "vi": ["không có gì", "ok bạn", "np"]}
-HEARD_ML = {"de": "glaub ", "pt": "acho que ", "id": "kayaknya ", "ph": "parang ", "vi": "hình như "}
+HEARD_ML = {"ko": "아마 ", "de": "glaub ", "pt": "acho que ", "id": "kayaknya ", "ph": "parang ", "vi": "hình như "}
 
 
 def dunno(lang, L):
