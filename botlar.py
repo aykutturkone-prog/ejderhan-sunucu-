@@ -144,7 +144,7 @@ WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa",
 PETS = ["kurt", "buz", "tazi", "rengeyigi", "anka", "guvercin", "akrep", "golem", "sahmaran"]
 MOUNTS = ["domuz", "ejder", "aslan", "unicorn", "kaplan", "alfakurt", "kutupayisi", "griffon"]
 SETS_BY_TIER = {1: ["bozkurt", "boru"], 2: ["ayaz", "akdogan"], 3: ["kul", "alaz"], 4: ["serap", "turan"], 5: ["sahmeran", "sigin"],
-                6: ["erlik", "kizilhan"], 7: ["ejder", "ulker"], 8: ["tengri", "umay", "kayra", "tunga"]}
+                6: ["erlik", "kizilhan"], 7: ["ejder", "ulker"], 8: ["tengri", "umay", "kayra", "tunga", "lotus", "ejderruh", "titan", "simsek", "ayana", "golge", "kartal", "demirdag", "yanardag", "kut"]}
 SLOTS = ["kask", "zirh", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "silah", "kalkan"]
 
 GREET = {
@@ -300,7 +300,7 @@ def nat_guild(lang, gname, gtag, uids):
 
 
 def leader_try(uid, b, now):
-    """Lonca başkanı bot: aktif raid yoksa ara ara raid başlatır; loncada en az 6 üye varsa lonca savaşına kaydolur."""
+    """Lonca başkanı bot: aktif raid yoksa ara ara raid başlatır; loncada en az 6 üye varsa lonca savaşı başlatır (kayıt aşaması yok)."""
     if not b.get("lead") or random.random() > 0.02:
         return
     m = S.q("SELECT guild_id, role FROM gmembers WHERE user_id = ?", (uid,), one=True)
@@ -315,9 +315,9 @@ def leader_try(uid, b, now):
             b["rdT"] = now + random.uniform(10, 20) * 3600
     if now >= b.get("gwT", 0):
         n = S.q("SELECT COUNT(*) n FROM gmembers WHERE guild_id = ?", (gid,), one=True)["n"]
-        if n >= S.WAR_MIN and not S.war_of(gid) and not S.q("SELECT 1 FROM gwreg WHERE guild_id = ?", (gid,), one=True):
+        if n >= S.WAR_MIN and not S.war_of(gid):
             api(uid, "POST", "/api/gwar/register")
-        b["gwT"] = now + random.uniform(1, 3) * 3600
+        b["gwT"] = now + random.uniform(4, 10) * 3600
 
 
 def start_values(b, rng):
@@ -1096,7 +1096,7 @@ def guild_try(uid, b, now):
 
 
 def guild_events_try(uid, b, now):
-    """Loncadaki bot: açık raide (seviyesi yetiyorsa), lonca savaşı kaydına katılır; savaş sürerken saldırı haklarını kullanır."""
+    """Loncadaki bot: açık raide (seviyesi yetiyorsa), savaş sürerken (tüm üyeler otomatik savaştadır) saldırı haklarını kullanır."""
     if random.random() > 0.06:
         return
     m = S.q("SELECT guild_id FROM gmembers WHERE user_id = ?", (uid,), one=True)
@@ -1109,13 +1109,10 @@ def guild_events_try(uid, b, now):
         if L >= rd.get("lv", 1) - 10 and random.random() < (0.7 if b.get("nat") else 0.5):
             if api(uid, "POST", "/api/raid/join") is not None and random.random() < 0.3:
                 STATE["chatq"].append((now + random.uniform(10, 40), uid, f"lonca:{gid}", random.choice(["joined raid", "im in", "in", "count me in"])))
-    if S.q("SELECT 1 FROM gwreg WHERE guild_id = ?", (gid,), one=True) and not S.q("SELECT 1 FROM gwmem WHERE guild_id = ? AND user_id = ?", (gid, uid), one=True):
-        if random.random() < 0.5:
-            api(uid, "POST", "/api/gwar/join")
     w = S.war_of(gid)
     if w and w["end_ts"] > now:
         me = S.q("SELECT att FROM gwp WHERE war_id = ? AND user_id = ?", (w["id"], uid), one=True)
-        if me and me["att"] < S.WAR_ATT and random.random() < 0.35:
+        if (not me or me["att"] < S.WAR_ATT) and random.random() < 0.35:
             api(uid, "POST", "/api/gwar/attack")
 
 
@@ -1574,7 +1571,8 @@ def fill(t, a, bb, rng):
     tset = SETS_BY_TIER.get(tier_of(a["lv"]), ["bozkurt"])
     names = {"bozkurt": "bozkurt", "boru": "boru", "ayaz": "ayaz", "akdogan": "akdogan", "kul": "kul", "alaz": "alaz", "serap": "serap", "turan": "turan",
              "sahmeran": "sahmeran", "sigin": "sigin", "erlik": "erlik", "kizilhan": "kizilhan", "ejder": "ejder", "ulker": "ulker", "tengri": "tengri",
-             "umay": "umay", "kayra": "kayra", "tunga": "tunga"}
+             "umay": "umay", "kayra": "kayra", "tunga": "tunga", "lotus": "lotus", "ejderruh": "ejder ruhu", "titan": "titan", "simsek": "gok simsegi",
+             "ayana": "ay ana", "golge": "golge", "kartal": "kartal", "demirdag": "demir dag", "yanardag": "yanardag", "kut": "kut"}
     return t.format(gA=rng.choice(GREET[a["lang"]]), gB=rng.choice(GREET[bb["lang"]]) if bb else "", lvA=int(a["lv"]), lvB=int(bb["lv"]) if bb else 0,
                     clsA=CLS_EN[a["c"]], clsB=CLS_EN[bb["c"]] if bb else "", dg=(rng.choice(dg)["name"] if dg else "Haydut İni"), boss=boss,
                     okA=rng.choice(OK), okB=rng.choice(OK), wpA=max(5, int(a["lv"]) // 9), setname=names[rng.choice(tset)])

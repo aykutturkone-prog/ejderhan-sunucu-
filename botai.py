@@ -57,12 +57,18 @@ SET_EN = {
     "sahmeran": "every 3 turns heal 4% max HP", "sigin": "reflects 8% of damage taken",
     "erlik": "+20% damage to enemies under 35% HP", "kizilhan": "under 50% HP +10% extra lifesteal",
     "ejder": "once per fight under 30% HP: shield of 12% max HP for 3 turns", "ulker": "every 3 turns cleanses poison/burn/bleed/stun and heals",
-    "tengri": "every 3 turns +8% dmg and -8% dmg taken for 2 turns", "umay": "every 4 turns heals you and teammates 3.5% max HP",
-    "kayra": "every 3 turns breaks shield, -50% enemy healing and +10% your dmg for 2 turns", "tunga": "every 5 turns 50% chance to stun 1 turn",
+    "tengri": "every 3 turns +8% dmg and -8% dmg taken for 2 turns", "umay": "every 4 turns heals you and teammates 3% max HP",
+    "kayra": "every 3 turns breaks shield, -50% enemy healing and +8% your dmg for 2 turns", "tunga": "every 5 turns 90% chance to stun 1 turn",
+    "lotus": "every 4 turns a lotus blooms and heals you and all allies for 3 turns", "ejderruh": "every 5 turns a dragon spirit enters you: +9% dmg and 7% lifesteal for 3 turns",
+    "titan": "every 6 turns a giant shield absorbs all damage to you and allies that turn", "simsek": "every 3 turns lightning hits for 85% atk as magic damage",
+    "ayana": "+24% to all your heals, every 3 turns heals the lowest ally 3.5% max HP", "golge": "every 4 turns +26% crit and +42% crit dmg for 2 turns",
+    "kartal": "every 3 turns an eagle strikes for 65% atk and makes the enemy bleed", "demirdag": "every 4 turns 33% less dmg taken for 2 turns (20% for the whole team in groups)",
+    "yanardag": "every 4 turns a meteor hits for 75% atk and burns 3 turns", "kut": "every 4 turns war drums: +30% dmg for 2 turns (18% for the whole team in groups)",
 }
 SET_NAME = {"bozkurt": "Bozkurt", "boru": "Börü", "ayaz": "Ayaz", "akdogan": "Akdoğan", "kul": "Kül", "alaz": "Alaz", "serap": "Serap", "turan": "Turan",
             "sahmeran": "Şahmeran", "sigin": "Sığın", "erlik": "Erlik", "kizilhan": "Kızılhan", "ejder": "Ejder", "ulker": "Ülker", "tengri": "Tengri",
-            "umay": "Umay", "kayra": "Kayra", "tunga": "Alp Er Tunga"}
+            "umay": "Umay", "kayra": "Kayra", "tunga": "Alp Er Tunga", "lotus": "Lotus", "ejderruh": "Ejder Ruhu", "titan": "Titan", "simsek": "Gök Şimşeği",
+            "ayana": "Ayana", "golge": "Gölge", "kartal": "Kartal", "demirdag": "Demir Dağ", "yanardag": "Yanardağ", "kut": "Kut"}
 SET_TR = {
     "bozkurt": "4 turda bir 2 tur %10 hasar", "boru": "4 turda bir canının %5i kadar kalkan", "ayaz": "3 turda bir 2 tur %15 az hasar alıyorsun",
     "akdogan": "3 turda bir 2 tur +%15 kritik", "kul": "3 turda bir yakıyor, savunmayı saymıyor", "alaz": "canın yarının altına inince +%12 hasar",
@@ -70,7 +76,12 @@ SET_TR = {
     "sigin": "aldığın hasarın %8ini geri yansıtıyor", "erlik": "canı %35in altındaki düşmana +%20 hasar", "kizilhan": "canın yarının altındayken ekstra can çalma",
     "ejder": "can %30un altına inince bir kere büyük kalkan", "ulker": "3 turda bir zehir yanma sersemlemeyi temizliyor",
     "tengri": "3 turda bir 2 tur +%8 hasar -%8 alınan hasar", "umay": "4 turda bir bütün takımı iyileştiriyor",
-    "kayra": "3 turda bir kalkan kırıyor, düşmanın iyileşmesi yarıya iniyor", "tunga": "5 turda bir %50 sersemletme",
+    "kayra": "3 turda bir kalkan kırıyor, düşmanın iyileşmesi yarıya iniyor", "tunga": "5 turda bir %90 sersemletme",
+    "lotus": "4 turda bir lotus açıyor, 3 tur bütün takımı iyileştiriyor", "ejderruh": "5 turda bir ejder ruhu giriyor, 3 tur +%9 hasar ve can çalma",
+    "titan": "6 turda bir dev kalkan çıkıyor, o tur takıma gelen bütün hasarı emiyor", "simsek": "3 turda bir şimşek, savunmayı saymıyor",
+    "ayana": "iyileştirmeler %25 güçlü, 3 turda bir en düşük canlıyı iyileştiriyor", "golge": "4 turda bir 2 tur +%26 kritik +%42 kritik hasarı",
+    "kartal": "3 turda bir kartal dalıyor, ek hasar ve kanama", "demirdag": "4 turda bir 2 tur %33 az hasar alıyorsun, grupta bütün takım %20",
+    "yanardag": "4 turda bir göktaşı, ek hasar ve yanma", "kut": "4 turda bir davul, 2 tur +%30 hasar, grupta bütün takım +%18",
 }
 ZONES = [("Yeşil Bozkır", 1, 10), ("Sisli Orman", 10, 20), ("Buzlu Geçit", 20, 30), ("Kül Kalesi", 30, 40), ("Yakıcı Çöl", 40, 50),
          ("Kara Bataklık", 50, 60), ("Erlik Diyarı", 60, 70), ("Gök Adaları", 70, 80)]
@@ -413,7 +424,7 @@ TOPICS = [
       ["lonca raidi, lider açıyor sonra 12 saat kayıt var", "ilki tepegöz lv20", "loncan yoksa raid de yok maalesef"],
       ["guild raid, leader opens it, 12h to register", "first one is tepegoz lv20", "need a guild for raids"]),
     T("gwar", 10, r"lonca savas|guild war|gwar|klan savas|savas kayit",
-      "Guild war: guild needs 6+ members registered, registration 6h, war lasts 6h, every member has 5 attacks.",
+      "Guild war: no registration anymore. Guild leader starts it (guild needs 6+ members), you get matched right away and the war lasts 6h. Every member is in the war automatically and has 5 attacks; only successful attacks score points (winning on defense gives nothing). Fights are watched live like arena.",
       ["en az 6 kişi lazım, 6 saat kayıt 6 saat savaş", "herkesin 5 saldırı hakkı var"], ["need 6+ ppl, 6h register 6h war", "5 attacks each"]),
     T("guild", 1, r"lonca|guild|klan|clan|loncaya|loncam",
       "Guilds: max 20 members, join from the Lonca list (pick one with free slots), guild chat, guild forge adds upgrade %, guild raids and guild wars.",
@@ -435,7 +446,7 @@ TOPICS = [
       "Pazar: list up to 10 items for 3 days, 10% fee. Only equipment and potions can be sold (no stones/scrolls/dust). Tabs per slot.",
       ["max 10 item koyabiliyorsun, 3 gün duruyor, %10 kesinti var", "taş parşömen satılmıyor, sadece ekipman ve iksir", "sekmelerden slota göre bakabilirsin"],
       ["max 10 listings, 3 days, 10% fee", "only gear and potions, no stones", "use the tabs to filter by slot"]),
-    T("set", 10, r"\bset|setler|seti|8 parca|8 piece|bozkurt|boru|ayaz|akdogan|kul\b|alaz|serap|turan|sahmeran seti|sigin|erlik seti|kizilhan|ulker|tengri|umay|kayra|tunga|pasif|passive",
+    T("set", 10, r"\bset|setler|seti|8 parca|8 piece|bozkurt|boru|ayaz|akdogan|kul\b|alaz|serap|turan|sahmeran seti|sigin|erlik seti|kizilhan|ulker|tengri|umay|kayra|tunga|lotus|ejder ruhu|titan seti|simsek seti|ayana|golge seti|kartal seti|demir dag|yanardag|kut seti|pasif|passive",
       "Item sets start at lv10: 2 sets per tier (lv10 Bozkurt/Börü, 20 Ayaz/Akdoğan, 30 Kül/Alaz, 40 Serap/Turan, 50 Şahmeran/Sığın, 60 Erlik/Kızılhan, 70 Ejder/Ülker), 4 at lv80 (Tengri, Umay, Kayra, Alp Er Tunga). 2/4/6 pieces give stats, 8 pieces unlock a passive.",
       ["lv10dan itibaren her kademede 2 set var", "2-4-6 parça stat veriyor, 8 parça pasif açıyor"], ["sets start at lv10, 2 per tier", "2/4/6 pieces give stats, 8 gives a passive"]),
     T("itemlv", 1, r"giyemiyorum|giyemiyor|kusan|giy|equip|wear|kirmizi|red\b|item level|esya lv",

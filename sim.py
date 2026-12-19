@@ -53,24 +53,28 @@ SKILLS = [
     {"id": "zirhli_ayi", "cls": "ruhban", "name": "Zırhlı Savaş Ayısı", "lv": 1, "cd": 5, "color": "#c9a46a", "fx": "mnsummon", "excl": "bk",
      "mn": {"k": "ayi", "n": "Zırhlı Savaş Ayısı", "slot": "bk", "hp": 1.0, "atk": 0.45, "tf": 0.4, "dt": 0.6}},
     {"id": "beyaz_kaplan", "cls": "ruhban", "name": "Beyaz Kaplan", "lv": 1, "cd": 5, "color": "#e8f4ff", "fx": "mnsummon", "excl": "bk",
-     "mn": {"k": "kaplan", "n": "Beyaz Kaplan", "slot": "bk", "hp": 0.42, "atk": 0.95, "tf": 0.15, "dt": 1.4}},
+     "mn": {"k": "kaplan", "n": "Beyaz Kaplan", "slot": "bk", "hp": 0.42, "atk": 0.9, "tf": 0.15, "dt": 1.4}},
     {"id": "siyah_kurt", "cls": "ruhban", "name": "Siyah Kurt Ruhu", "lv": 5, "cd": 7, "color": "#9a8cff", "fx": "mnsummon",
      "mn": {"k": "siyahkurt", "n": "Siyah Kurt", "slot": "ruh", "hp": 0.3, "atk": 0.75, "tf": 0.1, "dt": 1.0, "t": 6}},
-    {"id": "ruh_kalkani_r", "cls": "ruhban", "name": "Ata Ruhları Kalkanı", "lv": 10, "cd": 7, "color": "#9fe8ff", "fx": "guardspirit", "shield": {"p": 0.06, "t": 3, "all": 1}, "heal": {"p": 0.02, "all": 1}},
+    {"id": "ruh_kalkani_r", "cls": "ruhban", "name": "Ata Ruhları Kalkanı", "lv": 10, "cd": 7, "color": "#9fe8ff", "fx": "guardspirit", "shield": {"p": 0.1, "t": 3, "all": 1}, "heal": {"p": 0.05, "all": 1}},
     {"id": "tepegoz_ruhu", "cls": "ruhban", "name": "Tepegöz Ruhu", "lv": 15, "cd": 7, "color": "#ffb36a", "fx": "mnsummon",
-     "mn": {"k": "tepegoz", "n": "Tepegöz", "slot": "ruh", "hp": 0.6, "atk": 0.27, "tf": 0.25, "dt": 0.7, "t": 6}},
+     "mn": {"k": "tepegoz", "n": "Tepegöz", "slot": "ruh", "hp": 0.6, "atk": 0.3, "tf": 0.25, "dt": 0.7, "t": 6}},
     {"id": "kutsal_cagri", "cls": "ruhban", "name": "Kutsal Çağrı", "lv": 20, "cd": 8, "color": "#ffd27a", "fx": "ancestors", "buff": {"atk": 0.35, "crit": 10, "t": 4, "all": 1}},
     {"id": "erlik_ruhu", "cls": "ruhban", "name": "Erlik Ruhu", "lv": 25, "cd": 7, "color": "#ff5a4a", "fx": "mnsummon",
-     "mn": {"k": "erlik", "n": "Erlik", "slot": "ruh", "hp": 0.5, "atk": 0.72, "tf": 0.15, "dt": 0.9, "t": 6}},
-    {"id": "ruhlar_cagi", "cls": "ruhban", "name": "Ruhlar Çağı", "lv": 30, "cd": 10, "color": "#fff0a0", "fx": "ancestors", "buff": {"atk": 0.55, "crit": 15, "t": 3, "all": 1}, "heal": {"p": 0.06, "all": 1}},
+     "mn": {"k": "erlik", "n": "Erlik", "slot": "ruh", "hp": 0.5, "atk": 0.76, "tf": 0.15, "dt": 0.9, "t": 6}},
+    {"id": "ruh_topu", "cls": "ruhban", "name": "Ruh Topu", "lv": 1, "cd": 3, "color": "#b48cff", "fx": "spiritbolt", "mul": 2.2, "ign": 0.3},
+    {"id": "ruhlar_cagi", "cls": "ruhban", "name": "Ruhlar Çağı", "lv": 30, "cd": 10, "color": "#fff0a0", "fx": "ancestors", "buff": {"atk": 0.55, "crit": 15, "t": 3, "all": 1}, "heal": {"p": 0.1, "all": 1}},
 ]
 SK = {s["id"]: s for s in SKILLS}
-SK_PREF = {"ruhban": ["zirhli_ayi", "beyaz_kaplan", "siyah_kurt", "ruh_kalkani_r", "tepegoz_ruhu", "kutsal_cagri", "erlik_ruhu", "ruhlar_cagi"], "muhafiz": ["kutsal_kalkan", "yikici_darbe", "kasirga", "titan_darbesi", "demir_duvar", "misilleme", "lider_kalkani", "kudretli_muhafiz"], "akinci": ["ok_yagmuru", "keskin_ok", "anka_vurusu", "zehir_ok", "seri_atis", "delici_ok", "kartal_gozu", "gok_firtinasi"], "buyucu": ["ates_topu", "yildirim", "meteor", "buz_yagmuru", "alev_halkasi", "zaman_durdur", "kiyamet", "buyu_kalkani"], "mistik": ["ruh_sifasi", "ruh_oku", "simsek_totemi", "lanet_bulutu", "atalar_gucu", "koruyucu_ruh", "sifa_ruzgari", "ruh_firtinasi"], "fedai": ["hancer_sapla", "golge", "zehirli_bicak", "kan_kesigi", "suikast", "golge_dansi", "olum_isareti", "duman_bombasi"]}
+SK_PREF = {"ruhban": ["ruh_topu", "zirhli_ayi", "beyaz_kaplan", "siyah_kurt", "ruh_kalkani_r", "tepegoz_ruhu", "kutsal_cagri", "erlik_ruhu", "ruhlar_cagi"], "muhafiz": ["kutsal_kalkan", "yikici_darbe", "kasirga", "titan_darbesi", "demir_duvar", "misilleme", "lider_kalkani", "kudretli_muhafiz"], "akinci": ["ok_yagmuru", "keskin_ok", "anka_vurusu", "zehir_ok", "seri_atis", "delici_ok", "kartal_gozu", "gok_firtinasi"], "buyucu": ["ates_topu", "yildirim", "meteor", "buz_yagmuru", "alev_halkasi", "zaman_durdur", "kiyamet", "buyu_kalkani"], "mistik": ["ruh_sifasi", "ruh_oku", "simsek_totemi", "lanet_bulutu", "atalar_gucu", "koruyucu_ruh", "sifa_ruzgari", "ruh_firtinasi"], "fedai": ["hancer_sapla", "golge", "zehirli_bicak", "kan_kesigi", "suikast", "golge_dansi", "olum_isareti", "duman_bombasi"]}
 
 
 
-MN_LV = 0.02  # yaratık saldırısının yetenek seviyesiyle artışı
-RUH_ASA = 0.5  # Ruhban'ın kendi asa vuruşu (saldırının oranı)
+# PvP sınıf dengesi (düello: arena, lonca savaşı): [saldırı çarpanı, alınan hasar çarpanı] · istemcideki CLS_BAL ile aynı olmalı
+CLS_BAL = {"muhafiz": [1.038, 0.964], "akinci": [1.323, 0.756], "buyucu": [0.925, 1.081], "mistik": [0.852, 1.174], "ruhban": [0.725, 1.379], "fedai": [1.275, 0.784]}
+MN_LV = 0.035  # yaratık saldırısının yetenek seviyesiyle artışı
+RUH_LS = 4  # Ruh Bağı: Ruhban yaratıklarının verdiği hasarın %4'ü kadar iyileşir
+RUH_ASA = 0.8  # Ruhban'ın her tur attığı ruh topu (saldırının oranı; büyü hasarı bonusu da etkiler)
 
 
 def sk_pot(lv):
@@ -102,7 +106,7 @@ def default_loadout(c, level):
 
     if c == "ruhban":
         # Önce bir ön saf yaratığı (5. seviyeye kadar kaplan, sonra ayı), sonra en güçlü ruhlar, en son destek.
-        for sid in (("beyaz_kaplan",) if level < 5 else ()) + ("zirhli_ayi", "erlik_ruhu", "tepegoz_ruhu", "siyah_kurt", "ruhlar_cagi", "kutsal_cagri", "ruh_kalkani_r", "beyaz_kaplan"):
+        for sid in (("beyaz_kaplan",) if level < 5 else ()) + ("zirhli_ayi", "ruh_topu", "erlik_ruhu", "tepegoz_ruhu", "siyah_kurt", "ruhlar_cagi", "kutsal_cagri", "ruh_kalkani_r", "beyaz_kaplan"):
             if SK[sid]["lv"] <= level:
                 add(SK[sid])
         return out
@@ -161,8 +165,8 @@ def new_unit(p):
 
 
 def decay(u, rng=None):
-    for tk, vals in (("shT", ("sh",)), ("drT", ("dr",)), ("bfT", ("bfA", "bfC")), ("thT", ("th",)), ("hbT", ("hb",))):
-        if u[tk] > 0:
+    for tk, vals in (("shT", ("sh",)), ("drT", ("dr",)), ("bfT", ("bfA", "bfC")), ("thT", ("th",)), ("hbT", ("hb",)), ("tshT", ("tsh",))):
+        if u.get(tk, 0) > 0:
             u[tk] -= 1
             if u[tk] <= 0:
                 for v in vals:
@@ -183,8 +187,9 @@ def _sponge(e, d):
         return d
     tot = sum(m["tf"] for m in live)
     red = d * min(0.5, tot)
+    arm = 1 - min(100, e.get("sumH", 0) or 0) / 250  # Ruh gücü: yaratıklar en çok %40 daha az hasar alır
     for m in live:
-        m["cur"] = max(0, m["cur"] - red * m["tf"] / tot * m["dt"])
+        m["cur"] = max(0, m["cur"] - red * m["tf"] / tot * m["dt"] * arm)
     e["mn"] = [m for m in mn if m["cur"] > 0]
     return d - red
 
@@ -194,6 +199,9 @@ def _absorb(e, d, drp=0):
     d = d * (1 - e.get("dr", 0) * (1 - min(1, drp or 0)))
     if e.get("red"):
         d *= 1 - min(25, e["red"]) / 100
+    if e.get("tsh", 0) > 0 and d > 0:
+        return 0, d
+    d = d * e.get("cdt", 1)
     d = _sponge(e, d)
     ab = 0
     if e.get("sh", 0) > 0 and d > 0:
@@ -264,7 +272,7 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
     if sure:
         crit_ch = 1000
         u["sure"] = 0
-    hp_ = 1 + min(50, u.get("healP", 0) or 0) / 100
+    hp_ = (1 + min(50, u.get("healP", 0) or 0) / 100) * (1 + u.get("hamp", 0))
     act = {"sid": d["id"], "sl": lv}
     if "stealth" in d:
         u["hid"] = d["stealth"]["t"]
@@ -413,10 +421,8 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
 def basic(rng, u, e):
     if e.get("dodge") and _dodge(rng, e):
         return [0, 2]
-    # Ruhban asasıyla hafif vurur (RUH_ASA); asıl hasarı yaratıklarından gelir
-    if u.get("noatk") and any(m["cur"] > 0 for m in u.get("mn", ())):
-        return [0, 0]  # yaratıkları sahadayken Ruhban vurmaz, onları yönetir
-    atk = u["atk"] * (1 + u["bfA"]) * (RUH_ASA if u.get("noatk") else 1)
+    # Ruhban her tur büyü gücüyle düşmana bir ruh topu atar (yaratıkları sahadayken de)
+    atk = u["atk"] * (1 + u["bfA"]) * ((RUH_ASA * (1 + min(60, u.get("mdmg", 0) or 0) / 100)) if u.get("noatk") else 1)
     d, k = 0, 0
     for _ in range(1):  # tur tabanlı: saldırı hızı yok, tek vuruş
         x = _hit(rng, atk, _pen(u, e["def"]))
@@ -457,7 +463,12 @@ SET_PAS = {
     "akdogan": {"ev": 3, "dur": 2, "crit": 15}, "kul": {"ev": 3, "dot": 0.08, "dur": 3}, "alaz": {"low": 0.5, "dmg": 0.12},
     "serap": {"ev": 6}, "turan": {"ev": 5}, "sahmeran": {"ev": 3, "heal": 0.04}, "sigin": {"th": 0.08},
     "erlik": {"exe": 0.35, "dmg": 0.2}, "kizilhan": {"low": 0.5, "ls": 10}, "ejder": {"low": 0.3, "sh": 0.12, "dur": 3}, "ulker": {"ev": 3, "heal": 0.03, "base": 0.02},
-    "tengri": {"ev": 3, "dur": 2, "dmg": 0.08, "dr": 0.08}, "umay": {"ev": 4, "heal": 0.035}, "kayra": {"ev": 3, "hb": 0.5, "dur": 2, "dmg": 0.1}, "tunga": {"ev": 5, "ch": 50},
+    "tengri": {"ev": 3, "dur": 2, "dmg": 0.08, "dr": 0.08}, "umay": {"ev": 4, "heal": 0.03}, "kayra": {"ev": 3, "hb": 0.5, "dur": 2, "dmg": 0.08}, "tunga": {"ev": 5, "ch": 90},
+    # Lv80 yeni setler (takım etkili olanlar müttefiklere de uygulanır)
+    "lotus": {"ev": 4, "dur": 3, "heal": 0.014}, "ejderruh": {"ev": 5, "dur": 3, "dmg": 0.09, "ls": 7},
+    "titan": {"ev": 6}, "simsek": {"ev": 3, "mul": 0.85, "ign": 0.3}, "ayana": {"ev": 3, "amp": 0.24, "heal": 0.035},
+    "golge": {"ev": 4, "dur": 2, "crit": 26, "cd": 42}, "kartal": {"ev": 3, "mul": 0.65, "ign": 0, "dot": 0.02, "dur": 3},
+    "demirdag": {"ev": 4, "dur": 2, "dr": 0.33, "grp": 0.6}, "yanardag": {"ev": 4, "mul": 0.75, "ign": 0.3, "dot": 0.025, "dur": 3}, "kut": {"ev": 4, "dur": 2, "atk": 0.3, "grp": 0.6},
 }
 
 
@@ -469,8 +480,12 @@ def set_tick(u, t, e, rng=None, allies=None):
         return False
     s = u.get("_sps")
     if s is None:
-        s = u["_sps"] = {"atk": u["atk"], "crit": u["crit"], "ls": u.get("ls", 0) or 0, "bt": 0, "ct": 0, "used": 0}
+        s = u["_sps"] = {"atk": u["atk"], "crit": u["crit"], "cd": u.get("cd", 50), "ls": u.get("ls", 0) or 0, "bt": 0, "ct": 0, "used": 0}
     dmg, on = 0.0, False
+    al = [a for a in (allies or [u]) if a.get("alive", True) and a["cur"] > 0]
+    me_i = next((i for i, a in enumerate(al) if a is u), 0)
+    later = lambda a: 0 if a is u else 1  # müttefik etkileri: kendi turunda bir kez azalacağı için +1 tur
+    tlater = lambda a: 2 if next((i for i, x in enumerate(al) if x is a), 0) > me_i else 1
     ev = bool(P.get("ev")) and t % P["ev"] == 0
     if sid == "bozkurt":
         if ev and s["bt"] <= 0:  # etkiyken yeniden tetiklenmez (süre üst üste binmez)
@@ -560,6 +575,69 @@ def set_tick(u, t, e, rng=None, allies=None):
                     e["stun"], e["stun_im"], on = max(e.get("stun", 0), 1), 4, True
             elif r >= (e.get("ccres", 0) or 0) + (100 - P["ch"]):
                 e["stun"], on = max(e.get("stun", 0), 1), True
+    elif sid == "lotus":
+        if ev:
+            s["lt"], on = P["dur"], True
+        if s.get("lt", 0) > 0:
+            s["lt"] -= 1
+            amp = (1 + min(50, u.get("healP", 0) or 0) / 100) * (1 + u.get("hamp", 0))
+            for a in al:
+                h = round(a["hp"] * P["heal"] * amp * (1 - a.get("hb", 0)))
+                h = max(0, min(h, a["hp"] - a["cur"]))
+                a["cur"] += h
+                u["healed"] = u.get("healed", 0) + h
+            on = True
+    elif sid == "ejderruh":
+        if ev and s["bt"] <= 0:
+            s["bt"], on = P["dur"], True
+        if s["bt"] > 0:
+            dmg += P["dmg"]
+            u["ls"] = s["ls"] + P["ls"]
+            s["bt"] -= 1
+        else:
+            u["ls"] = s["ls"]
+    elif sid == "titan":
+        if ev:
+            for a in al:
+                a["tsh"], a["tshT"] = 1, max(a.get("tshT", 0), tlater(a))
+            on = True
+    elif sid in ("simsek", "yanardag", "kartal"):
+        if ev and e is not None and e["cur"] > 0:
+            md = 1 if sid == "kartal" else 1 + min(60, u.get("mdmg", 0) or 0) / 100
+            x = _hit(rng or random, s["atk"] * P["mul"] * md, _pen(u, e.get("def", 0)) * (1 - P["ign"]))
+            x = round(_absorb(e, x)[0])
+            e["cur"] = max(0, e["cur"] - x)
+            u["dealt"] = u.get("dealt", 0) + x
+            u["_sd"] = x
+            if "dot" in P:
+                _add_dot(e, max(1, round(s["atk"] * P["dot"])), P["dur"], "bleed" if sid == "kartal" else "burn")
+            on = True
+    elif sid == "ayana":
+        u["hamp"] = P["amp"]
+        if ev:
+            low = min(al, key=lambda a: a["cur"] / max(1, a["hp"]))
+            h = round(low["hp"] * P["heal"] * (1 - low.get("hb", 0)))
+            h = max(0, min(h, low["hp"] - low["cur"]))
+            low["cur"] += h
+            u["healed"] = u.get("healed", 0) + h
+            on = True
+    elif sid == "golge":
+        if ev:
+            s["ct"], on = P["dur"], True
+        u["crit"] = s["crit"] + (P["crit"] if s["ct"] > 0 else 0)
+        u["cd"] = s["cd"] + (P["cd"] if s["ct"] > 0 else 0)
+        if s["ct"] > 0:
+            s["ct"] -= 1
+    elif sid == "demirdag":
+        if ev:
+            for a in al:
+                a["dr"], a["drT"] = max(a.get("dr", 0), P["dr"] * (P.get("grp", 1) if len(al) > 1 else 1)), max(a.get("drT", 0), P["dur"] + later(a))
+            on = True
+    elif sid == "kut":
+        if ev:
+            for a in al:
+                a["bfA"], a["bfT"] = max(a.get("bfA", 0), P["atk"] * (P.get("grp", 1) if len(al) > 1 else 1)), max(a.get("bfT", 0), P["dur"] + later(a))
+            on = True
     u["atk"] = s["atk"] * (1 + dmg)
     u["spD"] = 1 + dmg
     return on
@@ -570,6 +648,11 @@ def duel(a, b, seed=None, max_turns=30):
     rng = random.Random(repr(seed))
     X = new_unit(a)
     Y = new_unit(b)
+    for U in (X, Y):  # PvP sınıf dengesi
+        cb = CLS_BAL.get(U.get("c"))
+        if cb:
+            U["atk"] *= cb[0]
+            U["cdt"] = cb[1]
     X["i"], Y["i"] = 0, 1
     X["id"], Y["id"] = "q", "q"
     order = [X, Y] if rng.random() < 0.5 else [Y, X]
@@ -719,7 +802,8 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                     decay(p, rng)
                     _foe = B if B["cur"] > 0 else next((m for m in M if m["cur"] > 0), None)
                     if set_tick(p, t, _foe, rng, [q for q in P if q["alive"]]):
-                        acts.append({"a": "sp", "i": i, "n": p["sp"], "php": p["cur"]})
+                        acts.append({"a": "sp", "i": i, "n": p["sp"], "php": p["cur"], "hps": [q["cur"] for q in P], "d": p.pop("_sd", 0),
+                                     "tg": (_foe or {}).get("id"), "thp": (_foe or {}).get("cur")})
                     if p["stun"] > 0:
                         p["stun"] -= 1
                         acts.append({"a": "ps", "i": i})
@@ -914,7 +998,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 p["dots"] = []
                 hl.append([p["i"], amt, p["cur"]])
         turns[-1]["acts"].append({"a": "r", "hl": hl})
-    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "pt": p.get("pt", "")} for p in P]
+    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "au": p.get("au", 0), "pt": p.get("pt", "")} for p in P]
     # Toplam katkı = hasar + savunma (karşılanan hasar) + iyileştirme; kt = tüm katkının yüzde kaçı bu oyuncunun
     tot_k = sum(x["dealt"] + x["tank"] + x["heal"] for x in out_p) or 1
     for x in out_p:
@@ -958,8 +1042,9 @@ def summon_hit(rng, u, e, spirit=True):
             mt += x
         if m["slot"] == "ruh":
             m["t"] -= 1
-    if mt and u.get("ls") and u["cur"] > 0:  # can çalma yaratık hasarından da sahibine döner
-        lh = round(mt * u["ls"] / 100)
+    ls = (u.get("ls") or 0) + (RUH_LS if u.get("noatk") else 0)
+    if mt and ls and u["cur"] > 0:  # Ruh Bağı + can çalma: yaratık hasarının bir kısmı sahibine can olarak döner
+        lh = round(mt * ls / 100)
         u["healed"] = u.get("healed", 0) + max(0, min(lh, u["hp"] - u["cur"]))
         u["cur"] = min(u["hp"], u["cur"] + lh)
     u["mn"] = [m for m in u.get("mn", ()) if m["cur"] > 0 and m["t"] > 0]
@@ -974,7 +1059,7 @@ def player_from_meta(m):
            "dodge": min(25, float(m.get("dg", 0) or 0)), "pen": min(40, float(m.get("pn", 0) or 0)), "red": min(25, float(m.get("rd", 0) or 0)),
            "mdmg": min(60, float(m.get("md", 0) or 0)), "mcrit": min(30, float(m.get("mc", 0) or 0)), "healP": min(50, float(m.get("hl", 0) or 0)), "aspd": 0, "regen": min(3, float(m.get("rg", 0) or 0)),
            "cdr": 0, "critRes": min(30, float(m.get("kr", 0) or 0)), "ccres": min(50, float(m.get("cc", 0) or 0)), "sumP": min(100, float(m.get("su", 0) or 0)), "sumH": min(100, float(m.get("sh", 0) or 0)),
-           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "wp": int(m.get("wp", 0) or 0), "pt": m.get("pt", ""),
+           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
            "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else ""}
     if m.get("sk3"):
         out["skl"] = m["sk3"]

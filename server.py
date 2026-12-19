@@ -191,6 +191,134 @@ def gt_roll(tbl, mats=None):
     return mats
 
 
+# ================= HİLE KORUMASI =================
+# Oyun mantığı tarayıcıda çalıştığı için sunucu her kaydı bir önceki kayıtla karşılaştırır: geçen süreye ve
+# sunucunun verdiği ödüllere (posta) göre mümkün olmayan artışlar (altın, elmas, seviye, taş, eşya, arena puanı)
+# ve imkânsız eşyalar (efsun değeri, yükseltme, nadirlik) reddedilir; oyuncu sunucudaki son kayda döner.
+# PvP'de kullanılan statlar seviyeye göre ulaşılabilecek en yüksek değerle sınırlanır.
+GUARD_ON = os.environ.get("GUARD_OFF") != "1"
+EFS_MAX = {"atkP": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "expP": 8, "goldP": 10, "mdmg": 8, "mcrit": 4, "dodge": 3, "red": 3, "pen": 6, "healP": 10}
+TIER_ILVL = [1, 10, 20, 30, 40, 50, 60, 70, 80]
+GT_RATE = {"gt1": (30, 400), "gt2": (12, 120), "gt3": (5, 30), "gt4": (2, 8), "gt5": (1, 3)}   # (taban, saatlik)
+# seviyeye göre en iyi ekipmanla ulaşılabilecek statlar (oyunun kendi hesabıyla ölçüldü), üstüne pay bırakılır
+CAP_L = [1, 5, 10, 20, 30, 40, 50, 60, 70, 80]
+CAP_T = {"hp": [14748, 15539, 24948, 38588, 51031, 65656, 82970, 100241, 116658, 120958],
+         "atk": [2573, 2656, 4528, 6635, 8829, 11043, 13913, 17234, 20444, 20797],
+         "def": [1301, 1323, 2092, 3032, 4021, 5093, 6418, 7568, 8721, 8712],
+         "p": [12722, 13049, 21124, 30739, 40802, 51246, 63855, 77924, 91024, 93033]}
+CAP_MARGIN = 1.8
+
+
+def stat_cap(k, L):
+    L = max(1, min(80, int(L or 1)))
+    t = CAP_T[k]
+    for i in range(len(CAP_L) - 1):
+        if CAP_L[i] <= L <= CAP_L[i + 1]:
+            f = (L - CAP_L[i]) / (CAP_L[i + 1] - CAP_L[i])
+            return int((t[i] + (t[i + 1] - t[i]) * f) * CAP_MARGIN)
+    return int(t[-1] * CAP_MARGIN)
+
+
+def grant_add(uid, rew):
+    """Sunucunun oyuncuya verdiği ödüller (posta) bir sonraki kayıtta artış payı olarak sayılır."""
+    if not rew:
+        return
+    g = json.loads(kv_get("grant:%d" % uid) or "{}")
+    for k in ("gold", "gems", "exp"):
+        if rew.get(k):
+            g[k] = g.get(k, 0) + int(rew.get(k) or 0)
+    for k, v in (rew.get("mats") or {}).items():
+        g.setdefault("mats", {})[k] = g.get("mats", {}).get(k, 0) + int(v or 0)
+    n = len(rew.get("items") or []) + len(rew.get("xitems") or []) + (1 if rew.get("item") else 0)
+    if n:
+        g["items"] = g.get("items", 0) + n
+    g["t"] = time.time()
+    kv_set("grant:%d" % uid, json.dumps(g))
+
+
+def item_ok(it, L):
+    """Eşya oyunun üretebileceği sınırlarda mı?"""
+    if not isinstance(it, dict):
+        return "eşya biçimi"
+    tier, rar, plus = int(it.get("tier") or 0), int(it.get("rar") or 0), int(it.get("plus") or 0)
+    if not (0 <= tier <= 8 and 0 <= rar <= 5 and 0 <= plus <= 15):
+        return "eşya değeri"
+    efs = it.get("efs") or []
+    if not isinstance(efs, list) or len(efs) > 6:
+        return "efsun sayısı"
+    scale = 1 + tier * 0.15 + rar * 0.08
+    for e in efs:
+        if not isinstance(e, dict) or e.get("k") not in EFS_MAX:
+            return "efsun türü"
+        v = e.get("v")
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0 or v > EFS_MAX[e["k"]] * scale * 1.05 + 1:
+            return "efsun değeri"
+    so = it.get("sockets")
+    if so is not None and (not isinstance(so, (int, float)) or so > 3):
+        return "yuva sayısı"
+    if len(it.get("stones") or []) > 3:
+        return "yuva taşı"
+    return None
+
+
+def guard_save(uid, old, new, old_ts):
+    """Kaydı bir öncekiyle karşılaştırır; imkânsız bir artış varsa sebebini döndürür (yoksa None)."""
+    now = time.time()
+    L = int(new.get("level") or 1)
+    # yalnızca yeni ya da değişmiş eşyalar denetlenir (eski kayıtlardaki eşyalar olduğu gibi kabul edilir)
+    seen = {}
+    for x in (list(old.get("bag") or []) + list((old.get("eq") or {}).values())) if old else []:
+        if isinstance(x, dict):
+            seen[str(x.get("id"))] = json.dumps([x.get("tier"), x.get("rar"), x.get("plus"), x.get("efs"), x.get("sockets")], sort_keys=True)
+    for it in list(new.get("bag") or []) + list((new.get("eq") or {}).values()):
+        if it is None:
+            continue
+        if isinstance(it, dict) and seen.get(str(it.get("id"))) == json.dumps([it.get("tier"), it.get("rar"), it.get("plus"), it.get("efs"), it.get("sockets")], sort_keys=True):
+            continue
+        why = item_ok(it, L)
+        if why:
+            return why
+    for k, v in (new.get("slp") or {}).items():
+        if not isinstance(v, (int, float)) or v < 0 or (v > 10 and v != ((old or {}).get("slp") or {}).get(k)):
+            return "yükseltme seviyesi"
+    if old is None:   # ilk kayıt: yeni başlayan bir kahraman olmalı
+        if L > 5 or (new.get("gold") or 0) > 50000 or (new.get("gems") or 0) > 600:
+            return "yeni hesapta yüksek değer"
+        return None
+    g = json.loads(kv_get("grant:%d" % uid) or "{}")
+    dt = max(0.0, now - (old_ts or now))
+    hrs = min(dt, 48 * 3600) / 3600 + 0.05
+    oL = int(old.get("level") or 1)
+    gu = 8 + max(L, oL) * 6
+    d = lambda k: (new.get(k) or 0) - (old.get(k) or 0)
+    # Elmas Borsası: altınla elmas alınır (1500) / elmas altına satılır (1000) — takas payı
+    if d("gold") > 300000 + hrs * (500000 + 6000 * gu) + g.get("gold", 0) + max(0, -d("gems")) * 1000:
+        return "altın artışı"
+    if d("gems") > 120 + hrs * 400 + g.get("gems", 0) + max(0, -d("gold")) / 1500:
+        return "elmas artışı"
+    lv_rate = 30 if oL < 20 else 10 if oL < 40 else 4
+    if L - oL > 3 + int(hrs * lv_rate) + (3 if g.get("exp") else 0):
+        return "seviye artışı"
+    om, nm, gm = old.get("mats") or {}, new.get("mats") or {}, g.get("mats") or {}
+    for k, v in nm.items():
+        inc = (v or 0) - (om.get(k) or 0)
+        base, rate = GT_RATE.get(k, (3000, 4000))
+        if inc > base + hrs * rate + gm.get(k, 0):
+            return "malzeme artışı"
+    oid = set(seen)
+    nid = [x for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict)]
+    if sum(1 for x in nid if str(x.get("id")) not in oid) > 60 + hrs * 400 + g.get("items", 0):
+        return "eşya artışı"
+    oslp, nslp = old.get("slp") or {}, new.get("slp") or {}
+    for k, v in nslp.items():
+        if (v or 0) - (oslp.get(k) or 0) > 2 + int(hrs * 20):
+            return "yükseltme artışı"
+    oa, na = (old.get("arena") or {}).get("pts") or 0, (new.get("arena") or {}).get("pts") or 0
+    if na - oa > 80 + hrs * 400:
+        return "arena puanı artışı"
+    return None
+
+
 def flag_jump(uid, old, new):
     """Şüpheli sıçramaları engellemeden kaydeder (inceleme için)."""
     for k, lim in (("gold", 5_000_000), ("gems", 3000), ("level", 10)):
@@ -355,7 +483,27 @@ def skin_ok(sk: str, username: str) -> str:
 MOUNT_IDS = ("domuz", "ejder", "aslan", "unicorn", "kaplan", "alfakurt", "kutupayisi", "griffon")
 
 
+# Set görünümleri: bir setin 8 parçası tamamlanınca karakter o setin görünümüne geçer (kostüm yoksa).
+# Görsel: img/sp/c_<sınıf>_set<set>_<poz>.webp · istemcideki SET_LOOKS ile aynı olmalı
+SET_LOOKS = {}   # ör. {"muhafiz": ("bozkurt",)}
+
+
+def set_look(c: str, sp: str) -> str:
+    return "%s_set%s" % (c, sp) if sp and sp in SET_LOOKS.get(c, ()) else ""
+
+
 def clean_meta(m: dict, username: str) -> dict:
+    out = _clean_meta(m, username)
+    L = out["l"]
+    for k in ("hp", "atk", "def", "p"):
+        out[k] = min(out[k], stat_cap(k, L))
+    out["crit"], out["block"], out["ls"], out["cd"] = min(out["crit"], 60), min(out["block"], 50), min(out["ls"], 40), min(out["cd"], 300)
+    if not out["sk"]:  # kostüm yoksa tamamlanmış setin görünümü
+        out["sk"] = set_look(out["c"], out["sp"])
+    return out
+
+
+def _clean_meta(m: dict, username: str) -> dict:
     c_cls = m.get("c") if m.get("c") in CLASSES else "muhafiz"
     num = lambda k, lo=0, hi=10**9: max(lo, min(hi, int(m.get(k) or 0)))
     return {
@@ -384,15 +532,28 @@ def save(s, authorization):
     if len(data) > 3_000_000:
         raise HTTPException(413, "Kayıt çok büyük")
     check_state(s.state)
-    cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+    cur = q("SELECT rev, state, updated FROM saves WHERE user_id = ?", (u["id"],), one=True)
     if cur and s.rev != cur["rev"]:
         raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
     rev = (cur["rev"] if cur else 0) + 1
+    old = json.loads(cur["state"]) if cur else None
+    if GUARD_ON:
+        why = guard_save(u["id"], old, s.state, cur["updated"] if cur else None)
+        if why:
+            q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (u["id"], time.time(), "RED: " + why), commit=True)
+            print("HILE?", u["username"], why, flush=True)
+            raise HTTPException(412, "Kayıt doğrulanamadı (%s). Sunucudaki son kaydın yükleniyor." % why)
     if cur:
-        flag_jump(u["id"], json.loads(cur["state"]), s.state)
+        flag_jump(u["id"], old, s.state)
+    if (kv_get("grant:%d" % u["id"]) or "{}") != "{}":
+        kv_set("grant:%d" % u["id"], "{}")
+    meta = dict(s.meta or {})
+    meta["l"] = int(s.state.get("level") or 1)          # PvP statları kayıttaki kahramandan
+    if s.state.get("cls"):
+        meta["c"] = s.state.get("cls")
     q("INSERT INTO saves (user_id, state, rev, updated) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, rev = excluded.rev, updated = excluded.updated",
       (u["id"], data, rev, time.time()))
-    q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(clean_meta(s.meta, u["username"])), u["id"]), commit=True)
+    q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(clean_meta(meta, u["username"])), u["id"]), commit=True)
     return {"rev": rev, "t": time.time()}
 
 
@@ -437,11 +598,57 @@ def town_state(b, authorization):
     return {"ok": True}
 
 
+TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "dukkan", "zindan", "krallik", "demirci", "dunyaboss", "pazar", "arena")
+OPEN_AREAS = ("kasaba", "pazar")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
+TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): "taverna" / "lonca" (kapalı alanlar); yoksa kasabada
+AREA_TTL = 45   # alanı yoklamayan oyuncu kasabaya döner
+
+
+def bot_area(uid, gid, now):
+    """Botlar da zaman zaman tavernaya ya da lonca salonuna uğrar (10 dakikalık dilimlerle, herkes aynı yeri görür)."""
+    h = (uid * 2654435761 + int(now // 600) * 40503) % 100
+    if h < 10:
+        return "taverna"
+    for a, lim in (("demirci", 15), ("dukkan", 18), ("zindan", 22), ("kule", 25), ("krallik", 27), ("pazar", 32), ("arena", 37), ("dunyaboss", 40)):
+        if h < lim:
+            return a
+    if gid and h < 62:
+        return "lonca"
+    return "kasaba"
+
+
+def area_of(uid, gid, now, bots):
+    a = TOWN_AREA.get(uid)
+    if a and now - a[2] < AREA_TTL:
+        return a[0], a[1]
+    if uid in bots:
+        return bot_area(uid, gid, now), gid
+    return "kasaba", gid
+
+
 def town(qs, authorization):
     u = auth(authorization)
     now = time.time()
     rows = q("SELECT id, username, meta FROM users WHERE last_seen > ? ORDER BY id", (now - ONLINE_SEC,))
+    area = (qs.get("area") or ["kasaba"])[0]
+    if area not in TOWN_AREAS:
+        area = "kasaba"
+    gm = q("SELECT guild_id FROM gmembers WHERE user_id = ?", (u["id"],), one=True)
+    my_gid = gm["guild_id"] if gm else 0
+    if area == "lonca" and not my_gid:
+        area = "kasaba"
+    gids = {r["user_id"]: r["guild_id"] for r in q("SELECT user_id, guild_id FROM gmembers")}
+    try:
+        bots = set(botlar.bot_ids())
+    except Exception:
+        bots = set()
     with LOCK:
+        if area == "kasaba":
+            TOWN_AREA.pop(u["id"], None)
+        else:
+            TOWN_AREA[u["id"]] = (area, my_gid, now)
+        for uid in [k for k, v in TOWN_AREA.items() if now - v[2] > AREA_TTL * 4]:
+            TOWN_AREA.pop(uid, None)
         online = {r["id"]: r for r in rows}
         for uid in [k for k in TOWN_CH if k not in online]:
             TOWN_CH.pop(uid, None)
@@ -473,14 +680,27 @@ def town(qs, authorization):
         chs = [count(c) for c in range(1, top + 1)]
         show = view if 1 <= view <= top and view != my and count(view) > 0 else my
         players = []
+        here = {}
+        for uid in online:
+            here[uid] = area_of(uid, gids.get(uid, 0), now, bots)
         for uid, r in online.items():
-            if TOWN_CH.get(uid) != show:
+            ar, ag = here[uid]
+            if area == "kasaba":
+                if ar != "kasaba" or TOWN_CH.get(uid) != show:
+                    continue
+            elif area != "lonca":
+                if ar != area:
+                    continue
+            elif ar != "lonca" or gids.get(uid, 0) != my_gid:
                 continue
             m = json.loads(r["meta"] or "{}")
             bz = TOWN_BZ.get(uid)
             players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
-                            "mt": m.get("mt", ""), "wp": int(m.get("wp", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
-    return {"ch": my, "view": show, "chs": chs, "max": TOWN_MAX, "players": players, "now": now}
+                            "mt": m.get("mt", "") if area in OPEN_AREAS else "", "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
+        if area != "kasaba":
+            players = players[:30]
+        inside = {"taverna": sum(1 for v in here.values() if v[0] == "taverna"), "lonca": sum(1 for k, v in here.items() if v[0] == "lonca" and my_gid and gids.get(k) == my_gid)}
+    return {"ch": my, "view": show, "chs": chs, "max": TOWN_MAX, "players": players, "now": now, "area": area, "inside": inside}
 
 
 def chat(since, authorization):
@@ -738,7 +958,12 @@ def mail_claim(c, authorization):
             raise HTTPException(409, "Ödül zaten alındı")
         db.execute("UPDATE mail SET claimed = 1, read = 1 WHERE id = ?", (r["id"],))
         db.commit()
-    return {"id": r["id"], "rew": json.loads(r["rew"])}
+    rew = json.loads(r["rew"])
+    try:
+        grant_add(u["id"], rew)
+    except Exception:
+        pass
+    return {"id": r["id"], "rew": rew}
 
 
 def shop_stamina(authorization):
@@ -2176,11 +2401,43 @@ def war_of(gid):
     return q("SELECT * FROM gwar WHERE (ga = ? OR gb = ?) AND status = 'savas' ORDER BY id DESC LIMIT 1", (gid, gid), one=True)
 
 
+WAR_BGS = ("ova", "orman", "dag", "col", "bataklik", "lav", "kale", "gok")
+
+
+def war_open(gid, o, now, starter=None):
+    """İki lonca arasında 6 saatlik savaşı açar; iki loncanın tüm üyeleri otomatik katılır (kayıt yok)."""
+    names = {x["id"]: x["name"] for x in db.execute("SELECT id, name FROM guilds WHERE id IN (?, ?)", (gid, o)).fetchall()}
+    cur = db.execute("INSERT INTO gwar (ga, gb, start_ts, end_ts, status, na, nb) VALUES (?, ?, ?, ?, 'savas', ?, ?)", (gid, o, now, now + WAR_SEC, names.get(gid), names.get(o)))
+    for x in (gid, o):
+        db.execute("INSERT OR IGNORE INTO gwp (war_id, user_id, guild_id) SELECT ?, user_id, guild_id FROM gmembers WHERE guild_id = ?", (cur.lastrowid, x))
+        db.execute("DELETE FROM gwreg WHERE guild_id = ?", (x,))
+        db.execute("DELETE FROM gwmem WHERE guild_id = ?", (x,))
+    db.commit()
+    hrs = WAR_SEC // 3600 or 1
+    for a, b in ((gid, o), (o, gid)):
+        who = f"{starter} savaş ilan etti. " if starter and a == gid else ""
+        sys_chat(f"lonca:{a}", f"{who}Lonca savaşı başladı. Rakip: {names.get(b)}. Süre {hrs} saat; loncadaki herkes savaşta, herkesin {WAR_ATT} saldırı hakkı var. Puanı yalnızca başarılı saldırılar kazandırır.")
+    return names
+
+
+def war_cands(gid, now):
+    """Eşleşebilecek loncalar: savaşta olmayan, bekleme süresi dolmuş, en az WAR_MIN üyeli."""
+    out = []
+    for g in db.execute("SELECT id, cool FROM guilds WHERE id != ?", (gid,)).fetchall():
+        if (g["cool"] or 0) > now or war_of(g["id"]):
+            continue
+        if db.execute("SELECT COUNT(*) n FROM gmembers WHERE guild_id = ?", (g["id"],)).fetchone()["n"] < WAR_MIN:
+            continue
+        out.append(g["id"])
+    return out
+
+
 def war_register(authorization):
+    """Lonca lideri savaş başlatır: kayıt aşaması yok, rastgele uygun bir loncayla hemen eşleşip 6 saatlik savaş açılır."""
     u = auth(authorization)
     m = need_member(u)
     if m["role"] != "baskan":
-        raise HTTPException(403, "Savaş kaydını yalnızca lonca lideri yapabilir")
+        raise HTTPException(403, "Lonca savaşını yalnızca lonca lideri başlatabilir")
     gid = m["guild_id"]
     with LOCK:
         g = db.execute("SELECT * FROM guilds WHERE id = ?", (gid,)).fetchone()
@@ -2189,43 +2446,38 @@ def war_register(authorization):
             raise HTTPException(400, f"Savaşa katılmak için loncada en az {WAR_MIN} oyuncu olmalı")
         now = time.time()
         if g["cool"] > now:
-            raise HTTPException(400, "Yeni savaş kaydı için bekleme süresi dolmadı")
-        if war_of(gid) or db.execute("SELECT 1 FROM gwreg WHERE guild_id = ?", (gid,)).fetchone():
-            raise HTTPException(409, "Lonca zaten savaş kaydında")
-        db.execute("INSERT INTO gwreg (guild_id, start_ts, end_ts, by) VALUES (?, ?, ?, ?)", (gid, now, now + WAR_REG_SEC, u["username"]))
-        db.execute("INSERT INTO gwmem (guild_id, user_id, ts) VALUES (?, ?, ?)", (gid, u["id"], now))
-        db.commit()
-    sys_chat(f"lonca:{gid}", f"{u['username']} loncayı savaşa kaydetti. Üyeler {WAR_REG_SEC // 3600 or 1} saat içinde savaşa kayıt olmalı.")
+            raise HTTPException(400, "Yeni savaş için bekleme süresi dolmadı")
+        if war_of(gid):
+            raise HTTPException(409, "Lonca zaten savaşta")
+        cands = war_cands(gid, now)
+        if not cands:
+            raise HTTPException(400, "Şu an eşleşebilecek bir lonca yok, biraz sonra tekrar dene")
+        war_open(gid, random.choice(cands), now, u["username"])
     return guild_info(authorization)
 
 
 def war_join(authorization):
-    u = auth(authorization)
-    m = need_member(u)
-    if not json.loads(u["meta"] or "{}").get("hp"):
-        raise HTTPException(400, "Önce oyuna girip kahramanını kaydetmelisin")
-    with LOCK:
-        if not db.execute("SELECT 1 FROM gwreg WHERE guild_id = ?", (m["guild_id"],)).fetchone():
-            raise HTTPException(400, "Açık savaş kaydı yok")
-        db.execute("INSERT OR IGNORE INTO gwmem (guild_id, user_id, ts) VALUES (?, ?, ?)", (m["guild_id"], u["id"], time.time()))
-        db.commit()
+    """Eski sürümlerle uyum: artık kayıt yok, tüm üyeler otomatik savaştadır."""
     return guild_info(authorization)
 
 
 def war_attack(authorization):
     u = auth(authorization)
     m = need_member(u)
+    if not json.loads(u["meta"] or "{}").get("hp"):
+        raise HTTPException(400, "Önce oyuna girip kahramanını kaydetmelisin")
     with LOCK:
         w = war_of(m["guild_id"])
         if not w or w["end_ts"] <= time.time():
             raise HTTPException(400, "Aktif lonca savaşı yok")
+        # savaş sırasında loncaya katılan da otomatik savaşçıdır
+        db.execute("INSERT OR IGNORE INTO gwp (war_id, user_id, guild_id) VALUES (?, ?, ?)", (w["id"], u["id"], m["guild_id"]))
         me = db.execute("SELECT * FROM gwp WHERE war_id = ? AND user_id = ?", (w["id"], u["id"])).fetchone()
-        if not me:
-            raise HTTPException(400, "Bu savaşa kayıtlı değilsin")
         if me["att"] >= WAR_ATT:
             raise HTTPException(400, "Saldırı hakkın bitti")
         opp = w["gb"] if w["ga"] == m["guild_id"] else w["ga"]
-        foes = db.execute("SELECT p.user_id, u.username, u.meta FROM gwp p JOIN users u ON u.id = p.user_id WHERE p.war_id = ? AND p.guild_id = ?", (w["id"], opp)).fetchall()
+        foes = [f for f in db.execute("SELECT gm.user_id, u.username, u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (opp,)).fetchall()
+                if json.loads(f["meta"] or "{}").get("hp")]
         if not foes:
             raise HTTPException(400, "Rakip loncada savaşçı yok")
         f = random.choice(foes)
@@ -2233,13 +2485,17 @@ def war_attack(authorization):
         mb = json.loads(f["meta"] or "{}")
         ma["n"], mb["n"] = u["username"], f["username"]
         res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(w["id"], u["id"], me["att"], time.time()))
-        pts = WAR_PTS if res["win"] else 0
+        pts = WAR_PTS if res["win"] else 0   # yalnızca başarılı SALDIRI puan kazandırır; savunma kazancı puan vermez
         db.execute("UPDATE gwp SET att = att + 1, pts = pts + ? WHERE war_id = ? AND user_id = ?", (pts, w["id"], u["id"]))
         if pts:
             db.execute(f"UPDATE gwar SET {'sa' if w['ga'] == m['guild_id'] else 'sb'} = {'sa' if w['ga'] == m['guild_id'] else 'sb'} + ? WHERE id = ?", (pts, w["id"]))
         db.commit()
-    return {"ok": True, "win": res["win"], "pts": pts, "left": WAR_ATT - me["att"] - 1, "t": res["t"], "pa": res["pa"], "pb": res["pb"],
-            "foe": {"n": f["username"], "c": mb.get("c"), "l": mb.get("l", 1), "p": mb.get("p", 0)},
+    gn = w["nb"] if w["ga"] == m["guild_id"] else w["na"]
+    sys_chat(f"lonca:{m['guild_id']}", f"{u['username']}, {f['username']} ({gn}) karşısında " + (f"kazandı: +{pts} puan." if pts else "kaybetti."))
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh")}
+    return {"ok": True, "win": res["win"], "pts": pts, "left": WAR_ATT - me["att"] - 1, "t": res["t"], "pa": res["pa"], "pb": res["pb"], "bg": random.choice(WAR_BGS),
+            "a": pub(ma), "b": pub(mb),
+            "foe": {"n": f["username"], "c": mb.get("c"), "l": mb.get("l", 1), "p": mb.get("p", 0), "g": gn},
             "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1), "p": ma.get("p", 0)}}
 
 
@@ -2261,7 +2517,10 @@ def war_finish(w):
     gn = {r["id"]: r["name"] for r in q("SELECT id, name FROM guilds WHERE id IN (?, ?)", (w["ga"], w["gb"]))}
     for p in parts:
         L = int(json.loads(p["meta"] or "{}").get("l", 1))
-        if win and p["guild_id"] == win:
+        if win and p["guild_id"] == win and not p["att"]:
+            opp = w["gb"] if win == w["ga"] else w["ga"]
+            send_mail(p["user_id"], "lsavas", "Lonca Savaşı: Zafer", f"{gn.get(win, '')} loncası {gn.get(opp, 'rakip lonca')} loncasını yendi ({max(w['sa'], w['sb'])} - {min(w['sa'], w['sb'])}). Bu savaşta hiç saldırı yapmadığın için ödül alamadın; ödül için en az bir saldırı yapmalısın.")
+        elif win and p["guild_id"] == win:
             opp = w["gb"] if win == w["ga"] else w["ga"]
             send_mail(p["user_id"], "lsavas", "Lonca Savaşı: Zafer", f"{gn.get(win, '')} loncası {gn.get(opp, 'rakip lonca')} loncasını yendi ({max(w['sa'], w['sb'])} - {min(w['sa'], w['sb'])}). Senin puanın: {p['pts']}. Ödüllerin ekte. Lonca 12 saat %5 EXP ve altın bonusu kazandı.",
                       {"gold": gold_unit(L) * 200, "gems": 50, "exp": exp_unit(L) * 25})
@@ -2276,32 +2535,24 @@ def war_finish(w):
 def war_tick(now):
     for w in q("SELECT * FROM gwar WHERE status = 'savas' AND end_ts <= ?", (now,)):
         war_finish(w)
-    regs = q("SELECT * FROM gwreg WHERE end_ts <= ? ORDER BY end_ts", (now,))
-    for r in regs:
+    # kayıt aşaması kaldırıldı: güncellemeden kalan eski kayıtlar hemen eşleştirilir ya da silinir
+    for r in q("SELECT * FROM gwreg ORDER BY end_ts"):
         with LOCK:
-            r = db.execute("SELECT * FROM gwreg WHERE guild_id = ?", (r["guild_id"],)).fetchone()
-            if not r:
-                continue
             gid = r["guild_id"]
-            nm = db.execute("SELECT COUNT(*) n FROM gwmem WHERE guild_id = ?", (gid,)).fetchone()["n"]
-            cands = [x for x in db.execute("SELECT * FROM gwreg WHERE guild_id != ?", (gid,)).fetchall()
-                     if db.execute("SELECT COUNT(*) n FROM gwmem WHERE guild_id = ?", (x["guild_id"],)).fetchone()["n"] >= 1] if nm >= 1 else []
+            if not db.execute("SELECT 1 FROM gwreg WHERE guild_id = ?", (gid,)).fetchone():
+                continue
+            if war_of(gid):
+                db.execute("DELETE FROM gwreg WHERE guild_id = ?", (gid,))
+                db.commit()
+                continue
+            cands = war_cands(gid, now)
             if not cands:
                 db.execute("DELETE FROM gwreg WHERE guild_id = ?", (gid,))
                 db.execute("DELETE FROM gwmem WHERE guild_id = ?", (gid,))
                 db.commit()
-                sys_chat(f"lonca:{gid}", "Savaş kaydı süresi doldu, eşleşecek rakip lonca bulunamadı. Tekrar kayıt yapabilirsiniz.")
+                sys_chat(f"lonca:{gid}", "Lonca savaşlarında kayıt aşaması kaldırıldı. Eşleşecek lonca bulunamadı; lider savaşı yeniden başlatabilir.")
                 continue
-            o = random.choice(cands)["guild_id"]
-            names = {x["id"]: x["name"] for x in db.execute("SELECT id, name FROM guilds WHERE id IN (?, ?)", (gid, o)).fetchall()}
-            cur = db.execute("INSERT INTO gwar (ga, gb, start_ts, end_ts, status, na, nb) VALUES (?, ?, ?, ?, 'savas', ?, ?)", (gid, o, now, now + WAR_SEC, names.get(gid), names.get(o)))
-            for x in (gid, o):
-                db.execute("INSERT INTO gwp (war_id, user_id, guild_id) SELECT ?, user_id, guild_id FROM gwmem WHERE guild_id = ?", (cur.lastrowid, x))
-                db.execute("DELETE FROM gwreg WHERE guild_id = ?", (x,))
-                db.execute("DELETE FROM gwmem WHERE guild_id = ?", (x,))
-            db.commit()
-        sys_chat(f"lonca:{gid}", f"Lonca savaşı başladı. Rakip: {names.get(o)}. Süre {WAR_SEC // 3600 or 1} saat, herkesin {WAR_ATT} saldırı hakkı var.")
-        sys_chat(f"lonca:{o}", f"Lonca savaşı başladı. Rakip: {names.get(gid)}. Süre {WAR_SEC // 3600 or 1} saat, herkesin {WAR_ATT} saldırı hakkı var.")
+            war_open(gid, random.choice(cands), now)
 
 
 def guild_extra(g, m, u):
@@ -2309,21 +2560,17 @@ def guild_extra(g, m, u):
     now = time.time()
     day = ist_day()
     d = q("SELECT n FROM gdon WHERE user_id = ? AND day = ?", (u["id"], day), one=True)
-    reg = q("SELECT * FROM gwreg WHERE guild_id = ?", (gid,), one=True)
     w = war_of(gid)
     war = {"phase": "yok", "min": WAR_MIN, "cool": g["cool"], "att": WAR_ATT}
-    if reg:
-        regs = q("SELECT u.username, u.user_id FROM (SELECT gm.user_id, us.username FROM gwmem gm JOIN users us ON us.id = gm.user_id WHERE gm.guild_id = ?) u", (gid,))
-        war.update({"phase": "kayit", "end": reg["end_ts"], "n": len(regs), "joined": any(x["user_id"] == u["id"] for x in regs), "names": [x["username"] for x in regs][:30]})
-    elif w:
+    if w:
         mine = w["ga"] == gid
         oid = w["gb"] if mine else w["ga"]
         og = q("SELECT name, tag FROM guilds WHERE id = ?", (oid,), one=True)
         me = q("SELECT * FROM gwp WHERE war_id = ? AND user_id = ?", (w["id"], u["id"]), one=True)
-        top = q("SELECT us.username, p.pts, p.att FROM gwp p JOIN users us ON us.id = p.user_id WHERE p.war_id = ? AND p.guild_id = ? ORDER BY p.pts DESC", (w["id"], gid))
+        top = q("SELECT us.username, COALESCE(p.pts, 0) pts, COALESCE(p.att, 0) att FROM gmembers gm JOIN users us ON us.id = gm.user_id LEFT JOIN gwp p ON p.user_id = gm.user_id AND p.war_id = ? WHERE gm.guild_id = ? ORDER BY pts DESC, att DESC", (w["id"], gid))
         war.update({"phase": "savas", "end": w["end_ts"], "s": w["sa"] if mine else w["sb"], "os": w["sb"] if mine else w["sa"],
-                    "opp": {"name": og["name"] if og else "?", "tag": og["tag"] if og else "", "n": q("SELECT COUNT(*) n FROM gwp WHERE war_id = ? AND guild_id = ?", (w["id"], oid), one=True)["n"]},
-                    "in": bool(me), "used": me["att"] if me else 0, "pts": me["pts"] if me else 0, "top": [{"n": x["username"], "p": x["pts"], "a": x["att"]} for x in top]})
+                    "opp": {"name": og["name"] if og else "?", "tag": og["tag"] if og else "", "n": q("SELECT COUNT(*) n FROM gmembers WHERE guild_id = ?", (oid,), one=True)["n"]},
+                    "in": True, "used": me["att"] if me else 0, "pts": me["pts"] if me else 0, "top": [{"n": x["username"], "p": x["pts"], "a": x["att"]} for x in top]})
     last = q("SELECT * FROM gwar WHERE (ga = ? OR gb = ?) AND status = 'bitti' ORDER BY id DESC LIMIT 1", (gid, gid), one=True)
     if last:
         mine = last["ga"] == gid
@@ -2823,6 +3070,26 @@ import kervan
 ROUTES.update(kervan.routes(globals()))
 
 
+RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
+RATE_LIM = {"/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+
+
+def rate_hit(who, path):
+    lim, win = RATE_LIM.get(path, (240, 60))
+    now = time.time()
+    with LOCK:
+        k = (who[-40:], path if path in RATE_LIM else "*")
+        ts = [t for t in RATE.get(k, ()) if now - t < win]
+        hit = len(ts) >= lim
+        if not hit:
+            ts.append(now)
+        RATE[k] = ts
+        if len(RATE) > 20000:
+            for kk in [kk for kk, v in RATE.items() if not v or now - v[-1] > 600]:
+                RATE.pop(kk, None)
+    return hit
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -2850,6 +3117,9 @@ class H(BaseHTTPRequestHandler):
         fn = ROUTES.get((method, path))
         if not fn:
             return self._send(404, {"detail": "Bulunamadı"})
+        who = self.headers.get("Authorization") or (self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip()
+        if rate_hit(who, path):
+            return self._send(429, {"detail": "Çok fazla istek. Biraz yavaşla."})
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > 4_000_000:
