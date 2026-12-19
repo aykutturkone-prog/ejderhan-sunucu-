@@ -141,8 +141,8 @@ NAT_LV = [3, 5, 9, 13, 16]
 CLASSES = ["muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"]
 CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban"}
 WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa"}
-PETS = ["kurt", "buz", "tazi", "rengeyigi", "anka", "guvercin", "akrep", "golem", "sahmaran"]
-MOUNTS = ["domuz", "ejder", "aslan", "unicorn", "kaplan", "alfakurt", "kutupayisi", "griffon"]
+PETS = ["rengeyigi", "panda", "penguen", "maymun", "leopar", "kirkurt", "grifon", "bozayi", "koc", "yaban", "tuncejder", "ateskurt", "buzejder", "gecepars", "ateskusu", "deve", "kartal", "kizilpanda", "baykus", "vasak", "tosbaga"]
+MOUNTS = ["karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg", "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan"]
 SETS_BY_TIER = {1: ["bozkurt", "boru"], 2: ["ayaz", "akdogan"], 3: ["kul", "alaz"], 4: ["serap", "turan"], 5: ["sahmeran", "sigin"],
                 6: ["erlik", "kizilhan"], 7: ["ejder", "ulker"], 8: ["tengri", "umay", "kayra", "tunga", "lotus", "ejderruh", "titan", "simsek", "ayana", "golge", "kartal", "demirdag", "yanardag", "kut"]}
 SLOTS = ["kask", "zirh", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "silah", "kalkan"]
@@ -322,7 +322,7 @@ def leader_try(uid, b, now):
 
 def start_values(b, rng):
     """Botların başlangıcı: en fazla 15. seviye, başlangıç peti (kurt), bineksiz, az elmas."""
-    b.update({"lv": rng.uniform(3, 15.9), "pet": "kurt", "pets": ["kurt"], "mt": "", "gems": rng.randint(20, 160), "plus": {}, "arena": 1000, "onur": 0, "tk": 5})
+    b.update({"lv": rng.uniform(3, 15.9), "pet": "kirkurt", "pets": ["kirkurt"], "mt": "", "gems": rng.randint(20, 160), "plus": {}, "arena": 1000, "onur": 0, "tk": 5})
 
 
 def ensure_bots():
@@ -343,6 +343,11 @@ def ensure_bots():
              "gear": round(rng.uniform(0.88, 1.18), 3), "chat": round(rng.uniform(0.2, 1.0), 2), "guildy": rng.random() < 0.55,
              "pet": rng.choice(PETS) if rng.random() < 0.7 else "", "mt": rng.choice(MOUNTS) if rng.random() < 0.45 else "",
              "cos": rng.random() < 0.25, "arena": rng.randint(900, 1600), "seed": rng.randint(1, 10**9), "plus": {}}
+        r2 = random.Random(name)
+        if b["pet"]:
+            b["pet"] = egg_pick(RAR_PET, r2)[0]
+        if b["mt"]:
+            b["mt"] = egg_pick(RAR_MT, r2)[0]
         if name in known:
             continue
         if taken(name) or taken(nick):
@@ -367,7 +372,7 @@ def ensure_bots():
     trng = random.Random(9090)
     for nick, cls in TR_BOTS:
         b = {"n": nick, "id0": "tr:" + nick, "lang": "tr", "mute": True, "c": cls, "kd": "bozkir", "lv": 0, "gear": round(trng.uniform(0.9, 1.15), 3), "chat": 0,
-             "guildy": trng.random() < 0.6, "pet": "kurt", "mt": "", "cos": trng.random() < 0.25, "arena": 1000, "seed": trng.randint(1, 10**9), "plus": {}}
+             "guildy": trng.random() < 0.6, "pet": "kirkurt", "mt": "", "cos": trng.random() < 0.25, "arena": 1000, "seed": trng.randint(1, 10**9), "plus": {}}
         if b["id0"] in known or taken(nick):
             row = S.q("SELECT id FROM users WHERE username = ?", (nick,), one=True)
             if row and S.kv_get("bot:%d" % row["id"]):
@@ -391,7 +396,7 @@ def ensure_bots():
         uids = []
         for i, (nick, cls) in enumerate(members):
             b = {"n": nick, "id0": "nat:" + nick, "lang": lang, "cty": cty, "c": cls, "kd": "bozkir", "lv": 0, "gear": round(nrng.uniform(0.9, 1.15), 3),
-                 "chat": round(nrng.uniform(0.15, 0.6), 2), "guildy": False, "nat": lang, "lead": i == 0, "pet": "kurt", "mt": "", "cos": nrng.random() < 0.25,
+                 "chat": round(nrng.uniform(0.15, 0.6), 2), "guildy": False, "nat": lang, "lead": i == 0, "pet": "kirkurt", "mt": "", "cos": nrng.random() < 0.25,
                  "arena": 1000, "seed": nrng.randint(1, 10**9), "plus": {}}
             lv0 = 16 if i == 0 else nrng.choice(NAT_LV)
             if b["id0"] in known:
@@ -667,7 +672,8 @@ def refresh_bot(uid, b, now, st=None):
                 sets[it["set"]] = sets.get(it["set"], 0) + 1
         sp = next((k for k, n in sets.items() if n >= 8), "")
         sk = f"{cls}_{rng.choice(['1', '2', '3'])}" if b.get("cos") and cls != "ruhban" else ""
-        pt = f"{b['pet']}{1 + min(2, L // 25)}" if b.get("pet") else ""
+        fix_old(b)
+        pt = f"{ {'rengeyigi': 'ren'}.get(b['pet'], b['pet'])}{1 + min(2, L // 25)}" if b.get("pet") else ""
         owned = bot_titles(uid, b, st)
         tt = pick_title(b, owned, now)
         st["titles"] = {"owned": owned, "on": tt or None}
@@ -1133,15 +1139,40 @@ def tourn_try(uid, b, now):
     b["tn"] = N
 
 
-# Elmasla alınan yoldaş ve binekler (oyundaki fiyatlar). Her sınıf kendine uygun olanı hedefler.
-PET_COST = {"kurt": 0, "rengeyigi": 0, "buz": 120, "tazi": 260, "guvercin": 300, "akrep": 380, "golem": 420, "anka": 450, "sahmaran": 500}
-MOUNT_COST = {"domuz": 150, "ejder": 600, "aslan": 700, "kaplan": 800, "unicorn": 900, "kutupayisi": 950, "alfakurt": 1000, "griffon": 1200}
-PET_FOR = {"muhafiz": "golem", "akinci": "akrep", "fedai": "akrep", "buyucu": "sahmaran", "mistik": "sahmaran", "ruhban": "golem"}
-MOUNT_FOR = {"muhafiz": "kutupayisi", "akinci": "alfakurt", "fedai": "alfakurt", "buyucu": "griffon", "mistik": "griffon", "ruhban": "griffon"}
+# Yoldaş ve binekler yalnızca yumurtadan çıkar (oyundaki gibi): pet yumurtası 500, binek yumurtası 1000 elmas.
+# nadirlik: 0 sıradan .. 5 mitik; çıkma şansları oyundakiyle aynı
+RAR_PET = {"yaban": 0, "kirkurt": 0, "penguen": 0, "deve": 0, "koc": 1, "vasak": 1, "maymun": 1, "panda": 2, "leopar": 2, "kizilpanda": 2,
+           "tosbaga": 3, "kartal": 3, "baykus": 3, "bozayi": 4, "gecepars": 4, "ateskurt": 4, "grifon": 5, "tuncejder": 5, "buzejder": 5, "ateskusu": 5}
+RAR_MT = {"bozgergedan": 0, "doruat": 0, "esek": 0, "altindeve": 0, "ayazkurdu": 1, "magaraayisi": 1, "karaat": 1, "devakrep": 1, "gokkoc": 1,
+          "kaplumbaga": 2, "golgepars": 2, "semender": 2, "bozgrifon": 2, "gergedan": 3, "kilicdis": 3, "hayaletat": 3, "buzkaplan": 3, "tulpar": 3,
+          "altinayi": 4, "karaaslan": 4, "kerberos": 4, "alevat": 4, "simurg": 4, "mamut": 5, "gecekaplan": 5, "karaejder": 5, "akgeyik": 5}
+# oyundan kaldırılan eski pet/binekler → yerine gelenler (kayıtlı botlarda)
+OLD_PET = {"kurt": "kirkurt", "buz": "kirkurt", "tazi": "vasak", "anka": "ateskusu", "guvercin": "baykus", "akrep": "gecepars", "golem": "tosbaga", "sahmaran": "buzejder"}
+OLD_MT = {"domuz": "doruat", "ejder": "semender", "aslan": "karaaslan", "unicorn": "tulpar", "kaplan": "gecekaplan", "alfakurt": "ayazkurdu", "kutupayisi": "altinayi", "griffon": "bozgrifon"}
+
+
+def fix_old(b):
+    if b.get("pet") in OLD_PET:
+        b["pet"] = OLD_PET[b["pet"]]
+    if b.get("mt") in OLD_MT:
+        b["mt"] = OLD_MT[b["mt"]]
+    if b.get("pets"):
+        b["pets"] = list(dict.fromkeys(OLD_PET.get(x, x) for x in b["pets"]))
+
+
+EGG_ODDS = (47, 29, 15, 6, 2.5, 0.5)
+EGG_COST = {"pet": 500, "mt": 1000}
+
+
+def egg_pick(rar, rng=random):
+    """Nadirliği oyundaki şanslarla seçer, o nadirlikten rastgele birini döndürür."""
+    r = rng.choices(range(6), weights=EGG_ODDS)[0]
+    pool = [k for k, v in rar.items() if v == r]
+    return rng.choice(pool), r
 
 
 def shop_try(uid, b, now):
-    """Günlük giriş elması; elmas biriktikçe önce sınıfına uygun yoldaşı, sonra bineği alır."""
+    """Günlük giriş elması; elmas biriktikçe yumurta açar, daha nadir olanı kuşanır."""
     day = S.ist_day()
     if b.get("gday") != day:
         b["gday"] = day
@@ -1149,25 +1180,24 @@ def shop_try(uid, b, now):
     if random.random() > 0.03:
         return
     g = int(b.get("gems", 0))
-    want_pet, want_mt = PET_FOR[b["c"]], MOUNT_FOR[b["c"]]
-    pets = b.setdefault("pets", [b.get("pet") or "kurt"])
-    if want_pet not in pets and g >= PET_COST[want_pet]:
-        b["gems"] = g - PET_COST[want_pet]
-        pets.append(want_pet)
-        b["pet"] = want_pet
-        b["dirty"] = True
+    pets = b.setdefault("pets", [b.get("pet") or "kirkurt"])
+    kind = "pet" if (g < EGG_COST["mt"] or random.random() < 0.5) else "mt"
+    if g < EGG_COST[kind]:
         return
-    if b.get("mt") != want_mt and g >= MOUNT_COST[want_mt] and want_pet in pets:
-        b["gems"] = g - MOUNT_COST[want_mt]
-        b["mt"] = want_mt
-        b["dirty"] = True
-        if random.random() < 0.4:
-            queue_solo(uid, b, random.choice(["finally got my mount", "new mount yay", "saved gems for weeks for this mount lol"]), now + random.uniform(10, 60))
-        return
-    if not b.get("mt") and want_pet in pets and g >= MOUNT_COST["domuz"] and random.random() < 0.15:
-        b["gems"] = g - MOUNT_COST["domuz"]
-        b["mt"] = "domuz"
-        b["dirty"] = True
+    b["gems"] = g - EGG_COST[kind]
+    b["dirty"] = True
+    if kind == "pet":
+        got, r = egg_pick(RAR_PET)
+        if got not in pets:
+            pets.append(got)
+        if r >= RAR_PET.get(b.get("pet") or "", -1):
+            b["pet"] = got
+    else:
+        got, r = egg_pick(RAR_MT)
+        if r >= RAR_MT.get(b.get("mt") or "", -1):
+            b["mt"] = got
+            if r >= 3 and random.random() < 0.5:
+                queue_solo(uid, b, random.choice(["finally got a good mount from the egg", "new mount yay", "omg rare mount from egg lol"]), now + random.uniform(10, 60))
 
 
 def el_try(uid, b, now):

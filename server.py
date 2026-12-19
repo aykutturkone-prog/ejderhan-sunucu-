@@ -480,7 +480,8 @@ def skin_ok(sk: str, username: str) -> str:
     return sk
 
 
-MOUNT_IDS = ("domuz", "ejder", "aslan", "unicorn", "kaplan", "alfakurt", "kutupayisi", "griffon")
+MOUNT_IDS = ("karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg",
+             "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan")
 
 
 # Set görünümleri: bir setin 8 parçası tamamlanınca karakter o setin görünümüne geçer (kostüm yoksa).
@@ -2433,11 +2434,11 @@ def war_cands(gid, now):
 
 
 def war_register(authorization):
-    """Lonca lideri savaş başlatır: kayıt aşaması yok, rastgele uygun bir loncayla hemen eşleşip 6 saatlik savaş açılır."""
+    """Lonca başkanı veya yetkili savaşa kaydolur: kayıt aşaması yok, rastgele uygun bir loncayla hemen eşleşip 6 saatlik savaş açılır."""
     u = auth(authorization)
     m = need_member(u)
-    if m["role"] != "baskan":
-        raise HTTPException(403, "Lonca savaşını yalnızca lonca lideri başlatabilir")
+    if m["role"] not in ("baskan", "yetkili"):
+        raise HTTPException(403, "Lonca savaşına yalnızca lonca başkanı veya yetkili kaydolabilir")
     gid = m["guild_id"]
     with LOCK:
         g = db.execute("SELECT * FROM guilds WHERE id = ?", (gid,)).fetchone()

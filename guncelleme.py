@@ -186,4 +186,38 @@ DUYURULAR = [
         ),
         "rew": {"gems": 500, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "kagit": 1}},
     },
+    {
+        "id": "2026-12-yumurta-mekanlar",
+        "title": "Büyük Güncelleme: Yeni Mekânlar, Pet ve Binek Yumurtaları, Lonca Savaşı",
+        "body": (
+            "Büyük güncelleme yayında! Güncelleme hediyesi olarak 2.000 elmas, 1.000 Noel süsü ve Güçlendirme Taşı gönderdik: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V. Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "KASABA VE MEKÂNLAR YENİLENDİ\n"
+            "Kasabanın görünümü yenilendi; Kule, Arena, Pazar, Dükkân, Demirci, Grup Zindanları, Krallık, Dünya Bossu ve Lonca Salonu için iç mekân tasarımları eklendi. Her mekânın kendi NPC'si var: başının üstünde ünlem işareti olan NPC'ye dokunup konuşarak ilgili ekrana geçebilirsin.\n"
+            "• Binekler yalnızca açık alanlarda (kasaba ve pazar) görünür; petler, kostümler, ünvanlar ve auralar her yerde görünür.\n"
+            "• Oyuncu isimleri karakterin altında yazar: kendi adın mavi, diğer oyuncuların adı yeşil.\n"
+            "\n"
+            "PET VE BİNEK YUMURTALARI\n"
+            "20'den fazla yeni pet ve binek eklendi. Artık tüm pet ve bineklerin bir nadirlik seviyesi var: Sıradan, Yaygın, Nadir, Epik, Efsanevi ve Mitik. Pet ve binekler artık yalnızca yumurtadan, rastgele bir nadirlikte çıkar: Pet Yumurtası 500, Binek Yumurtası 1.000 elmas.\n"
+            "• Çıkma şansları: Sıradan %47, Yaygın %29, Nadir %15, Epik %6, Efsanevi %2.5, Mitik %0.5.\n"
+            "• Yumurta, çıkan nadirlikte henüz sahip olmadığın birini verir; o nadirlikteki her şeye sahipsen elmasın bir kısmı iade edilir.\n"
+            "• Her nadirlikte her sınıfa uygun pet ve binek var; nadirlik arttıkça bonuslar güçlenir.\n"
+            "• Eski pet ve binekler oyundan kaldırıldı. Bozkurt'un Kır Kurdu'na dönüştü ve seviyesi korundu; kaldırılan diğer her pet ve binek için sana 1 ücretsiz yumurta verildi. Yoldaş sekmesindeki \"Ücretsiz Aç\" düğmesiyle açabilirsin.\n"
+            "\n"
+            "LONCA SAVAŞI\n"
+            "Lonca savaşına artık lonca başkanının veya yetkilinin kaydolması yeterli. Diğer üyeler kaydolmasa bile savaşa katılmış sayılır, ancak saldırı yapmadıkları sürece puan kazanamazlar.\n"
+            "Lonca savaşları için savaş ekranı eklendi: saldırdığında rakip loncadan bir oyuncuyla karşılaşır ve savaşı canlı izlersin.\n"
+            "\n"
+            "YENİ LV 80 SETLERİ\n"
+            "Lv 80'e 10 yeni ekipman seti eklendi; her birinin eşsiz bir savaş pasifi var. Setler sekmesinde her setin hangi sınıflara önerildiğini görebilirsin.\n"
+            "\n"
+            "SINIF DENGESİ\n"
+            "• PvP'de sınıflar arasındaki güç farkı dengelendi.\n"
+            "• Ruhban artık her tur büyü gücüyle orantılı bir temel saldırı yapar. Büyü gücü Ruhban'ın temel saldırısını, Ruh gücü ise çağırdığı yaratıkların saldırı ve savunmasını artırır.\n"
+            "• Ruhban'a yeni temel yetenek: Ruh Topu, düşmana bir ruh topu fırlatır.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 2000, "sus": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
 ]
