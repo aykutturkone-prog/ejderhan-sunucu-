@@ -2999,6 +2999,7 @@ def han_login_hook(uid, username, meta):
 
 ROUTES = {
     ("GET", "/api/health"): lambda b, a, qs: health(),
+    ("GET", "/"): lambda b, a, qs: {"ok": True, "mesaj": "Ejderhan sunucusu çalışıyor. Durum: /api/health"},
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
     ("POST", "/api/login"): lambda b, a, qs: login(Obj(b, username="", password="")),
     ("POST", "/api/nick"): lambda b, a, qs: set_nick(Obj(b, nick=""), a),
