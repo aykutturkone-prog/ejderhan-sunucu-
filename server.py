@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS msg_ch ON messages(ch, id);
 CREATE TABLE IF NOT EXISTS flags (user_id INTEGER NOT NULL, ts REAL NOT NULL, what TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS slog (user_id INTEGER NOT NULL, ts REAL NOT NULL, d TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS slog_t ON slog(ts);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mail (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, ts REAL NOT NULL, kind TEXT NOT NULL,
@@ -229,11 +231,49 @@ def grant_add(uid, rew):
             g[k] = g.get(k, 0) + int(rew.get(k) or 0)
     for k, v in (rew.get("mats") or {}).items():
         g.setdefault("mats", {})[k] = g.get("mats", {}).get(k, 0) + int(v or 0)
+    for k in ("sus", "toz"):   # bu ikisi postada üst düzeyde gelir, istemcide mats içine yazılır
+        if rew.get(k):
+            g.setdefault("mats", {})[k] = g.get("mats", {}).get(k, 0) + int(rew.get(k) or 0)
     n = len(rew.get("items") or []) + len(rew.get("xitems") or []) + (1 if rew.get("item") else 0)
     if n:
         g["items"] = g.get("items", 0) + n
     g["t"] = time.time()
     kv_set("grant:%d" % uid, json.dumps(g))
+
+
+def grant_use(uid, old, new, old_ts):
+    """Kayıt kabul edildi: postadan gelen izinden yalnızca bu kayıtta gerçekten kullanılan kısım düşülür.
+    (Ödülü içermeyen bir kayıt — ör. ödül alınırken araya giren otomatik kayıt — izni silmez.) İzin 24 saatte sona erer."""
+    raw = kv_get("grant:%d" % uid)
+    if not raw or raw == "{}":
+        return
+    g = json.loads(raw)
+    if not old or time.time() - (g.get("t") or 0) > 24 * 3600:
+        kv_set("grant:%d" % uid, "{}")
+        kv_set("mclaim:%d" % uid, "[]")
+        return
+    hrs = min(max(0.0, time.time() - (old_ts or time.time())), 48 * 3600) / 3600 + 0.05
+    d = lambda k: (new.get(k) or 0) - (old.get(k) or 0)
+    if g.get("gems"):
+        g["gems"] = max(0, g["gems"] - max(0, d("gems") - (120 + hrs * 400)))
+    if g.get("gold"):
+        g["gold"] = max(0, g["gold"] - max(0, d("gold") - (300000 + hrs * 500000)))
+    om, nm = old.get("mats") or {}, new.get("mats") or {}
+    for k, v in list((g.get("mats") or {}).items()):
+        base, rate = GT_RATE.get(k, (3000, 4000))
+        inc = (nm.get(k) or 0) - (om.get(k) or 0)
+        g["mats"][k] = max(0, v - max(0, inc - (base + hrs * rate)))
+    if g.get("exp") and int(new.get("level") or 1) > int(old.get("level") or 1):
+        g["exp"] = 0
+    if g.get("items"):
+        oid = {str(x.get("id")) for x in list(old.get("bag") or []) + list((old.get("eq") or {}).values()) if isinstance(x, dict)}
+        nn = sum(1 for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict) and str(x.get("id")) not in oid)
+        g["items"] = max(0, g["items"] - max(0, nn - (60 + hrs * 400)))
+    g["mats"] = {k: v for k, v in (g.get("mats") or {}).items() if v > 0}
+    left = any(g.get(k) for k in ("gold", "gems", "exp", "items")) or g["mats"]
+    kv_set("grant:%d" % uid, json.dumps(g) if left else "{}")
+    if not left:
+        kv_set("mclaim:%d" % uid, "[]")
 
 
 def item_ok(it, L):
@@ -286,37 +326,103 @@ def guard_save(uid, old, new, old_ts):
             return "yeni hesapta yüksek değer"
         return None
     g = json.loads(kv_get("grant:%d" % uid) or "{}")
-    dt = max(0.0, now - (old_ts or now))
-    hrs = min(dt, 48 * 3600) / 3600 + 0.05
     oL = int(old.get("level") or 1)
-    gu = 8 + max(L, oL) * 6
     d = lambda k: (new.get(k) or 0) - (old.get(k) or 0)
-    # Elmas Borsası: altınla elmas alınır (1500) / elmas altına satılır (1000) — takas payı
-    if d("gold") > 300000 + hrs * (500000 + 6000 * gu) + g.get("gold", 0) + max(0, -d("gems")) * 1000:
-        return "altın artışı"
-    if d("gems") > 120 + hrs * 400 + g.get("gems", 0) + max(0, -d("gold")) / 1500:
-        return "elmas artışı"
-    lv_rate = 30 if oL < 20 else 10 if oL < 40 else 4
-    if L - oL > 3 + int(hrs * lv_rate) + (3 if g.get("exp") else 0):
-        return "seviye artışı"
+    # Yalnızca hiçbir oyun yoluyla mümkün olmayan UÇ değerler reddedilir. Kamp, pazar satışı, posta ödülü gibi büyük ama
+    # meşru kazançlar kabul edilir; olağan dışı kazançlar kayda engel olmaz, arka planda (denetim_tick) incelenir.
+    if d("gems") > HARD_LIM["gems"] + g.get("gems", 0) + max(0, -d("gold")) / 1500:
+        return "elmas artışı: +%d" % d("gems")
+    if d("gold") > HARD_LIM["gold"] + g.get("gold", 0) + max(0, -d("gems")) * 1000:
+        return "altın artışı: +%d" % d("gold")
+    if L - oL > HARD_LIM["level"]:
+        return "seviye artışı: +%d" % (L - oL)
     om, nm, gm = old.get("mats") or {}, new.get("mats") or {}, g.get("mats") or {}
     for k, v in nm.items():
         inc = (v or 0) - (om.get(k) or 0)
-        base, rate = GT_RATE.get(k, (3000, 4000))
-        if inc > base + hrs * rate + gm.get(k, 0):
-            return "malzeme artışı"
+        if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
+            return "malzeme artışı: %s +%d" % (k, inc)
     oid = set(seen)
     nid = [x for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict)]
-    if sum(1 for x in nid if str(x.get("id")) not in oid) > 60 + hrs * 400 + g.get("items", 0):
+    if sum(1 for x in nid if str(x.get("id")) not in oid) > HARD_LIM["items"] + g.get("items", 0):
         return "eşya artışı"
     oslp, nslp = old.get("slp") or {}, new.get("slp") or {}
     for k, v in nslp.items():
-        if (v or 0) - (oslp.get(k) or 0) > 2 + int(hrs * 20):
+        if (v or 0) - (oslp.get(k) or 0) > 10:
             return "yükseltme artışı"
     oa, na = (old.get("arena") or {}).get("pts") or 0, (new.get("arena") or {}).get("pts") or 0
-    if na - oa > 80 + hrs * 400:
+    if na - oa > HARD_LIM["arena"]:
         return "arena puanı artışı"
     return None
+
+
+# Tek kayıtta kesin reddedilen uç sınırlar (posta/pazar ödülleri ve altın-elmas takası bunlara ayrıca eklenir).
+HARD_LIM = {"gems": 50000, "gold": 1_000_000_000, "level": 40, "mat": 500000, "items": 3000, "arena": 20000}
+HARD_MAT = {"gt5": 3000, "gt4": 8000, "gt3": 20000}
+# Arka plan denetimi: 24 saatte (posta/pazar ödülleri düşüldükten sonra) bunların üstündeki kazanç incelemeye alınır.
+DENETIM_24S = {"gems": 6000, "gold": 150_000_000, "level": 30, "gt5": 40, "gt4": 120}
+
+
+def save_audit(uid, old, new, used):
+    """Kabul edilen kaydın kazançları (posta/pazar ödülünden gelen kısım ayrı) arka plan denetimi için yazılır."""
+    if not old:
+        return
+    d = {}
+    for k in ("gold", "gems"):
+        v = (new.get(k) or 0) - (old.get(k) or 0)
+        if v > 0:
+            d[k] = v
+    lv = int(new.get("level") or 1) - int(old.get("level") or 1)
+    if lv > 0:
+        d["level"] = lv
+    om, nm = old.get("mats") or {}, new.get("mats") or {}
+    for k in ("gt4", "gt5"):
+        v = (nm.get(k) or 0) - (om.get(k) or 0)
+        if v > 0:
+            d[k] = v
+    if not d:
+        return
+    if used:
+        d["g"] = used
+    q("INSERT INTO slog (user_id, ts, d) VALUES (?, ?, ?)", (uid, time.time(), json.dumps(d)), commit=True)
+
+
+def admin_incele(qs):
+    """Hile şüphesi listesi (yalnızca Render'da ADMIN_KEY tanımlıysa ve ?key= doğruysa)."""
+    key = os.environ.get("ADMIN_KEY", "")
+    got = (qs.get("key") or [""])[0] if isinstance(qs, dict) else ""
+    if not key or not secrets.compare_digest(str(got), key):
+        raise HTTPException(404, "Bulunamadı")
+    rows = q("SELECT f.ts, f.what, u.username FROM flags f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.ts DESC LIMIT 300")
+    return {"kayit": [{"zaman": time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["ts"] + 3 * 3600)), "oyuncu": r["username"], "neden": r["what"]} for r in rows]}
+
+
+def denetim_tick(now):
+    """10 dakikada bir: son 24 saatte olağan dışı kazanç yapan oyuncular 'İNCELE' olarak işaretlenir (kayıtları engellenmez)."""
+    last = float(kv_get("denetim_t") or 0)
+    if now - last < 600:
+        return
+    kv_set("denetim_t", str(now))
+    q("DELETE FROM slog WHERE ts < ?", (now - 3 * 86400,), commit=True)
+    tot = {}
+    for r in q("SELECT user_id, d FROM slog WHERE ts >= ?", (now - 86400,)):
+        x = json.loads(r["d"])
+        t = tot.setdefault(r["user_id"], {})
+        gu = x.get("g") or {}
+        for k, v in x.items():
+            if k == "g":
+                continue
+            t[k] = t.get(k, 0) + v - (gu.get("mats", {}).get(k, 0) if k.startswith("gt") else gu.get(k, 0))
+    day = ist_day(now)
+    for uid, t in tot.items():
+        over = ["%s +%s" % (k, fnum(int(v))) for k, v in t.items() if k in DENETIM_24S and v > DENETIM_24S[k]]
+        if not over:
+            continue
+        key = "denetim:%d:%s" % (uid, day)
+        if kv_get(key):
+            continue
+        kv_set(key, "1")
+        q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (uid, now, "İNCELE (24 saat): " + ", ".join(over)), commit=True)
+        print("[denetim] incelenecek oyuncu", uid, over, flush=True)
 
 
 def flag_jump(uid, old, new):
@@ -543,11 +649,21 @@ def save(s, authorization):
         if why:
             q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (u["id"], time.time(), "RED: " + why), commit=True)
             print("HILE?", u["username"], why, flush=True)
-            raise HTTPException(412, "Kayıt doğrulanamadı (%s). Sunucudaki son kaydın yükleniyor." % why)
+            back = mail_unclaim_recent(u["id"])
+            raise HTTPException(412, "Kayıt doğrulanamadı (%s). Sunucudaki son kaydın yükleniyor." % why + (" Aldığın posta ödülleri postana geri kondu, tekrar alabilirsin." if back else ""))
     if cur:
         flag_jump(u["id"], old, s.state)
-    if (kv_get("grant:%d" % u["id"]) or "{}") != "{}":
-        kv_set("grant:%d" % u["id"], "{}")
+    g0 = json.loads(kv_get("grant:%d" % u["id"]) or "{}")
+    grant_use(u["id"], old, s.state, cur["updated"] if cur else None)
+    g1 = json.loads(kv_get("grant:%d" % u["id"]) or "{}")
+    used = {k: g0.get(k, 0) - g1.get(k, 0) for k in ("gold", "gems") if g0.get(k, 0) - g1.get(k, 0) > 0}
+    um = {k: v - (g1.get("mats") or {}).get(k, 0) for k, v in (g0.get("mats") or {}).items() if v - (g1.get("mats") or {}).get(k, 0) > 0}
+    if um:
+        used["mats"] = um
+    try:
+        save_audit(u["id"], old, s.state, used)
+    except Exception as e:  # noqa
+        print("AUDIT ERR", repr(e), flush=True)
     meta = dict(s.meta or {})
     meta["l"] = int(s.state.get("level") or 1)          # PvP statları kayıttaki kahramandan
     if s.state.get("cls"):
@@ -850,6 +966,45 @@ def pazar_arti_sifirla():
     return n
 
 
+ONARIM_DUYURU = "2026-12-yumurta-mekanlar"
+
+
+ONARIM_BASLIK = "Güncelleme Hediyesi Yeniden Gönderildi"
+ONARIM_METIN = ("Güncelleme hediyeni aldıktan sonra sunucudaki bir hata yüzünden kaydın reddedildi ve ödüllerin geri alındı. Bunun için özür dileriz.\n"
+                "Hata düzeltildi; hediyen ekte yeniden gönderildi. \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+                "\n"
+                "İyi oyunlar!")
+
+
+def hediye_onar():
+    """Tek seferlik: güncelleme hediyesini ALDIKTAN sonra kaydı hile korumasına takılan (ödülü geri alınan) oyunculara hediye
+    ikinci bir postayla yeniden gönderilir. Hediyeyi hiç almamış olanlara (postası hâlâ açık) ikinci posta gitmez."""
+    key = "onarim:" + ONARIM_DUYURU
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        r = db.execute("SELECT v FROM kv WHERE k = ?", ("upd_mail:" + ONARIM_DUYURU,)).fetchone()
+        if not r:
+            return 0
+        t0 = float(json.loads(r["v"]).get("ts") or 0)
+        rows = db.execute("""SELECT DISTINCT m.user_id, m.rew FROM mail m
+                             WHERE m.kind = 'guncelleme' AND m.ts >= ? AND m.claimed = 1 AND m.rew IS NOT NULL
+                               AND EXISTS (SELECT 1 FROM flags f WHERE f.user_id = m.user_id AND f.ts >= ? AND f.what LIKE 'RED:%')""", (t0 - 1, t0)).fetchall()
+        now = time.time()
+        try:
+            for x in rows:
+                db.execute("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, 'guncelleme', ?, ?, ?, NULL)",
+                           (x["user_id"], now, ONARIM_BASLIK, ONARIM_METIN, x["rew"]))
+                db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", ("grant:%d" % x["user_id"], "{}"))
+            db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": len(rows)})))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    print("[onarim] %d oyuncuya güncelleme hediyesi ikinci postayla yeniden gönderildi" % len(rows), flush=True)
+    return len(rows)
+
+
 def duyuru_postala():
     """guncelleme.py'deki yeni duyuruları, o an kayıtlı TÜM hesapların postasına bir kez gönderir.
     Postalar ve "gönderildi" işareti tek işlemde yazılır: yarım kalırsa hiçbiri yazılmaz, tekrar açılışta ikinci kez gitmez."""
@@ -962,9 +1117,25 @@ def mail_claim(c, authorization):
     rew = json.loads(r["rew"])
     try:
         grant_add(u["id"], rew)
+        lst = [x for x in json.loads(kv_get("mclaim:%d" % u["id"]) or "[]") if time.time() - x[1] < 1800][-30:]
+        kv_set("mclaim:%d" % u["id"], json.dumps(lst + [[r["id"], time.time()]]))
     except Exception:
         pass
     return {"id": r["id"], "rew": rew}
+
+
+def mail_unclaim_recent(uid):
+    """Kayıt reddedildiyse, son 30 dakikada alınıp henüz kayda geçmemiş posta ödülleri postaya geri konur (ödül kaybolmaz)."""
+    g = json.loads(kv_get("grant:%d" % uid) or "{}")
+    if not any(g.get(k) for k in ("gold", "gems", "exp", "items")) and not g.get("mats"):
+        return 0
+    ids = [x[0] for x in json.loads(kv_get("mclaim:%d" % uid) or "[]") if time.time() - x[1] < 1800]
+    if not ids:
+        return 0
+    q(f"UPDATE mail SET claimed = 0 WHERE user_id = ? AND id IN ({','.join('?' * len(ids))})", (uid, *ids), commit=True)
+    kv_set("mclaim:%d" % uid, "[]")
+    kv_set("grant:%d" % uid, "{}")
+    return len(ids)
 
 
 def shop_stamina(authorization):
@@ -2103,6 +2274,7 @@ def scheduler():
             tourn_tick(now)
             war_tick(now)
             kw_tick(now)
+            denetim_tick(now)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ?", (now,)):
                 raid_run(r)
             q("DELETE FROM reports WHERE ts < ? AND id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL)", (now - 86400,), commit=True)
@@ -2999,6 +3171,7 @@ def han_login_hook(uid, username, meta):
 
 
 ROUTES = {
+    ("GET", "/api/admin/incele"): lambda b, a, qs: admin_incele(qs),
     ("GET", "/api/health"): lambda b, a, qs: health(),
     ("GET", "/"): lambda b, a, qs: {"ok": True, "mesaj": "Ejderhan sunucusu çalışıyor. Durum: /api/health"},
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
@@ -3151,6 +3324,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     pazar_arti_sifirla()
     duyuru_postala()
+    hediye_onar()
     threading.Thread(target=scheduler, daemon=True).start()
     botlar.start(sys.modules[__name__])
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)
