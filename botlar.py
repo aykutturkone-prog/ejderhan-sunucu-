@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import zlib
 import secrets
 import sys
 import threading
@@ -139,8 +140,10 @@ NAT_BOTS = {"ko": ["South Korea", "청룡단", "CRD", [["Hwarang", "muhafiz"], [
 NAT_PW = {"Hwarang": ["d6d31c226ac54f51d724b000db4879ff", "e4a1c5e60b1cc65ce2208f742cc54726b0fe4baa2345d8f24639e7bf409a6713"], "Haneul": ["86a24bc2dfbd83b83eb65f1479d5db83", "fea32f6882bc651c7c73f1c7ea521c280fa7cbfffe158820a585c9528ab093e1"], "Byeolbit": ["7ff78a97a55628b9c36cb85bba5c9ebc", "0a75f1a2ce2e053b62befc3fadb3dc43403d9abd2aa23d1e1495cde4a02eb37e"], "Doyoon77": ["9a3eced06e872fe7ca2841a68a2b6bdb", "3927b4962e744a2060ddb32f724d2f31c1aeb2b11bba7c82fd958c92c1d6f3be"], "MinjunGG": ["e10f0bc0c927a9f3cee2f8dcd1875786", "61f2f45441019f37cefc880963d0ed125229141f45ea80a024a4380510070d69"], "SeoulArcher": ["edf0ba9d19bc89be82e29f3455ae4557", "82b324d5ad55dfa8447684adf7251f498d9a66e4dcc2cb4412d69c4d440a3471"], "Gumiho": ["a4b8ade3ba44ef3f02c226176f9b1d10", "b637a52972f96491d39b5bb6a590d64f27530a632563d9dd6fcec864b19ff244"], "Hodori": ["3e1202877b49d675b9c636185b8e2a7b", "a6378f2366998e8ceb41d4ac7c8c5b43e5f80449dd2943f24281199021b6facb"], "Jiyoo": ["c956c5e8002a767c58f9627e32cfe8b9", "5715bdc57538b5bf0cebaa2328b228b0126e002cc1e37f12a9f19109633ced18"], "Daebak": ["84603f6a2f841e5ed5c3b95be8fbf694", "ffd9f031eb05f66ff954d84fb1abbedb91c5c375d7b3002f0a2db44af45b2c33"], "Mandirigma": ["de103df40c9928f96282a1824df01521", "ed2155748f610f1cd6d8ef7f5cc7eccf4f3498d2e89c758c227de58fd96b7f09"], "Bayani": ["f2b2391a61c7c64a99f2f17c4b09167d", "7fb2d191c314d1c3a30eee384018a76ed87ed97e5e068608c91417d595368498"], "Lakan": ["f1bda23d32f39bc92223eff892fb57b1", "1ca83c58fb99223e0cc5fbe10da5857ebeb9b09e648c4ac67e184618abc72954"], "Kidlat": ["e7bfe15ecf66ca208e4662d673639e2d", "db4261abe3801a5b2dae7033163f1b9ba18e812c8b1b2446ef490a2999f47505"], "DatuX": ["bf1d5b9b2f9c537bf47d9cccab7fb504", "e9a5996775dc59e09c89ba7f00ed4658556836920fd7d311c03ffa2162da2b21"], "AgilaPH": ["c700fb2e4791c3a80d4c2dc03b2aca07", "2384e475be93babe5ed8639322968b85b353ab0e5ff4c819b2b422fae6a67c9f"], "Tikbalang": ["f1bedcab20ed74de67f242974eeacacd", "7e56d0605b185c1512afbcf82699ea0d22f50d02ad2b2894d0587d9d80b761c9"], "PinoyPride": ["73d3d72fd4fbf9200c3f0d66c29c0d73", "2dc58e267c01957844b21fa13274159ae64d249909470d584b4388ec89dae85e"], "Bagwis": ["c936458e1d87208fac82161ffaa592a4", "bc6bbc576662d46ad1e0e6c6e3f56f0e9ab4d0fe4b878b0c927f4970a973b3a1"], "Sinag": ["aa27d7fceb612bd015357bb294094880", "eb3a9f9863d8319e928ddf14f2ba02bdf0848b00decfc847eb01b161bbed44c2"], "RongVang": ["787c709b1f04476778bd23b82d749dd1", "9c891f62b4b7a0bf6635c2bed9b8e490e51271d36b2881d2114e9ea96d448f2c"], "KiemSi": ["83dcf59026efcf36e9e58170be5fc0d8", "c76a9c30cb1966caf3004d9aac0d8f45de896e20cde102a234850cf50b030982"], "ChienBinh": ["2ffaaa05f07360310d6f4d5976958e09", "3c772b63669c34ad14af60a731c258d956217b6abaf58b5965525596ae9291ba"], "PhuongHoang": ["856b5a8756058ffdf20000433e13c8c8", "cf1b432823bfd8cc4310b3e0387c4186cb6e590dbcd1f44ea54f681f13fd5d63"], "SatThu": ["f79dc67463c327482f1be90ef02bccae", "1875076d5d21ffc0f1ca1f46008306f8d13a0b19f6d03a143ec576587a9fdc12"], "MaThuat": ["e12846b428e7a6721266a45ae5654d65", "d958fecacb8639c84ebc484501314d64a5bd90c24c294559eb96fe57468ad60f"], "HoangDe": ["0d99dde7a3d00e01298a8a5a25ea161a", "64b87c7f157ceb7ab9e23174b668e27cfdf373e6ff501a301ec348f5b12b1a90"], "BongMa": ["5648207c11f1ff03b5b5f55eeeee65cd", "a68c9970035d573ca6d819a216728b4e6d27f40ed886ae464cb8ca9506ebb411"], "ThanhLong": ["753436e554239bd2af0736c77b7653b8", "b24f5c7910328cdda0ec02d3972c24d2250760ede301052848ab6450bdf695ed"], "PhuThuy": ["0f06231257cac8f83a2cb00e063f4df6", "a7ab5a50551348f18181a352c5fa4cc78552ac01923b992ca423048c286f35bc"], "Donnerfaust": ["0c8a02581b6f479d87d9faa2e94a17eb", "305e557ca07be0d625fc58ae82fd0b4f8339e355301a3e03743143adafbc5c33"], "Nachtfalke": ["b6d058d73e2fdbe6dfb94d6a8ed6b4ce", "0bc588242a79ffae3385df8fa021650d5e49c1ecba2cd54032069dd792b00ed9"], "Eiswolf": ["be999c3d65ca6dae02adba2a706d4054", "dcfcb6251a6329410e47da1eac88b0b3f890fd783537d36af3729a1fd23296df"], "Sturmklinge": ["ed257ae90177de82dd435f40da271518", "8fc01f7aa6226fbc7d4d30242d83f04b0271162b106fcde2d4c4b18a97633e82"], "Drachenherz": ["6a4069311c44026529359bc34c5979f4", "d1940df22bc5f68e0be0b72e97cd35e1d5ba470af9c71178b28e3852620180c5"], "Feuerseele": ["0d46b2ca538b14bafcc46d4a9a76fe06", "22f05f347d87b179349f59ef87af342fcbcb4039122f470c8caf8de1fc16d1ae"], "Schattenjaeger": ["3ca42fd91463101832fc2781828e7b2d", "7cf186727e4dfb063ec210bc00bb0f6f9fb69da1eaa18fd427507c275994b935"], "Runenmeister": ["98cbb20b409b0c7a4a12e95727de9a87", "bef7e049855cf57b61b246f0b0ee1db334b2e43ca227ef98ad41d418a258cb75"], "Wolfsblut": ["c9bd23acd90155d32fb55ac1aa5fbd8b", "2efcf53a8e25cfb4781e3561689a619fc499a8e272763bce3af9f05e798b2a3a"], "Lichtbringer": ["b1a9e4dcb0648b128e3661728e3f6661", "cc92df14ca234b5a884d4c7c47d90de119631cee57405fcaf44e7b273ed80d25"], "Lusitano": ["7c7deb1d29a4ec7023a9873cba63b897", "f01fef892474ce38786ba0c0a21905f58962a1f1e26724d01d7e895be69105a1"], "Navegador": ["4ce2ef35c18275358ac4a07bcae26dfe", "f122496b835f841cec7a2a0d9457055d3271d32b4f2bc74620f3dfa375f105e7"], "Cavaleiro": ["a3d4e485be7d5be3446ff7c6993395ed", "554ba6387a78df70843c0c75d969bd16a962c6e1ea000642607e7ccbe7097bd0"], "Tempestade": ["b44ea0332b4bcb47739805d7fd57f88b", "2eb39ffbed3119220ff19bf5d51d8e02a33f2455567425c60a9ec6a83eacc5db"], "Viriato": ["da3fe319ac5bc2cb24ea654be2eee07b", "e0c4376975e683e3ef8f232ca40123cade7cd079d78678bd14cf736dfedb59a9"], "Corsario": ["523bb5c09c04ec3b580c6177950fa91f", "8882a3ad475acd99a9c736991ec5f72fffe524b076227570234ad97ea73d06f9"], "Falcao": ["77fb8b19c109225293b2624df3e23e70", "1b8779097b69a34e574ef99696a62fcfdc8effb4eaeba92fa2a3e9e5d85a5c67"], "LoboNegro": ["80582ec99f349c1ec296e2e173244ab1", "c6d08039908a49b48d79f9eac2994f7887e12287511ea3cc66ef9e9e5e45139c"], "Templario": ["4e9bccb1676610696a93ca351e4839c7", "24eefd34360742a50ec885e899c7f23299f27a523db2cb86cb8bfda8d0b4f5e7"], "Alquimista": ["a62307f133b8a546b445d16a7454c81d", "da712ad3267084bd459f46c0c4c1eb37b24f6c87c99b0e8d2e35a163369f66b5"]}
 NAT_LV = [3, 5, 9, 13, 16]
 CLASSES = ["muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"]
-CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban"}
-WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa"}
+# Ejder Binici sonradan eklendi: mevcut botların sınıfı değişmesin diye CLASSES listesine değil, yeni botlara ayrıca dağıtılır
+CLASSES_NEW = CLASSES + ["binici"]
+CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban", "binici": "binici"}
+WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa", "binici": "kilic"}
 PETS = ["rengeyigi", "panda", "penguen", "maymun", "leopar", "kirkurt", "grifon", "bozayi", "koc", "yaban", "tuncejder", "ateskurt", "buzejder", "gecepars", "ateskusu", "deve", "kartal", "kizilpanda", "baykus", "vasak", "tosbaga"]
 MOUNTS = ["karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg", "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan"]
 SETS_BY_TIER = {1: ["bozkurt", "boru"], 2: ["ayaz", "akdogan"], 3: ["kul", "alaz"], 4: ["serap", "turan"], 5: ["sahmeran", "sigin"],
@@ -344,6 +347,8 @@ def ensure_bots():
              "pet": rng.choice(PETS) if rng.random() < 0.7 else "", "mt": rng.choice(MOUNTS) if rng.random() < 0.45 else "",
              "cos": rng.random() < 0.25, "arena": rng.randint(900, 1600), "seed": rng.randint(1, 10**9), "plus": {}}
         r2 = random.Random(name)
+        if random.Random(name + ":c").random() < 1 / 7:
+            b["c"] = "binici"
         if b["pet"]:
             b["pet"] = egg_pick(RAR_PET, r2)[0]
         if b["mt"]:
@@ -655,8 +660,8 @@ def refresh_bot(uid, b, now, st=None):
         r = S.sim.ref_hero(L)
         g = b["gear"] * q_ * (1 + (pm - 1) * 0.35)
         cls = b["c"]
-        hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 0.9 if cls in ("buyucu", "fedai") else 1.0) * (1 + efs.get("hpP", 0) / 100)
-        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci") else 0.9 if cls == "muhafiz" else 1.0) * (1 + efs.get("atkP", 0) / 100)
+        hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 1.1 if cls == "binici" else 0.9 if cls in ("buyucu", "fedai") else 1.0) * (1 + efs.get("hpP", 0) / 100)
+        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) * (1 + efs.get("atkP", 0) / 100)
         df = r["def"] * g * (1.3 if cls == "muhafiz" else 0.9) * (1 + efs.get("defP", 0) / 100)
         crit = round(8 + L * 0.25 + (6 if cls in ("fedai", "akinci") else 0) + efs.get("crit", 0))
         block = round(4 + (10 if cls == "muhafiz" else 2) + L * 0.1 + efs.get("block", 0))
@@ -1143,7 +1148,7 @@ def tourn_try(uid, b, now):
 # nadirlik: 0 sıradan .. 5 mitik; çıkma şansları oyundakiyle aynı
 RAR_PET = {"yaban": 0, "kirkurt": 0, "penguen": 0, "deve": 0, "koc": 1, "vasak": 1, "maymun": 1, "panda": 2, "leopar": 2, "kizilpanda": 2,
            "tosbaga": 3, "kartal": 3, "baykus": 3, "bozayi": 4, "gecepars": 4, "ateskurt": 4, "grifon": 5, "tuncejder": 5, "buzejder": 5, "ateskusu": 5}
-RAR_MT = {"bozgergedan": 0, "doruat": 0, "esek": 0, "altindeve": 0, "ayazkurdu": 1, "magaraayisi": 1, "karaat": 1, "devakrep": 1, "gokkoc": 1,
+RAR_MT = {"bozgergedan": 0, "doruat": 1, "esek": 0, "altindeve": 0, "ayazkurdu": 1, "magaraayisi": 1, "karaat": 4, "devakrep": 1, "gokkoc": 1,
           "kaplumbaga": 2, "golgepars": 2, "semender": 2, "bozgrifon": 2, "gergedan": 3, "kilicdis": 3, "hayaletat": 3, "buzkaplan": 3, "tulpar": 3,
           "altinayi": 4, "karaaslan": 4, "kerberos": 4, "alevat": 4, "simurg": 4, "mamut": 5, "gecekaplan": 5, "karaejder": 5, "akgeyik": 5}
 # oyundan kaldırılan eski pet/binekler → yerine gelenler (kayıtlı botlarda)
@@ -1152,6 +1157,12 @@ OLD_MT = {"domuz": "doruat", "ejder": "semender", "aslan": "karaaslan", "unicorn
 
 
 def fix_old(b):
+    # Ejder Binici geldi: kılıç kullanan muhafız botlarının yaklaşık yarısı yeni sınıfa geçer (bir kez, ada göre sabit)
+    if b.get("c") == "muhafiz" and not b.get("bfix"):
+        b["bfix"] = 1
+        if zlib.crc32(str(b.get("id0") or b.get("n")).encode()) % 2 == 0:
+            b["c"] = "binici"
+            b["dirty"] = True
     if b.get("pet") in OLD_PET:
         b["pet"] = OLD_PET[b["pet"]]
     if b.get("mt") in OLD_MT:

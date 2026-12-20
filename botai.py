@@ -40,13 +40,14 @@ STAT = {"llm_ok": 0, "llm_err": 0, "fb": 0, "last_err": ""}
 _LK = threading.Lock()
 
 COUNTRY = {"ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
-CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Mistik", "fedai": "Fedai", "ruhban": "Ruhban"}
+CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Mistik", "fedai": "Fedai", "ruhban": "Ruhban", "binici": "Ejder Binici"}
 CLS_DESC = {
     "muhafiz": "Muhafız: tank, sword + shield, high HP/defense and block. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Direnç, Güç.",
     "akinci": "Akıncı: mounted archer (bow), high crit, multi-hits. Skill Ok Yağmuru (3 arrows that can each crit). Suggested stats: Güç, İsabet, Çeviklik.",
     "buyucu": "Büyücü: mage (staff), highest attack, low HP. Skill Ateş Topu (2.3x, ignores defense). Suggested stats: Zeka, Bilgelik, İsabet.",
     "mistik": "Mistik: spirit mage (staff), lifesteal and self-heal. Skill Ruh Şifası (1.3x dmg + heals 20%). Suggested stats: Zeka, Canlılık, Dayanıklılık.",
     "fedai": "Fedai: assassin (daggers), stealth, very high crit and attack, low HP/armor. Suggested stats: Güç, Çeviklik, İsabet.",
+    "binici": "Ejder Binici (Dragon Rider): NEW berserker class, huge two-handed greatsword, no shield, lifesteal; rage bar fills when taking damage, when full 2 turns of Savaş Çılgınlığı (+35% dmg, +25 crit). Skills: Ejder Ruhu, Gök Darbesi, İntikam, Kanlı Yarma, Kızıl Kasırga, Ejder Nefesi, Ejder Mızrağı, İmha. Suggested stats: Güç, Dayanıklılık, Canlılık, İsabet.",
     "ruhban": "Ruhban: summoner (staff), doesn't attack himself; summons spirits (armored war bear tanks, white tiger hits hard; black wolf, Tepegöz and Erlik spirits). Minions show in group fights too. Suggested stats: Ruh, Dayanıklılık, Zeka.",
 }
 SET_EN = {
@@ -464,7 +465,7 @@ TOPICS = [
       ["pet yumurtası 500 elmas, şansına ne çıkarsa", "mitik %0.5 kanka çıkmaz kolay kolay", "kır kurdu bedava zaten, yumurta için elmas biriktir"],
       ["pet egg is 500 gems, pure luck", "mythic is 0.5%, good luck lol", "kir kurdu is free, save gems for eggs"]),
     T("mount", 1, r"binek|mount|binek yumurta|mount egg",
-      "Mounts only hatch from a Mount Egg (1000 gems), same rarity odds as pets. Mythic mounts: Kara Ejder, Gece Kaplanı, Ak Boynuzlu Geyik, Altın Zırhlı Mamut. Common ones: Yük Eşeği, Doru At, Bozkır Gergedanı, Altın Zırhlı Deve.",
+      "Mounts only hatch from a Mount Egg (1000 gems), same rarity odds as pets. Mythic mounts: Kara Ejder, Gece Kaplanı, Ak Boynuzlu Geyik, Altın Zırhlı Mamut. Common ones: Yük Eşeği, Bozkır Gergedanı, Çöl Devesi. Doru At is uncommon, Gölge Savaş Atı is legendary.",
       ["binek yumurtası 1000 elmas", "bana eşek çıktı yine lol", "mitik binek %0.5, kara ejder çıkan var mı"],
       ["mount egg is 1000 gems", "got the donkey again lol", "mythic mount is 0.5%, anyone got kara ejder?"]),
     T("gems", 1, r"elmas|gem|gems|diamond",
@@ -886,9 +887,9 @@ def fb_class(v, tr, nt):
     for c, n in CLS_TR.items():
         if norm(n) in nt or c in nt:
             short_tr = {"muhafiz": "tank, kalkanlı, çok sağlam", "akinci": "okçu, kritik canavarı", "buyucu": "en yüksek hasar ama cam gibi", "mistik": "can çalıyor kendini iyileştiriyor",
-                        "fedai": "suikastçı, kritikle tek atıyor", "ruhban": "kendisi vurmuyor, yaratık çağırıyor"}[c]
+                        "fedai": "suikastçı, kritikle tek atıyor", "ruhban": "kendisi vurmuyor, yaratık çağırıyor", "binici": "yeni sınıf, dev kılıçlı berserker, canı azaldıkça daha sert vuruyor"}[c]
             short_en = {"muhafiz": "tank, shield, super tanky", "akinci": "archer, crit machine", "buyucu": "biggest dmg but squishy", "mistik": "lifesteal and self heal",
-                        "fedai": "assassin, big crits", "ruhban": "summoner, pets do the work"}[c]
+                        "fedai": "assassin, big crits", "ruhban": "summoner, pets do the work", "binici": "new berserker class, big sword, hits harder at low hp"}[c]
             return short_tr if tr else short_en
     return None
 

@@ -98,7 +98,7 @@ db.execute("UPDATE users SET login = username WHERE login IS NULL OR login = ''"
 db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_login ON users (login COLLATE NOCASE)")
 db.commit()
 KINGDOMS = {"lejyon", "bozkir", "ejder"}
-CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"}
+CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici"}
 ONLINE_SEC = 45
 LAST_MSG = {}
 
@@ -1389,7 +1389,7 @@ def make_bots(ps, n):
     keys = ("hp", "atk", "def", "crit", "block", "cd", "ls", "l")
     avg = {k: sum(p[k] for p in ps) / len(ps) for k in keys}
     used = {p["c"] for p in ps}
-    classes = [c for c in ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban") if c not in used] or ["muhafiz", "akinci", "buyucu", "mistik", "fedai"]
+    classes = [c for c in ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici") if c not in used] or ["muhafiz", "akinci", "buyucu", "mistik", "fedai"]
     names = R.sample(BOT_NAMES, n)
     out = []
     for i in range(n):

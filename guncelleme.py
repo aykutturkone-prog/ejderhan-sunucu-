@@ -220,4 +220,33 @@ DUYURULAR = [
         ),
         "rew": {"gems": 2000, "sus": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-ejder-binici",
+        "title": "Büyük Güncelleme: Yeni Sınıf Ejder Binici",
+        "body": (
+            "Büyük güncelleme yayında! Güncelleme hediyesi olarak 1000 elmas ve Güçlendirme Taşı gönderdik: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V. Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "YENİ SINIF · EJDER BİNİCİ\n"
+            "Savaş çılgınlığına kapılmış yepyeni bir sınıf Ejder Binici artık oyunda! İki elli dev kılıcıyla savaşan, ejder soyundan gelen bir berserker. Savaşın başında kızıl ejder ruhu içine girer; hasar aldıkça öfke barı dolar, dolunca Savaş Çılgınlığına kapılır ve çok daha sert vurur.\n"
+            "• Yetenekler: Ejder Ruhu, Gök Darbesi, İntikam, Kanlı Yarma, Kızıl Kasırga, Ejder Nefesi, Ejder Mızrağı ve İmha.\n"
+            "• Mağazada ve sezon savaş biletinde Ejder Binici kostümleri seni bekliyor.\n"
+            "\n"
+            "YENİ KARAKTER YARATMA VE KRALLIK SEÇİMİ\n"
+            "Karakter yaratma ekranı değiştirildi: 7 sınıfı yan yana görebilir, seçtiğin sınıfı tam boy inceleyebilirsin. Krallık seçim ekranı yenilendi; her krallığın hikâyesini, amacını ve savaş nedenini okuyabilirsin.\n"
+            "• Krallıklar artık herhangi bir pasif bonus vermiyor. Krallık savaşlarında ele geçirilen kalelerin bonusları devam ediyor.\n"
+            "\n"
+            "TAVERNA OYUNLARI\n"
+            "Tavernacıyla konuşarak üç yeni oyun oynayabilirsin: günde bir kez Talih Çarkı, günde bir kez Hafıza Oyunu ve altın bahisli Bardak Oyunu.\n"
+            "\n"
+            "DİĞER YENİLİKLER\n"
+            "• Kasabada Taverna, Lonca Salonu, Demirci ve Pazar binalarına dokunarak doğrudan girebilirsin.\n"
+            "• Tüm sınıflar her seviye kademesinde ve Lv 80 setleriyle yeniden dengelendi.\n"
+            "• Set pasiflerinin süresi tetiklenme aralığından kısa olacak şekilde düzeltildi; hiçbir etki artık sürekli açık kalmıyor.\n"
+            "• Gölge Savaş Atı Efsanevi, Doru At Yaygın oldu; Altın Zırhlı Deve artık Çöl Devesi. Gölge Savaş Atı'na sahip olanlara onun yerine bir Yaygın binek verildi.\n"
+            "• Zindan ve Dünya Bossu alanlarına meşale alevleri ve hareketli sis eklendi; bineklerin üstündeki binici görünümü düzeltildi.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
 ]
