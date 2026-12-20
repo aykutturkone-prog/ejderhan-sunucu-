@@ -6,7 +6,7 @@ import sim
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-import shutil, signal, sys
+import gzip, shutil, signal, sys
 import yedek
 import botlar
 
@@ -575,7 +575,11 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder)$", sk):
+        return ""
+    if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
+        return ""
+    if sk.split("_")[0] in KOSTUMSUZ_SINIF and sk not in EJDER_KOSTUM:  # bu sınıfların kostümleri kaldırıldı (yeni görünüm)
         return ""
     if sk.endswith("_kervan"):
         ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
@@ -1005,6 +1009,114 @@ def hediye_onar():
     return len(rows)
 
 
+KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", "fedai")
+EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
+# Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
+# Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
+KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500), "_dolunay": ("gems", 5000),
+               "_katliam": ("gems", 5000), "_noel": ("sus", 20000)}
+
+
+def kostum_iade():
+    """Tek seferlik: tüm sınıfların (Muhafız, Akıncı, Büyücü, Şifacı, Suikastçı, Ölü Çağırıcı, Ejder Binici) eski kostümleri kaldırıldı. Satın alınmış olanların bedeli postayla iade edilir.
+    Oyuncu kayıtları yalnızca OKUNUR, hiçbir kayıt değiştirilmez; iade postanın ekinden alınır."""
+    key = "iade:kostum_2026_12"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        rows = db.execute("SELECT user_id, state FROM saves").fetchall()
+        now, n = time.time(), 0
+        try:
+            for r in rows:
+                try:
+                    st = json.loads(r["state"])
+                    owned = set(((st.get("costumes") or {}).get("owned")) or [])
+                except Exception:
+                    continue
+                rew, adlar = {}, 0
+                for x in owned:
+                    if not isinstance(x, str) or x.split("_")[0] not in KOSTUMSUZ_SINIF:
+                        continue
+                    for suf, (cur, amt) in KOSTUM_IADE.items():
+                        if x.endswith(suf) and x.count("_") == 1:
+                            rew[cur] = rew.get(cur, 0) + amt
+                            adlar += 1
+                if not rew:
+                    continue
+                parca = []
+                if rew.get("gems"):
+                    parca.append("%d elmas" % rew["gems"])
+                if rew.get("sus"):
+                    parca.append("%d Noel Süsü" % rew["sus"])
+                db.execute("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, 'guncelleme', ?, ?, ?, NULL)",
+                           (r["user_id"], now, "Kostüm iadesi",
+                            "Tüm sınıflar yeni görünümlerine kavuştu ve eski kostümlerin hepsi kaldırıldı. "
+                            "Satın aldığın %d kostümün bedeli (%s) ekte iade edildi." % (adlar, " ve ".join(parca)),
+                            json.dumps(rew)))
+                n += 1
+            db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": n})))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    print("[iade] %d oyuncuya kaldırılan kostümlerin bedeli iade edildi" % n, flush=True)
+    return n
+
+
+# ---------- Büyük sıfırlama (bir kerelik) ----------
+# Tüm oyuncuların ilerlemesi sıfırlanır; giriş bilgileri (kullanıcı adı, şifre) korunur, herkes yeni karakter oluşturur.
+# Güvenlik: yalnızca Render'da SIFIRLA_ONAY ortam değişkeni SIFIRLAMA değerine eşitse çalışır ve önce tam yedek alır
+# (GitHub'da yedek/sifirlama_oncesi_<SIFIRLAMA>.db.gz + veri klasöründe kopya). Yedek yazılamazsa hiçbir şey silinmez.
+SIFIRLAMA = "2026_12"
+SIFIR_TABLO = ("saves", "sessions", "messages", "slog", "mail", "wb_reg", "dg_queue", "dg_daily", "guilds", "gmembers", "raids", "market", "orders",
+               "order_offers", "tourn_reg", "raid_regs", "dm", "gwreg", "gwmem", "gwar", "gwp", "gdon", "kw_cand", "kw_vote", "kw_reg", "kervan", "yagma")
+SIFIR_KV = ("ruler", "kw", "el", "wb_cyc", "wb_last", "piyasa")
+SIFIR_KV_ON = ("han:", "mclaim:", "grant:", "sikke:", "kostum:", "stam:", "denetim:", "tn:", "natg:")
+
+
+def sezon_sifirla():
+    key = "sifirlama:" + SIFIRLAMA
+    if kv_get(key):
+        return
+    if os.environ.get("SIFIRLA_ONAY", "").strip() != SIFIRLAMA:
+        print("[sifirlama] SIFIRLA_ONAY=%s tanımlı değil; hesaplar sıfırlanmadı." % SIFIRLAMA, flush=True)
+        return
+    with LOCK:
+        db.commit()
+        data = yedek.snapshot(db)
+    try:
+        with open(os.path.join(DATA_DIR, "sifirlama_oncesi_%s.db.gz" % SIFIRLAMA), "wb") as f:
+            f.write(gzip.compress(data, 6))
+    except Exception as e:
+        print("[sifirlama] yerel kopya yazılamadı:", e, flush=True)
+    if yedek.enabled() and not yedek.upload(data, "yedek/sifirlama_oncesi_%s.db.gz" % SIFIRLAMA, "Sıfırlama öncesi tam yedek " + SIFIRLAMA):
+        print("[sifirlama] Yedek alınamadı: sıfırlama YAPILMADI, sonraki açılışta tekrar denenecek.", flush=True)
+        return
+    now = time.time()
+    with LOCK:
+        have = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        for t in SIFIR_TABLO:
+            if t in have:
+                db.execute("DELETE FROM %s" % t)
+        for k in SIFIR_KV:
+            db.execute("DELETE FROM kv WHERE k = ?", (k,))
+        for p_ in SIFIR_KV_ON:
+            db.execute("DELETE FROM kv WHERE k LIKE ?", (p_ + "%",))
+        db.execute("UPDATE users SET meta = '{}'")
+        # botlar: hepsi 1. seviyeden yeniden başlar ve oyuna günde ~10 tane, yavaş yavaş katılır
+        r = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
+        ids = [int(x) for x in (json.loads(r[0]) if r else [])]
+        for uid in ids:
+            rb = db.execute("SELECT v FROM kv WHERE k = ?", ("bot:%d" % uid,)).fetchone()
+            if rb:
+                db.execute("UPDATE kv SET v = ? WHERE k = ?", (json.dumps(botlar.bot_sifir(json.loads(rb[0])), ensure_ascii=False), "bot:%d" % uid))
+        db.execute("UPDATE users SET last_seen = 0 WHERE id IN (%s)" % ",".join("?" * len(ids)), tuple(ids)) if ids else None
+        db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES ('bot_rel', ?)", (json.dumps(botlar.rel_plan(ids, now)),))
+        db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "bots": len(ids)})))
+        db.commit()
+    print("[sifirlama] Tüm hesaplar sıfırlandı; %d bot sırayla oyuna katılacak." % len(ids), flush=True)
+
+
 def duyuru_postala():
     """guncelleme.py'deki yeni duyuruları, o an kayıtlı TÜM hesapların postasına bir kez gönderir.
     Postalar ve "gönderildi" işareti tek işlemde yazılır: yarım kalırsa hiçbiri yazılmaz, tekrar açılışta ikinci kez gitmez."""
@@ -1017,6 +1129,8 @@ def duyuru_postala():
     toplam = 0
     for d in liste:
         key = "upd_mail:" + str(d["id"])
+        if d.get("sifirlama") and not kv_get("sifirlama:" + SIFIRLAMA):
+            continue   # sıfırlama duyurusu: hesaplar gerçekten sıfırlanmadıysa gönderilmez
         with LOCK:
             if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
                 continue
@@ -3322,9 +3436,11 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    sezon_sifirla()
     pazar_arti_sifirla()
     duyuru_postala()
     hediye_onar()
+    kostum_iade()
     threading.Thread(target=scheduler, daemon=True).start()
     botlar.start(sys.modules[__name__])
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)

@@ -249,4 +249,35 @@ DUYURULAR = [
         ),
         "rew": {"gems": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-yeni-baslangic",
+        "sifirlama": True,   # yalnızca hesap sıfırlaması gerçekten yapıldıysa gönderilir
+        "title": "Yeni Başlangıç: Herkes 1. Seviyeden!",
+        "body": (
+            "Ejderhan yepyeni bir başlangıç yaptı! Tüm hesaplar sıfırlandı; kullanıcı adın ve şifren aynı kaldı. "
+            "Giriş yapıp yeni karakterini oluşturarak herkesle aynı çizgiden maceraya başlayabilirsin.\n"
+            "\n"
+            "YENİ KASABA\n"
+            "Kasaba artık tüm oyun modlarının merkezi: Macera, Arena, Dünya Bossu, Grup Zindanları, Kule, Lonca, Taverna, Demirci, Pazar, "
+            "Market, Kervansaray, Krallık ve Sıralama Salonu'na binalarına dokunarak girersin. Etkinlikler, rehber ve günlük görevler "
+            "İlan Panosu'nda. Gece ve gündüz İstanbul saatine göre değişir.\n"
+            "• Alttaki menü: Kasaba, Karakter, Mağaza, Kamp ve Battlepass.\n"
+            "\n"
+            "SINIFLAR YENİLENDİ\n"
+            "Yedi sınıfın da görünümü, yetenek ikonları, yetenek efektleri ve portreleri yenilendi. Tüm yetenekler kullanılırken karakter saldırı pozuna geçer.\n"
+            "• Şifacı: kutsal ışık temalı yeni yetenekler; Işık Savaşçısı saldırmaz, gelen hasarı üstlenir ve canı büyü gücünle artar.\n"
+            "• Ölü Çağırıcı: Kemik Golem en önde hasarı karşılar, Ölüm Şövalyesi en çok hasarı verir.\n"
+            "• Akıncı: Anka Ruhu ana hedefi vurur, patlaması tüm düşmanlara hasar verip hepsini yakar.\n"
+            "• Suikastçı: Gölge ile gizlenince düşman onu göremez; gizlilik ancak saldırınca biter ve ilk vuruşu kesin kritiktir.\n"
+            "\n"
+            "EJDER KOSTÜMLERİ\n"
+            "Her sınıfa özel yeni ejder kostümleri mağazada: Ejder Okçusu, Ejder Şifacısı, Ejder Muhafızı, Ejder Suikastçısı, "
+            "Buz Kraliçesi, Kemik Ejder Lordu ve Buzul Ejder.\n"
+            "\n"
+            "SİLAH PARLAMALARI\n"
+            "Silahın +5 ve üstüne güçlendirilince parlar: +5 altın, +6 ateş, +7 gölge, +8 şimşek, +9 kan ve +10 kutsal ışık.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]

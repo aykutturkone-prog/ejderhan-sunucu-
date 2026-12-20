@@ -145,3 +145,25 @@ def start(db, lock):
 
 def status():
     return {"acik": enabled(), "son": _last["ts"], "ok": _last["ok"], "hata": _last["err"]}
+
+
+def upload(data, path, message):
+    """Verilen veritabanı baytlarını GitHub yedek deposunda ayrı bir dosyaya (gzip) yazar. Başarılıysa True."""
+    if not enabled():
+        return False
+    try:
+        try:
+            sha = json.loads(_req("GET", _api(path) + "?ref=" + BRANCH)).get("sha")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            sha = None
+        body = {"message": message, "content": base64.b64encode(gzip.compress(data, 6)).decode(), "branch": BRANCH}
+        if sha:
+            body["sha"] = sha
+        _req("PUT", _api(path), body)
+        print("[yedek] %s yazıldı (%d KB)." % (path, len(data) // 1024), flush=True)
+        return True
+    except Exception as e:
+        print("[yedek] %s yazılamadı: %s" % (path, e), flush=True)
+        return False

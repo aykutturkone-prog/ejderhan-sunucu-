@@ -40,15 +40,15 @@ STAT = {"llm_ok": 0, "llm_err": 0, "fb": 0, "last_err": ""}
 _LK = threading.Lock()
 
 COUNTRY = {"ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
-CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Mistik", "fedai": "Fedai", "ruhban": "Ruhban", "binici": "Ejder Binici"}
+CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Şifacı", "fedai": "Suikastçı", "ruhban": "Ölü Çağırıcı", "binici": "Ejder Binici"}
 CLS_DESC = {
     "muhafiz": "Muhafız: tank, sword + shield, high HP/defense and block. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Direnç, Güç.",
     "akinci": "Akıncı: mounted archer (bow), high crit, multi-hits. Skill Ok Yağmuru (3 arrows that can each crit). Suggested stats: Güç, İsabet, Çeviklik.",
     "buyucu": "Büyücü: mage (staff), highest attack, low HP. Skill Ateş Topu (2.3x, ignores defense). Suggested stats: Zeka, Bilgelik, İsabet.",
-    "mistik": "Mistik: spirit mage (staff), lifesteal and self-heal. Skill Ruh Şifası (1.3x dmg + heals 20%). Suggested stats: Zeka, Canlılık, Dayanıklılık.",
-    "fedai": "Fedai: assassin (daggers), stealth, very high crit and attack, low HP/armor. Suggested stats: Güç, Çeviklik, İsabet.",
+    "mistik": "Şifacı (Cleric): holy-light healer (mace), lifesteal and self-heal. Skill Kutsal Şifa (1.3x dmg + heals 20%). Suggested stats: Zeka, Canlılık, Dayanıklılık.",
+    "fedai": "Suikastçı (Assassin): assassin (daggers), stealth, very high crit and attack, low HP/armor. Suggested stats: Güç, Çeviklik, İsabet.",
     "binici": "Ejder Binici (Dragon Rider): NEW berserker class, huge two-handed greatsword, no shield, lifesteal; rage bar fills when taking damage, when full 2 turns of Savaş Çılgınlığı (+35% dmg, +25 crit). Skills: Ejder Ruhu, Gök Darbesi, İntikam, Kanlı Yarma, Kızıl Kasırga, Ejder Nefesi, Ejder Mızrağı, İmha. Suggested stats: Güç, Dayanıklılık, Canlılık, İsabet.",
-    "ruhban": "Ruhban: summoner (staff), doesn't attack himself; summons spirits (armored war bear tanks, white tiger hits hard; black wolf, Tepegöz and Erlik spirits). Minions show in group fights too. Suggested stats: Ruh, Dayanıklılık, Zeka.",
+    "ruhban": "Ölü Çağırıcı (Necromancer, dark elf): summons undead (Kemik Golem tanks or Ölüm Şövalyesi hits hard; Leş Devi and ranged spellcaster Lich), curses enemies (Zayıflık Laneti lowers enemy damage, Kırılganlık Laneti makes them take more damage), Ruh Emme drains life; fires a spirit bolt every turn. Suggested stats: Ruh, Dayanıklılık, Zeka.",
 }
 SET_EN = {
     "bozkurt": "every 4 turns +10% damage for 2 turns", "boru": "every 4 turns a shield of 5% max HP",
@@ -137,7 +137,7 @@ GLOSS = [  # (Türkçe, en, de, pt)
     ("Hükümdar", "Sovereign", "Herrscher", "Soberano"),
     # sınıflar
     ("Muhafız", "Guardian", "Wächter", "Guardião"), ("Akıncı", "Raider", "Plünderer", "Saqueador"), ("Büyücü", "Mage", "Magier", "Mago"),
-    ("Mistik", "Mystic", "Mystiker", "Místico"), ("Fedai", "Assassin", "Assassine", "Assassino"), ("Ruhban", "Priest", "Priester", "Sacerdote"),
+    ("Şifacı", "Cleric", "Kleriker", "Clérigo"), ("Suikastçı", "Assassin", "Assassine", "Assassino"), ("Ruhban", "Priest", "Priester", "Sacerdote"),
     # nadirlik
     ("Sıradan", "Common", "Gewöhnlich", "Comum"), ("Sağlam", "Sturdy", "Solide", "Robusto"), ("Nadir", "Rare", "Selten", "Raro"),
     ("Destansı", "Epic", "Episch", "Épico"), ("Efsanevi", "Legendary", "Legendär", "Lendário"), ("Mitik", "Mythic", "Mythisch", "Mítico"),
@@ -457,7 +457,7 @@ TOPICS = [
       "Rarities from worst to best: Sıradan, Sağlam, Nadir, Destansı, Efsanevi, Mitik.",
       ["sıradan < sağlam < nadir < destansı < efsanevi < mitik", "mitik en iyisi, efsanevi de baya iyi"], ["siradan < saglam < nadir < destansi < efsanevi < mitik", "mitik is best"]),
     T("stats", 1, r"stat|puan|guc\b|zeka|ruh\b|ceviklik|isabet|direnc|canlilik|bilgelik|dayaniklilik|point|build|sifirla",
-      "5 stat points per level. Güç only for physical classes (Muhafız, Akıncı, Fedai), Zeka for magic (Büyücü, Mistik, Ruhban), Ruh only Ruhban (minion power/HP). Others: Dayanıklılık (def/HP), Çeviklik (dodge, crit resist), İsabet (crit, crit dmg), Direnç (block, dmg reduction), Canlılık (lifesteal, regen), Bilgelik (spell crit, stun resist). Reset with Stat Sıfırlama Parşömeni (gem shop).",
+      "5 stat points per level. Güç only for physical classes (Muhafız, Akıncı, Suikastçı), Zeka for magic (Büyücü, Şifacı, Ölü Çağırıcı), Ruh only Ruhban (minion power/HP). Others: Dayanıklılık (def/HP), Çeviklik (dodge, crit resist), İsabet (crit, crit dmg), Direnç (block, dmg reduction), Canlılık (lifesteal, regen), Bilgelik (spell crit, stun resist). Reset with Stat Sıfırlama Parşömeni (gem shop).",
       ["her lvde 5 puan", "fiziksel sınıfa güç, büyü tarafına zeka", "ruh sadece ruhbanda var, yaratıkları güçlendiriyor", "sıfırlamak için stat sıfırlama parşömeni lazım, elmas marketinde"],
       ["5 points per level", "guc for physical, zeka for magic", "ruh only for ruhban, buffs minions", "reset scroll is in gem shop"]),
     T("pet", 1, r"\bpet|yoldas|companion|yumurta|egg|mitik|mythic|efsanevi|legendary",
@@ -887,9 +887,9 @@ def fb_class(v, tr, nt):
     for c, n in CLS_TR.items():
         if norm(n) in nt or c in nt:
             short_tr = {"muhafiz": "tank, kalkanlı, çok sağlam", "akinci": "okçu, kritik canavarı", "buyucu": "en yüksek hasar ama cam gibi", "mistik": "can çalıyor kendini iyileştiriyor",
-                        "fedai": "suikastçı, kritikle tek atıyor", "ruhban": "kendisi vurmuyor, yaratık çağırıyor", "binici": "yeni sınıf, dev kılıçlı berserker, canı azaldıkça daha sert vuruyor"}[c]
+                        "fedai": "suikastçı, kritikle tek atıyor", "ruhban": "ölü çağırıyor, lanetlerle rakibi zayıflatıyor", "binici": "yeni sınıf, dev kılıçlı berserker, canı azaldıkça daha sert vuruyor"}[c]
             short_en = {"muhafiz": "tank, shield, super tanky", "akinci": "archer, crit machine", "buyucu": "biggest dmg but squishy", "mistik": "lifesteal and self heal",
-                        "fedai": "assassin, big crits", "ruhban": "summoner, pets do the work", "binici": "new berserker class, big sword, hits harder at low hp"}[c]
+                        "fedai": "assassin, big crits", "ruhban": "necromancer, undead minions and curses", "binici": "new berserker class, big sword, hits harder at low hp"}[c]
             return short_tr if tr else short_en
     return None
 
@@ -965,7 +965,7 @@ def scope_bots(u, ch, now):
     on = []
     for i in ids:
         b = B.bot_get(i)
-        if b and B.is_online(i, b, now):
+        if b and b.get("rel", True) and B.is_online(i, b, now):
             on.append((i, b))
     if ch == "dunya":
         return [(i, b, "dunya") for i, b in on]

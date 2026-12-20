@@ -40,3 +40,14 @@ Klasörler
 - Grup tekrarlarında yaratık vuruşları hâlâ "RUH SAVAŞÇISI" etiketiyle yazılıyor.
 - Kasaba arka plan görselleri keskinleştirildi (orijinaller pakete konmadı).
 - Testler yalnızca başsız tarayıcı (Playwright) ve Python simülasyonlarıyla yapıldı; gerçek cihaz ve çok oyunculu yük testi yapılmadı.
+
+## Hesap sıfırlama (2026_12, bir kerelik)
+
+Bu sürüm, Render'da `SIFIRLA_ONAY` ortam değişkeni `2026_12` olarak eklendiğinde açılışta bir kez tüm hesapları sıfırlar:
+- Önce tam yedek alınır: GitHub yedek deposunda `yedek/sifirlama_oncesi_2026_12.db.gz` ve veri klasöründe aynı adla bir kopya. Yedek yazılamazsa hiçbir şey silinmez.
+- Kullanıcı adları ve şifreler kalır; karakterler, eşyalar, posta, pazar, loncalar, savaşlar, seçimler ve hükümdar silinir. Herkes yeni karakter oluşturur.
+- Botlar 1. seviyeden başlar ve günde yaklaşık 10 tane oyuna katılır (tümü ~16 günde).
+- "Yeni Başlangıç" duyurusu yalnızca sıfırlama yapıldıysa postalanır.
+
+Sıfırlama kayıtlarda "[sifirlama] Tüm hesaplar sıfırlandı" yazısıyla görünür; ikinci kez çalışmaz. Sonra `SIFIRLA_ONAY` silinebilir.
+`SIFIRLA_ONAY` eklenmezse sunucu normal açılır ve hiçbir kayda dokunulmaz.

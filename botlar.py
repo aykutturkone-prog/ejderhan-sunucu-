@@ -215,8 +215,87 @@ def bot_put(uid, b):
 
 
 def bot_ids():
+    """Tüm bot hesapları (oyuna henüz katılmamış olanlar dahil)."""
     r = S.kv_get("bots") or []
     return [int(x) for x in r]
+
+
+def active_ids():
+    """Oyunda olan botlar: sıfırlamadan sonra sırası gelip katılmış olanlar."""
+    return [uid for uid in bot_ids() if (bot_get(uid) or {}).get("rel", True)]
+
+
+# ---------- sıfırlama sonrası: botlar 1. seviyeden, günde ~10 tane oyuna katılır ----------
+BOT_KEEP = ("n", "id0", "lang", "cty", "c", "kd", "gear", "chat", "guildy", "nat", "lead", "cos", "seed", "mute", "ttw")
+REL_PER_DAY = 10
+
+
+def bot_sifir(b):
+    """Botun kimliği (ad, dil, sınıf, huyu) kalır; ilerlemesi tamamen sıfırlanır. Oyuna sırası gelince katılır."""
+    nb = {k: b[k] for k in BOT_KEEP if k in b}
+    nb.update({"lv": 1.0, "pet": "", "pets": [], "mt": "", "gems": 200, "plus": {}, "arena": 1000, "onur": 0, "tk": 5, "rel": False, "dirty": False})
+    return nb
+
+
+def rel_plan(ids, now):
+    """Katılış takvimi: rastgele sıra; ilk bot yarım saat içinde, sonra ortalama 2,4 saatte bir (günde ~10).
+    Ulusal loncaların başkanları kendi ülkelerinin botlarından önce gelir."""
+    rng = random.Random(int(now))
+    order = list(ids)
+    rng.shuffle(order)
+    t, times = now + rng.uniform(300, 1800), []
+    for _ in order:
+        times.append(round(t))
+        t += 86400 / REL_PER_DAY * rng.uniform(0.45, 1.55)
+    return {"start": now, "order": order, "t": times, "n": 0}
+
+
+def release_tick(now):
+    """Sırası gelen botları oyuna katar (1. seviye, yeni oyuncu gibi)."""
+    R = S.kv_get("bot_rel")
+    if not R or R.get("n", 0) >= len(R.get("order", [])):
+        return
+    n = R["n"]
+    order, times = R["order"], R["t"]
+    # ulusal lonca başkanı, ülkesinden katılan ilk bot olsun
+    while n < len(order) and times[n] <= now:
+        uid = order[n]
+        b = bot_get(uid)
+        if b and b.get("nat") and not b.get("lead"):
+            lead = next((u for u in order[n + 1:] if (bot_get(u) or {}).get("nat") == b["nat"] and (bot_get(u) or {}).get("lead")), None)
+            if lead:
+                j = order.index(lead)
+                order[n], order[j] = order[j], order[n]
+                uid, b = lead, bot_get(lead)
+        n += 1
+        if not b:
+            continue
+        b["rel"] = True
+        b["lv"] = 1.0
+        with S.LOCK:
+            S.db.execute("UPDATE users SET created = ?, last_seen = ? WHERE id = ?", (now, now, uid))
+            S.db.commit()
+        store_state(uid, {}, now)
+        refresh_bot(uid, b, now)
+        bot_put(uid, b)
+        print(f"[bot] {b.get('n')} oyuna katıldı ({n}/{len(order)})", flush=True)
+        if b.get("nat"):
+            nat_setup(b["nat"])
+    R["n"], R["order"] = n, order
+    S.kv_set("bot_rel", R)
+
+
+def nat_setup(lang):
+    """Ülke botlarının ulusal loncası: yalnızca oyuna katılmış olanlarla (başkan önce)."""
+    if lang not in NAT_BOTS:
+        return
+    cty, gname, gtag, members = NAT_BOTS[lang]
+    rel = []
+    for uid in bot_ids():
+        b = bot_get(uid) or {}
+        if b.get("nat") == lang and b.get("rel", True):
+            rel.append((0 if b.get("lead") else 1, uid))
+    nat_guild(lang, gname, gtag, [u for _, u in sorted(rel)])
 
 
 def taken(name, uid=None):
@@ -423,7 +502,7 @@ def ensure_bots():
             have.add(uid)
             refresh_bot(uid, b, now)
             uids.append(uid)
-        nat_guild(lang, gname, gtag, uids)
+        nat_guild(lang, gname, gtag, [u for u in uids if (bot_get(u) or {}).get("rel", True)])
     ids = sorted(have)
     S.kv_set("bots", ids)
     # bir kerelik: yuva güçlendirme seviyelerini (slp) kayda yaz, profilde ekipmanların +N'i görünsün
@@ -441,7 +520,7 @@ def ensure_bots():
     lv_mig = not S.kv_get("bot_mig:lv15")
     for uid in ids:
         b = bot_get(uid) or {}
-        if not b:
+        if not b or not b.get("rel", True):
             continue
         key = b.get("id0") or b.get("n", "")
         b["id0"] = key
@@ -470,7 +549,8 @@ def ensure_bots():
             b = bot_get(uid)
             if b:
                 b["kd"] = ["lejyon", "bozkir", "ejder"][i % 3]
-                refresh_bot(uid, b, time.time())
+                if b.get("rel", True):
+                    refresh_bot(uid, b, time.time())
                 bot_put(uid, b)
         S.kv_set("bot_mig:kd", len(ids))
     if not S.kv_get("bot_mig:pz1"):          # bir kerelik: botların eski ucuz pazar ilanları güncel piyasa fiyatına çekilir
@@ -676,7 +756,7 @@ def refresh_bot(uid, b, now, st=None):
             if it.get("set"):
                 sets[it["set"]] = sets.get(it["set"], 0) + 1
         sp = next((k for k, n in sets.items() if n >= 8), "")
-        sk = f"{cls}_{rng.choice(['1', '2', '3'])}" if b.get("cos") and cls != "ruhban" else ""
+        sk = f"{cls}_ejder" if b.get("cos") and f"{cls}_ejder" in S.EJDER_KOSTUM and L >= 30 else ""
         fix_old(b)
         pt = f"{ {'rengeyigi': 'ren'}.get(b['pet'], b['pet'])}{1 + min(2, L // 25)}" if b.get("pet") else ""
         owned = bot_titles(uid, b, st)
@@ -1072,7 +1152,7 @@ def dg_try(uid, b, now, force=False):
     ok = [d for d in S.sim.DUNGEONS if L - 20 <= d["lv"] <= L]
     if not ok:
         return
-    ids = set(bot_ids())
+    ids = set(active_ids())
     waiting = {}
     for r in S.q("SELECT dg, user_id FROM dg_queue"):
         waiting.setdefault(r["dg"], []).append(r["user_id"])
@@ -1092,7 +1172,7 @@ def guild_try(uid, b, now):
     if S.q("SELECT 1 FROM gmembers WHERE user_id = ?", (uid,), one=True):
         return
     gs = S.q("SELECT g.id, g.tag, COUNT(m.user_id) n FROM guilds g LEFT JOIN gmembers m ON m.guild_id = g.id GROUP BY g.id")
-    ids = bot_ids()
+    ids = active_ids()
     nb = {r["guild_id"]: r["n"] for r in S.q(f"SELECT guild_id, COUNT(*) n FROM gmembers WHERE user_id IN ({','.join('?' * len(ids))}) GROUP BY guild_id", tuple(ids))} if ids else {}
     gs = [g for g in gs if 1 <= g["n"] < S.G_MAX - 2 and nb.get(g["id"], 0) < 8]   # bir loncada en fazla 8 bot
     if not gs:
@@ -1135,7 +1215,7 @@ def tourn_try(uid, b, now):
     if b.get("tn") == N:
         return
     regs = [r["user_id"] for r in S.q("SELECT user_id FROM tourn_reg WHERE start = ?", (N,))]
-    ids = set(bot_ids())
+    ids = set(active_ids())
     if uid in regs or len(regs) >= S.T_MAX * 0.8 or sum(1 for x in regs if x in ids) >= max(2, S.T_MAX // 2):
         b["tn"] = N
         return
@@ -1228,7 +1308,7 @@ def el_try(uid, b, now):
     if S.q("SELECT 1 FROM kw_vote WHERE el = ? AND user_id = ?", (e["id"], uid), one=True):
         b["el"] = e["id"]
         return
-    ids = bot_ids()
+    ids = active_ids()
     kd_bots = sum(1 for i in ids if (bot_get(i) or {}).get("kd") == kd)
     cap = kd_bots // len(cands)
     if cap < 1:
@@ -1697,14 +1777,20 @@ def loop():
         S.q(f"DELETE FROM sessions WHERE user_id IN ({','.join('?' * len(ids0))})", tuple(ids0), commit=True)
         TOK.clear()
     last_mail_clean = 0
+    last_nat = 0
     while True:
         try:
             now = time.time()
+            release_tick(now)
+            if now - last_nat > 6 * 3600 and S.kv_get("bot_rel"):   # ulusal loncalar: kurulamadıysa ara ara yeniden dene
+                last_nat = now
+                for lang in NAT_BOTS:
+                    nat_setup(lang)
             ids = bot_ids()
             botmap, online = {}, []
             for uid in ids:
                 b = bot_get(uid)
-                if not b:
+                if not b or not b.get("rel", True):
                     continue
                 botmap[uid] = b
                 if BOT_N > 0 and is_online(uid, b, now):
