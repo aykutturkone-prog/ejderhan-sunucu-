@@ -1181,7 +1181,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 p["dots"] = []
                 hl.append([p["i"], amt, p["cur"]])
         turns[-1]["acts"].append({"a": "r", "hl": hl})
-    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "au": p.get("au", 0), "pt": p.get("pt", "")} for p in P]
+    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "kn": p.get("kn", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "au": p.get("au", 0), "pt": p.get("pt", "")} for p in P]
     # Toplam katkı = hasar + savunma (karşılanan hasar) + iyileştirme; kt = tüm katkının yüzde kaçı bu oyuncunun
     tot_k = sum(x["dealt"] + x["tank"] + x["heal"] for x in out_p) or 1
     for x in out_p:
@@ -1246,7 +1246,7 @@ def player_from_meta(m):
            "dodge": min(25, float(m.get("dg", 0) or 0)), "pen": min(40, float(m.get("pn", 0) or 0)), "red": min(25, float(m.get("rd", 0) or 0)),
            "mdmg": min(60, float(m.get("md", 0) or 0)), "mcrit": min(30, float(m.get("mc", 0) or 0)), "healP": min(50, float(m.get("hl", 0) or 0)), "aspd": 0, "regen": min(3, float(m.get("rg", 0) or 0)),
            "cdr": 0, "critRes": min(30, float(m.get("kr", 0) or 0)), "ccres": min(50, float(m.get("cc", 0) or 0)), "sumP": min(100, float(m.get("su", 0) or 0)), "sumH": min(100, float(m.get("sh", 0) or 0)),
-           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
+           "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "kn": m.get("kn", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
            "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else ""}
     if m.get("sk3"):
         out["skl"] = m["sk3"]

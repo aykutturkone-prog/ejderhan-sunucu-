@@ -622,6 +622,9 @@ def clean_meta(m: dict, username: str) -> dict:
     return out
 
 
+KANAT_IDS = ("buz", "anka", "golge", "ejder", "kutsal", "peri")
+
+
 def _clean_meta(m: dict, username: str) -> dict:
     c_cls = m.get("c") if m.get("c") in CLASSES else "muhafiz"
     num = lambda k, lo=0, hi=10**9: max(lo, min(hi, int(m.get(k) or 0)))
@@ -642,6 +645,7 @@ def _clean_meta(m: dict, username: str) -> dict:
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
+        "kn": str(m.get("kn") or "") if str(m.get("kn") or "") in KANAT_IDS else "",
     }
 
 
@@ -825,7 +829,7 @@ def town(qs, authorization):
             m = json.loads(r["meta"] or "{}")
             bz = TOWN_BZ.get(uid)
             players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
-                            "mt": m.get("mt", "") if area in OPEN_AREAS else "", "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", "")})
+                            "mt": m.get("mt", "") if area in OPEN_AREAS else "", "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "fr": m.get("fr", ""), "tt": m.get("tt", ""), "kn": m.get("kn", "")})
         if area != "kasaba":
             players = players[:30]
         inside = {"taverna": sum(1 for v in here.values() if v[0] == "taverna"), "lonca": sum(1 for k, v in here.items() if v[0] == "lonca" and my_gid and gids.get(k) == my_gid)}
@@ -2547,7 +2551,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt", "kn")},
             "eq": eq, "slp": slp, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
