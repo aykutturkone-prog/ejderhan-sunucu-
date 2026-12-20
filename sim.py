@@ -160,7 +160,32 @@ def norm_loadout(p):
         d = SK.get(sid)
         if d and d["cls"] == p["c"] and d["lv"] <= p["l"] and len(out) < 3 and sid not in [o[0] for o in out] and _excl_ok([o[0] for o in out], d):
             out.append((sid, max(1, min(SK_MAX, lv))))
-    return out or default_loadout(p["c"], p["l"])
+    return pin_first(out or default_loadout(p["c"], p["l"]))
+
+
+PIN_FIRST = ("golge",)   # kuşanılmışsa her zaman 1. yuvada (Suikastçı: Gölge)
+
+
+def pin_first(lst):
+    lst = list(lst)
+    for k in range(len(lst)):
+        if lst[k][0] in PIN_FIRST:
+            lst.insert(0, lst.pop(k))
+            break
+    return lst
+
+
+def start_cds(skl):
+    """Yetenekler bekleme ile başlar (ilk iki tur yetenek yok; çağırma ve ejder ruhu hemen).
+    Yuva sırası korunur: hiçbir yetenek kendinden önceki yuvadakinden önce açılmaz, aynı turda açılanlardan önce 1. yuva kullanılır."""
+    out, prev = [], 0
+    for sid, _ in skl:
+        d = SK[sid]
+        s = 0 if "mn" in d or "spirit" in d else 2 + (1 if d["cd"] >= 6 else 0)
+        s = max(s, prev)
+        out.append(s)
+        prev = s
+    return out
 
 
 def enemy_base(L):
@@ -256,7 +281,7 @@ def new_unit(p):
         u["cur"] = max(1, min(u["hp"], int(p["cur0"])))
     u["skl"] = norm_loadout(u)
     # Yetenekler bekleme ile başlar: ilk iki turda hiçbir yetenek kullanılamaz.
-    u["cds"] = [0 if "mn" in SK[sid] or "spirit" in SK[sid] else 2 + (1 if SK[sid]["cd"] >= 6 else 0) for sid, _ in u["skl"]]
+    u["cds"] = start_cds(u["skl"])
     return u
 
 

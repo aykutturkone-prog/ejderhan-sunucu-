@@ -473,8 +473,16 @@ def register(c):
     with LOCK:
         # kahraman adı karakter yaratılırken seçilir; o zamana kadar geçici olarak giriş adı kullanılır
         cur = db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (u, u, hash_pw(c.password, salt), salt, now, now))
-        db.commit()
         uid = cur.lastrowid
+        try:   # yeni kayıt hediyesi (guncelleme.KAYIT_HEDIYESI)
+            import guncelleme
+            kh = getattr(guncelleme, "KAYIT_HEDIYESI", None)
+            if kh:
+                db.execute("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+                           (uid, now, "guncelleme", kh["title"], kh["body"], json.dumps(kh["rew"], ensure_ascii=False) if kh.get("rew") else None))
+        except Exception as e:  # noqa
+            print("[kayit] hediye postası eklenemedi:", repr(e), flush=True)
+        db.commit()
     return {"token": new_session(uid), "username": u, "state": None, "rev": 0}
 
 
@@ -1135,6 +1143,10 @@ def duyuru_postala():
             if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
                 continue
             ids = [r["id"] for r in db.execute("SELECT id FROM users")]
+            if d.get("bots") is False:
+                rb = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
+                bset = {int(x) for x in (json.loads(rb[0]) if rb else [])}
+                ids = [i for i in ids if i not in bset]
             now = time.time()
             rew = json.dumps(d["rew"], ensure_ascii=False) if d.get("rew") else None
             try:

@@ -8,6 +8,25 @@ Yeni bir güncelleme yayınlarken sadece listeye YENİ bir kayıt ekle (id benze
 eskileri silme gerekmez). Duyurudan sonra kayıt olan yeni oyuncular o duyuruyu almaz.
 """
 
+HEDIYE_10K = {"gems": 10000, "mats": {"gt1": 50, "gt2": 25, "gt3": 15, "gt4": 7, "gt5": 3}}
+HEDIYE_METNI = (
+    "Güncelleme hediyen ekte: 10.000 elmas ve Güçlendirme Taşları (50 adet Taş I, 25 adet Taş II, 15 adet Taş III, 7 adet Taş IV, 3 adet Taş V). "
+    "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin. "
+    "Karakterini henüz oluşturmadıysan önce karakterini oluştur, hediyen postanda seni bekler.\n"
+    "\n"
+    "YENİLİKLER\n"
+    "• Yetenek sırası: Karakter > Yetenekler bölümünde kuşandığın yeteneklerin yuvalarını oklarla ya da iki yuvaya sırayla dokunarak değiştirebilirsin. "
+    "Savaşta 1. yuvadaki yetenek ilk kullanılır. 3 yuva doluyken yeni bir yetenek kuşanırsan hangi yuvaya konacağını sen seçersin.\n"
+    "• Suikastçı'nın Gölge yeteneği kuşanılmışsa her zaman 1. yuvada durur.\n"
+    "• Kasabada kahramanın artık tüm kasabada kendi başına gezer; binalara her zaman dokunarak girebilirsin.\n"
+    "• Eğitici bölümün tüm sınıflarda takılmadan tamamlanması sağlandı.\n"
+    "\n"
+    "İyi oyunlar!"
+)
+
+# Yeni kayıt olan her hesaba kayıt anında gönderilen hediye postası (botlara gitmez). Kapatmak için None yap.
+KAYIT_HEDIYESI = {"title": "Güncelleme Hediyesi", "body": HEDIYE_METNI, "rew": HEDIYE_10K}
+
 DUYURULAR = [
     {
         "id": "2026-12-ruhban-kervan",
@@ -279,5 +298,12 @@ DUYURULAR = [
             "\n"
             "İyi oyunlar!"
         ),
+    },
+    {
+        "id": "2026-12-hediye-10000",
+        "bots": False,   # botlara gönderilmez
+        "title": "Güncelleme Hediyesi",
+        "body": HEDIYE_METNI,
+        "rew": HEDIYE_10K,
     },
 ]
