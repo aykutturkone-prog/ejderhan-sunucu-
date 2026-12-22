@@ -656,7 +656,7 @@ def make_eq(b, rng):
     return eq
 
 
-EFS = [("atkP", 2, 8), ("hpP", 2, 9), ("defP", 2, 9), ("crit", 1, 4), ("critD", 4, 15), ("block", 1, 3), ("ls", 1, 3), ("expP", 2, 8), ("goldP", 3, 10)]
+EFS = [("pdmg", 2, 8), ("mdmg", 2, 8), ("hpP", 2, 9), ("defP", 2, 9), ("crit", 1, 4), ("critD", 4, 15), ("block", 1, 3), ("ls", 1, 3), ("expP", 2, 8), ("goldP", 3, 10)]
 
 
 def load_state(uid):
@@ -741,7 +741,8 @@ def refresh_bot(uid, b, now, st=None):
         g = b["gear"] * q_ * (1 + (pm - 1) * 0.35)
         cls = b["c"]
         hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 1.1 if cls == "binici" else 0.9 if cls in ("buyucu", "fedai") else 1.0) * (1 + efs.get("hpP", 0) / 100)
-        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) * (1 + efs.get("atkP", 0) / 100)
+        dmg_k = "mdmg" if cls in ("buyucu", "mistik", "ruhban") else "pdmg"
+        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) * (1 + (efs.get(dmg_k, 0) + efs.get("atkP", 0)) / 100)
         df = r["def"] * g * (1.3 if cls == "muhafiz" else 0.9) * (1 + efs.get("defP", 0) / 100)
         crit = round(8 + L * 0.25 + (6 if cls in ("fedai", "akinci") else 0) + efs.get("crit", 0))
         block = round(4 + (10 if cls == "muhafiz" else 2) + L * 0.1 + efs.get("block", 0))

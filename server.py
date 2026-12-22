@@ -199,7 +199,7 @@ def gt_roll(tbl, mats=None):
 # ve imkânsız eşyalar (efsun değeri, yükseltme, nadirlik) reddedilir; oyuncu sunucudaki son kayda döner.
 # PvP'de kullanılan statlar seviyeye göre ulaşılabilecek en yüksek değerle sınırlanır.
 GUARD_ON = os.environ.get("GUARD_OFF") != "1"
-EFS_MAX = {"atkP": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "expP": 8, "goldP": 10, "mdmg": 8, "mcrit": 4, "dodge": 3, "red": 3, "pen": 6, "healP": 10}
+EFS_MAX = {"atkP": 8, "pdmg": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "expP": 8, "goldP": 10, "mdmg": 8, "mcrit": 4, "dodge": 3, "red": 3, "pen": 6, "healP": 10}
 TIER_ILVL = [1, 10, 20, 30, 40, 50, 60, 70, 80]
 GT_RATE = {"gt1": (30, 400), "gt2": (12, 120), "gt3": (5, 30), "gt4": (2, 8), "gt5": (1, 3)}   # (taban, saatlik)
 # seviyeye göre en iyi ekipmanla ulaşılabilecek statlar (oyunun kendi hesabıyla ölçüldü), üstüne pay bırakılır
@@ -208,7 +208,7 @@ CAP_T = {"hp": [14748, 15539, 24948, 38588, 51031, 65656, 82970, 100241, 116658,
          "atk": [2573, 2656, 4528, 6635, 8829, 11043, 13913, 17234, 20444, 20797],
          "def": [1301, 1323, 2092, 3032, 4021, 5093, 6418, 7568, 8721, 8712],
          "p": [12722, 13049, 21124, 30739, 40802, 51246, 63855, 77924, 91024, 93033]}
-CAP_MARGIN = 1.8
+CAP_MARGIN = 2.8
 
 
 def stat_cap(k, L):
@@ -638,7 +638,7 @@ def _clean_meta(m: dict, username: str) -> dict:
         "hp": num("hp", 1), "atk": num("atk", 1), "def": num("def"),
         "crit": num("crit", 0, 100), "block": num("block", 0, 100),
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
-        "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 60), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
+        "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 10000), "pd": mfnum(m, "pd", 10000), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
         "as": 0, "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": mfnum(m, "cc", 50), "su": mfnum(m, "su", 100), "sh": mfnum(m, "sh", 100),
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
