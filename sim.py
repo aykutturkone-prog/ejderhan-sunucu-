@@ -1054,8 +1054,11 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 return [j, d, bl, q["cur"], ab]
 
             def pick_tank(al):
-                tanks = [j for j in al if P[j]["c"] == "muhafiz"]
-                return rng.choice(tanks) if tanks and rng.random() < 0.6 else rng.choice(al)
+                for role, prob in (("muhafiz", 0.65), ("binici", 0.58), ("mistik", 0.50)):
+                    front = [j for j in al if P[j]["c"] == role]
+                    if front:
+                        return rng.choice(front) if rng.random() < prob else rng.choice(al)
+                return rng.choice(al)
 
             # --- yaratıklar ---
             for m in M:
@@ -1314,11 +1317,18 @@ WBS = [
 WBK = {b["key"]: b for b in WBS}
 WB = WBS[0]
 
-# Zorluk ayarları (oyuncu gücü testleriyle ayarlandı)
+# Zorluk ayarları (oyuncu gücü testleriyle ayarlandı — Grup Zindanı zorluğu ~%47.5 artırıldı: +%25 Can, +%18 Saldırı)
 # Düşman gücü, o seviyedeki iyi ekipmanlı bir kahramanın ortalama değerlerine (ref) göre hesaplanır;
 # böylece zorluk seviye ile orantılı artar. hp: kahraman saldırısının katı, atk: kahraman canının yüzdesi.
-DG_TUNE = {"mob_hp": 3.6, "mob_atk": 0.048, "mini_hp": 30.0, "mini_atk": 0.09, "boss_hp": 75.0, "boss_atk": 0.11}
+DG_TUNE = {"mob_hp": 4.5, "mob_atk": 0.057, "mini_hp": 37.5, "mini_atk": 0.106, "boss_hp": 94.0, "boss_atk": 0.130}
 RAID_TUNE = {"mob_hp": 4.8, "mob_atk": 0.074, "mini_hp": 62.0, "mini_atk": 0.15, "boss_hp": 240.0, "boss_atk": 0.19}
+
+# Grup zindanı dizilim sırası (önden arkaya): Tank -> Berserker -> Şifacı -> DPS
+DG_ROLE_RANK = {"muhafiz": 0, "binici": 1, "mistik": 2, "akinci": 3, "buyucu": 3, "fedai": 3, "ruhban": 3}
+
+
+def dg_role_rank(cls):
+    return DG_ROLE_RANK.get(cls, 3)
 
 
 def ref_hero(L):

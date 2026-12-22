@@ -1539,6 +1539,7 @@ def dg_run(d, uids, bots=False):
     nb = 3 - len(ps) if bots else 0
     if nb > 0:
         ps = ps + make_bots(ps, nb)
+    ps.sort(key=lambda p: sim.dg_role_rank(p.get("c")))
     res = sim.dungeon_fight(d, [{k: x for k, x in p.items() if k not in ("uid", "bot")} for p in ps])
     for i, p in enumerate(ps):
         if p.get("bot"):
