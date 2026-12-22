@@ -509,7 +509,7 @@ def login(c):
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (row["id"],), one=True)
-    return {"token": new_session(row["id"]), "username": row["username"], "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {"token": new_session(row["id"]), "username": row["username"], "gms": gm_names(), "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
 
 
 def me(authorization):
@@ -519,7 +519,7 @@ def me(authorization):
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (u["id"],), one=True)
-    return {"username": u["username"], "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {"username": u["username"], "gms": gm_names(), "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
 
 
 def set_nick(c, authorization):
@@ -665,14 +665,15 @@ def save(s, authorization):
         raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
     rev = (cur["rev"] if cur else 0) + 1
     old = json.loads(cur["state"]) if cur else None
-    if GUARD_ON:
+    gm_u = is_gm_user(u)
+    if GUARD_ON and not gm_u:
         why = guard_save(u["id"], old, s.state, cur["updated"] if cur else None)
         if why:
             q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (u["id"], time.time(), "RED: " + why), commit=True)
             print("HILE?", u["username"], why, flush=True)
             back = mail_unclaim_recent(u["id"])
             raise HTTPException(412, "Kayıt doğrulanamadı (%s). Sunucudaki son kaydın yükleniyor." % why + (" Aldığın posta ödülleri postana geri kondu, tekrar alabilirsin." if back else ""))
-    if cur:
+    if cur and not gm_u:
         flag_jump(u["id"], old, s.state)
     g0 = json.loads(kv_get("grant:%d" % u["id"]) or "{}")
     grant_use(u["id"], old, s.state, cur["updated"] if cur else None)
@@ -2484,9 +2485,10 @@ def scheduler():
 
 
 # ======================= GM / profil / özel sohbet =======================
-GM_OWNER = ""  # GM sistemi kapalı
-GM_OWNERS = []
-GM_MAX = 3
+GM_OWNER = "umay"
+GM_OWNER_LOGINS = ("aykut1994",)
+GM_OWNERS = ["umay", "aykut1994"]
+GM_MAX = 5
 db.executescript("""
 CREATE TABLE IF NOT EXISTS sanc (user_id INTEGER NOT NULL, kind TEXT NOT NULL, until REAL NOT NULL, by TEXT, ts REAL NOT NULL, PRIMARY KEY (user_id, kind));
 CREATE TABLE IF NOT EXISTS dm (id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER NOT NULL, b INTEGER NOT NULL, ts REAL NOT NULL, text TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0);
@@ -2495,13 +2497,40 @@ CREATE INDEX IF NOT EXISTS dm_ab ON dm(a, b, id);
 FOREVER = 9e12
 
 
+def _owner_usernames():
+    out = [x.lower() for x in GM_OWNERS]
+    try:
+        ph = ",".join("?" * len(GM_OWNER_LOGINS))
+        for r in q(f"SELECT username FROM users WHERE login IN ({ph}) COLLATE NOCASE", GM_OWNER_LOGINS):
+            u = str(r["username"]).lower()
+            if u not in out:
+                out.append(u)
+    except Exception:
+        pass
+    return out
+
+
 def gm_names():
-    return []  # GM yetkisi tamamen kaldırıldı
-    return GM_OWNERS + [x for x in (kv_get("gms") or []) if x not in GM_OWNERS]
+    owners = _owner_usernames()
+    return owners + [x for x in (kv_get("gms") or []) if str(x).lower() not in owners]
 
 
 def is_gm(name):
-    return str(name).lower() in gm_names()
+    return str(name or "").lower() in gm_names()
+
+
+def is_gm_owner_user(u):
+    if not u:
+        return False
+    un = str(u["username"] or "").lower()
+    lg = str(u["login"] or "").lower() if "login" in u.keys() else ""
+    return un in _owner_usernames() or lg in GM_OWNER_LOGINS
+
+
+def is_gm_user(u):
+    if not u:
+        return False
+    return is_gm_owner_user(u) or is_gm(u["username"])
 
 
 def sanc_left(uid, kind):
@@ -2530,7 +2559,8 @@ def ban_text(left):
 
 
 def find_user(name):
-    r = q("SELECT * FROM users WHERE username = ?", (str(name).strip(),), one=True)
+    s = str(name or "").strip()
+    r = q("SELECT * FROM users WHERE username = ? COLLATE NOCASE OR login = ? COLLATE NOCASE", (s, s), one=True)
     if not r:
         raise HTTPException(404, "Oyuncu bulunamadı")
     return r
@@ -2542,27 +2572,28 @@ def sys_say(text):
 
 def gm_list(authorization):
     u = auth(authorization)
-    if not is_gm(u["username"]):
+    if not is_gm_user(u):
         raise HTTPException(403, "GM yetkin yok")
     now = time.time()
     rows = q("SELECT s.kind, s.until, u.username FROM sanc s JOIN users u ON u.id = s.user_id WHERE s.until > ?", (now,))
-    return {"gms": gm_names(), "owner": GM_OWNER, "max": GM_MAX, "sanc": [{"n": r["username"], "k": r["kind"], "left": r["until"] - now} for r in rows]}
+    return {"gms": gm_names(), "owner": GM_OWNER, "is_owner": is_gm_owner_user(u), "max": GM_MAX,
+            "sanc": [{"n": r["username"], "k": r["kind"], "left": r["until"] - now} for r in rows]}
 
 
 def gm_act(c, authorization):
     u = auth(authorization)
     me = u["username"].lower()
-    if not is_gm(me):
+    if not is_gm_user(u):
         raise HTTPException(403, "GM yetkin yok")
     t = find_user(c.user)
     tn = t["username"].lower()
-    owner = me in GM_OWNERS
+    owner = is_gm_owner_user(u)
     act = c.act
     if tn == me:
         raise HTTPException(400, "Kendine işlem yapamazsın")
-    if act in ("mute", "ban") and is_gm(tn) and not owner:
+    if act in ("mute", "ban") and is_gm_user(t) and not owner:
         raise HTTPException(403, "Başka bir GM'e işlem yapamazsın")
-    if tn in GM_OWNERS:
+    if is_gm_owner_user(t):
         raise HTTPException(403, "Bu hesaba işlem yapılamaz")
     mins = int(c.mins or 0)
     if act == "mute":
@@ -2584,7 +2615,7 @@ def gm_act(c, authorization):
         q("DELETE FROM sanc WHERE user_id = ? AND kind = 'ban'", (t["id"],), commit=True)
         return {"ok": True, "msg": f"{t['username']} banı kaldırıldı"}
     if act == "promote":
-        if is_gm(tn):
+        if is_gm_user(t):
             raise HTTPException(400, "Zaten GM")
         if len(gm_names()) >= GM_MAX:
             raise HTTPException(400, f"En fazla {GM_MAX} GM hesabı olabilir")
@@ -2596,6 +2627,51 @@ def gm_act(c, authorization):
         kv_set("gms", [x for x in (kv_get("gms") or []) if x != tn])
         return {"ok": True, "msg": f"{t['username']} GM yetkisi alındı"}
     raise HTTPException(400, "Geçersiz işlem")
+
+
+GM_MAT_KEYS = ("toz", "kagit", "muhur", "gt1", "gt2", "gt3", "gt4", "gt5", "iksir", "onur", "bilet", "yesil", "sifirla", "sus")
+
+
+def gm_gift(b, authorization):
+    """GM ödül / etkinlik eşyası / altın / elmas gönderimi (tek oyuncuya veya kayıtlı tüm oyunculara posta ile)."""
+    u = auth(authorization)
+    if not is_gm_user(u):
+        raise HTTPException(403, "GM yetkin yok")
+    all_u = bool(b.get("all")) or str(b.get("user") or "").strip().upper() in ("*", "ALL", "HERKES")
+    title = (str(b.get("title") or "").strip() or "GM Hediyesi")[:80]
+    body = (str(b.get("body") or "").strip() or "Yönetici tarafından hesabına ödül gönderildi. Ekteki ödülleri \"Ödülü Al\" düğmesiyle alabilirsin.")[:1200]
+    rew = {}
+    for k, hi in (("gold", 10**9), ("gems", 10**7), ("sus", 10**7), ("exp", 10**9)):
+        v = int(b.get(k) or 0)
+        if v > 0:
+            rew[k] = min(hi, v)
+    mats = {}
+    for k, v in (b.get("mats") or {}).items():
+        if k in GM_MAT_KEYS:
+            iv = int(v or 0)
+            if iv > 0:
+                mats[k] = min(10**6, iv)
+    if mats:
+        rew["mats"] = mats
+    if isinstance(b.get("xitems"), list) and b["xitems"]:
+        rew["xitems"] = b["xitems"][:10]
+    if not rew:
+        raise HTTPException(400, "En az bir ödül miktarı girmelisin")
+    rew_json = json.dumps(rew, ensure_ascii=False)
+    now = time.time()
+    if all_u:
+        with LOCK:
+            ids = [r["id"] for r in db.execute("SELECT id FROM users")]
+            rb = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
+            bset = {int(x) for x in (json.loads(rb[0]) if rb else [])}
+            ids = [i for i in ids if i not in bset]
+            db.executemany("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, 'guncelleme', ?, ?, ?, NULL)",
+                           [(uid, now, title, body, rew_json) for uid in ids])
+            db.commit()
+        return {"ok": True, "sent": len(ids), "msg": f"Tüm kayıtlı oyunculara ({len(ids)} hesap) gönderildi"}
+    t = find_user(b.get("user") or "")
+    send_mail(t["id"], "guncelleme", title, body, rew)
+    return {"ok": True, "sent": 1, "msg": f"{t['username']} hesabına posta gönderildi"}
 
 
 def profile(name, authorization):
@@ -3438,6 +3514,7 @@ ROUTES = {
     ("GET", "/api/dm"): lambda b, a, qs: dm_get((qs.get("with") or [""])[0], int((qs.get("since") or ["0"])[0] or 0), a),
     ("GET", "/api/gm/list"): lambda b, a, qs: gm_list(a),
     ("POST", "/api/gm/act"): lambda b, a, qs: gm_act(Obj(b, act="", user="", mins=0), a),
+    ("POST", "/api/gm/gift"): lambda b, a, qs: gm_gift(b, a),
 }
 
 
