@@ -583,11 +583,13 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
-    if sk.split("_")[0] in KOSTUMSUZ_SINIF and sk not in EJDER_KOSTUM:  # bu sınıfların kostümleri kaldırıldı (yeni görünüm)
+    if sk.endswith("_golge") and sk not in GOLGE_KOSTUM:
+        return ""
+    if sk.split("_")[0] in KOSTUMSUZ_SINIF and sk not in EJDER_KOSTUM and sk not in GOLGE_KOSTUM:  # bu sınıfların eski kostümleri kaldırıldı
         return ""
     if sk.endswith("_kervan"):
         ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
@@ -731,21 +733,21 @@ def town_state(b, authorization):
     return {"ok": True}
 
 
-TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "dukkan", "zindan", "krallik", "demirci", "dunyaboss", "pazar", "arena")
-OPEN_AREAS = ("kasaba", "pazar")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
-TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): "taverna" / "lonca" (kapalı alanlar); yoksa kasabada
+TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena")
+OPEN_AREAS = ("kasaba",)  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
+TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): kapalı alanlar; yoksa kasabada
 AREA_TTL = 45   # alanı yoklamayan oyuncu kasabaya döner
 
 
 def bot_area(uid, gid, now):
-    """Botlar da zaman zaman tavernaya ya da lonca salonuna uğrar (10 dakikalık dilimlerle, herkes aynı yeri görür)."""
+    """Botlar da zaman zaman tavernaya, loncaya ya da kalan iç mekânlara uğrar (10 dakikalık dilimlerle, herkes aynı yeri görür)."""
     h = (uid * 2654435761 + int(now // 600) * 40503) % 100
-    if h < 10:
+    if h < 8:
         return "taverna"
-    for a, lim in (("demirci", 15), ("dukkan", 18), ("zindan", 22), ("kule", 25), ("krallik", 27), ("pazar", 32), ("arena", 37), ("dunyaboss", 40)):
+    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24)):
         if h < lim:
             return a
-    if gid and h < 62:
+    if gid and h < 42:
         return "lonca"
     return "kasaba"
 
@@ -1023,6 +1025,7 @@ def hediye_onar():
 
 KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", "fedai")
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
+GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
 KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500), "_dolunay": ("gems", 5000),
