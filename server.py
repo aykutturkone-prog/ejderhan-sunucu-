@@ -1202,11 +1202,24 @@ def duyuru_postala():
         with LOCK:
             if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
                 continue
-            ids = [r["id"] for r in db.execute("SELECT id FROM users")]
-            if d.get("bots") is False:
-                rb = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
-                bset = {int(x) for x in (json.loads(rb[0]) if rb else [])}
-                ids = [i for i in ids if i not in bset]
+            if d.get("users"):
+                targets = [str(x).strip() for x in d["users"] if str(x).strip()]
+                if not targets:
+                    continue
+                ph = ",".join("?" * len(targets))
+                ids = [r["id"] for r in db.execute(
+                    f"SELECT DISTINCT id FROM users WHERE username IN ({ph}) COLLATE NOCASE OR login IN ({ph}) COLLATE NOCASE",
+                    tuple(targets) + tuple(targets),
+                )]
+                if not ids:
+                    print("[duyuru] '%s' için hedef hesap bulunamadı: %s" % (d["id"], targets), flush=True)
+                    continue
+            else:
+                ids = [r["id"] for r in db.execute("SELECT id FROM users")]
+                if d.get("bots") is False:
+                    rb = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
+                    bset = {int(x) for x in (json.loads(rb[0]) if rb else [])}
+                    ids = [i for i in ids if i not in bset]
             now = time.time()
             rew = json.dumps(d["rew"], ensure_ascii=False) if d.get("rew") else None
             try:

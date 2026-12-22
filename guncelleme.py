@@ -348,4 +348,25 @@ DUYURULAR = [
             "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "yesil": 1},
         },
     },
+    {
+        "id": "2026-12-telafi-xfreex",
+        "users": ["XFREEX"],   # yalnızca XFREEX oyuncusuna bir kez gönderilir
+        "title": "Güncelleme Hediyesi Telafisi",
+        "body": (
+            "Merhaba XFREEX,\n"
+            "\n"
+            "Sunucudaki geri sarma nedeniyle kaybolan büyük güncelleme hediyelerin hesabına yeniden gönderildi:\n"
+            "• 10.000 Elmas\n"
+            "• 10.000 Noel Süsü\n"
+            "• 10 adet Güçlendirme Taşı I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV, 1 adet Taş V\n"
+            "• 1 adet Yeşil Dayanıklılık İksiri (+100 Dayanıklılık)\n"
+            "\n"
+            "Ekteki ödülleri \"Ödülü Al\" düğmesiyle alabilirsin. Yaşanan aksaklık için özür diler, iyi oyunlar dileriz!"
+        ),
+        "rew": {
+            "gems": 10000,
+            "sus": 10000,
+            "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "yesil": 1},
+        },
+    },
 ]
