@@ -764,7 +764,7 @@ def refresh_bot(uid, b, now, st=None):
         tt = pick_title(b, owned, now)
         st["titles"] = {"owned": owned, "on": tt or None}
         _kh = zlib.crc32(("kanat:" + b["n"]).encode())
-        kn = ("buz", "anka", "golge", "ejder", "kutsal", "peri")[_kh % 6] if L >= 20 and _kh % 4 == 0 else ""
+        kn = S.KANAT_IDS[_kh % len(S.KANAT_IDS)] if S.KANAT_IDS and L >= 20 and _kh % 4 == 0 else ""
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,

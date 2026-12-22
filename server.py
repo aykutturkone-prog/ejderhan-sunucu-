@@ -583,13 +583,13 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
     if sk.endswith("_golge") and sk not in GOLGE_KOSTUM:
         return ""
-    if sk.split("_")[0] in KOSTUMSUZ_SINIF and sk not in EJDER_KOSTUM and sk not in GOLGE_KOSTUM:  # bu sınıfların eski kostümleri kaldırıldı
+    if sk.split("_")[0] in KOSTUMSUZ_SINIF and sk not in EJDER_KOSTUM and sk not in GOLGE_KOSTUM and sk not in YENI_KOSTUM:  # bu sınıfların eski kostümleri kaldırıldı
         return ""
     if sk.endswith("_kervan"):
         ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
@@ -624,7 +624,10 @@ def clean_meta(m: dict, username: str) -> dict:
     return out
 
 
-KANAT_IDS = ("buz", "anka", "golge", "ejder", "kutsal", "peri")
+KANAT_IDS = (
+    "obsidyen", "tavuskusu", "buzegr", "mantar", "kintsugi", "firtina",
+    "derindeniz", "kizilruh", "kozmik", "vitray", "bocek", "origami",
+)
 
 
 def _clean_meta(m: dict, username: str) -> dict:
@@ -1026,10 +1029,13 @@ def hediye_onar():
 KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", "fedai")
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
 GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
+YENI_KOSTUM = tuple(
+    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel") for c in KOSTUMSUZ_SINIF
+)
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
 KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500), "_dolunay": ("gems", 5000),
-               "_katliam": ("gems", 5000), "_noel": ("sus", 20000)}
+               "_katliam": ("gems", 5000)}
 
 
 def kostum_iade():
@@ -1075,6 +1081,53 @@ def kostum_iade():
             db.rollback()
             raise
     print("[iade] %d oyuncuya kaldırılan kostümlerin bedeli iade edildi" % n, flush=True)
+    return n
+
+
+ESKI_KANATLAR = ("buz", "anka", "golge", "ejder", "kutsal", "peri")
+
+
+def eski_kanat_kaldir():
+    """Tek seferlik: kaldırılan 6 eski kanadı tüm kayıtlı hesapların (saves.state ve users.meta) üzerinden temizler."""
+    key = "mig:eski_kanat_kaldir_2026_12"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        now, n = time.time(), 0
+        try:
+            for r in db.execute("SELECT user_id, state FROM saves").fetchall():
+                try:
+                    st = json.loads(r["state"]) if r["state"] else None
+                except Exception:
+                    continue
+                if isinstance(st, dict) and isinstance(st.get("wings"), dict):
+                    w = st["wings"]
+                    owned = w.get("owned") or []
+                    new_owned = [x for x in owned if x in KANAT_IDS]
+                    changed = False
+                    if new_owned != owned:
+                        w["owned"] = new_owned
+                        changed = True
+                    if w.get("on") and w.get("on") not in new_owned:
+                        w["on"] = None
+                        changed = True
+                    if changed:
+                        db.execute("UPDATE saves SET state = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False), r["user_id"]))
+                        n += 1
+            for r in db.execute("SELECT id, meta FROM users").fetchall():
+                try:
+                    meta = json.loads(r["meta"]) if r["meta"] else None
+                except Exception:
+                    continue
+                if isinstance(meta, dict) and meta.get("kn") and meta.get("kn") not in KANAT_IDS:
+                    meta["kn"] = ""
+                    db.execute("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), r["id"]))
+            db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": n})))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    print("[kanat] %d hesaptan eski kanatlar tamamen kaldırıldı" % n, flush=True)
     return n
 
 
@@ -3458,6 +3511,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     sezon_sifirla()
     pazar_arti_sifirla()
+    eski_kanat_kaldir()
     duyuru_postala()
     hediye_onar()
     kostum_iade()

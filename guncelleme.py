@@ -306,4 +306,46 @@ DUYURULAR = [
         "body": HEDIYE_METNI,
         "rew": HEDIYE_10K,
     },
+    {
+        "id": "2026-12-buyuk-guncelleme-harita-kostum-kanat",
+        "bots": False,   # botlara gönderilmez; kayıtlı tüm kullanıcı hesaplarına bir kez gönderilir
+        "title": "Büyük Güncelleme: Macera Haritaları, Grup Zindanları, Yeni Kostümler & Kanatlar",
+        "body": (
+            "Ejderhan'ın en büyük içerik ve görsel güncellemesi yayında! Tüm kayıtlı oyuncularımıza büyük güncelleme hediyesi olarak ekteki ödülleri gönderdik:\n"
+            "• 10.000 Elmas ve 10.000 Noel Süsü\n"
+            "• Güçlendirme Taşları: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V\n"
+            "• 1 adet Yeşil Dayanıklılık İksiri (+100 Dayanıklılık)\n"
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle tüm hediyelerini anında alabilirsin.\n"
+            "\n"
+            "YENİ MACERA MODU HARİTALARI\n"
+            "• Macera modu baştan yenilendi: her seviye aralığı için geniş keşif haritaları, her haritaya özel yeni savaş sahnesi arka planları, yaratık sürüleri ve harita sonu bossları eklendi.\n"
+            "• Kahramanın haritada otomatik olarak yaratık sürülerine ilerler, tüm sürüleri temizledikten sonra son bossla karşılaşır.\n"
+            "• Tüm aşama ödülleri (EXP, altın, taş ve ekipman) harita sonundaki boss kesildiğinde toplu olarak verilir. Her haritada en fazla 2 iyileştirme iksiri kullanılabilir.\n"
+            "\n"
+            "YENİ GRUP ZİNDANLARI\n"
+            "• Grup zindanları artık geniş mağara haritalarına sahip! 3 kişilik ekip dizilim kuralıyla (önde Muhafız, ardından Ejder Binici, Şifacı ve hasar sınıfları) arka arkaya haritada ilerler.\n"
+            "• 4 aşamalı yaratık sürüleri, mini bosslar ve final zindan bossuyla zorluk ve mücadele heyecanı artırıldı.\n"
+            "\n"
+            "5 KOSTÜM SETİ VE 12 YENİ HD KANAT\n"
+            "• Mağazaya her sınıf için 4 yeni HD kostüm seti eklendi: Samuray, Altın Aslan, Kutsal Işık (5.000 Elmas) ve Noel Etkinliği seti (20.000 Noel Süsü).\n"
+            "• Kabus seti tamamen yenilenerek yüksek çözünürlüklü, tertemiz şeffaf görünümüyle mağazada yerini aldı.\n"
+            "• Eski 6 kanat oyundan ve hesaplardan tamamen kaldırıldı; yerlerine 12 yepyeni HD kanat eklendi: Erimiş Obsidyen, Ruhani Tavuskuşu, Buz Eğreltiotu, Biyolüminesans Mantar, Kintsugi Porselen, Fırtına Şimşek, Derin Deniz Şeytan, Kızıl Ruh Şeytan, Kozmik Saat Çarkı, Vitray Kristal, Efsunlu Böcek ve Tılsımlı Kağıt Kanadı.\n"
+            "\n"
+            "İYİLEŞTİRMELER VE DEĞİŞİKLİKLER\n"
+            "• Saldırı statı kaldırıldı: Büyücü, Ölü Çağırıcı ve Şifacı artık Büyü Hasarı; Muhafız, Okçu, Suikastçı ve Ejder Binici Fiziksel Hasar üzerinden güçlenir. Tüm 7 sınıf kalkan dahil yeniden dengelendi.\n"
+            "• Ölü Çağırıcı'nın kuşandığı tüm yaratıklar savaşın ilk turunda aynı anda sahaya çıkar ve gelen hasarı yeteneklerinde belirtilen oranlarda paylaşır.\n"
+            "• Ekipman efsunlamada artık tüm alt statlar (hasar azaltma, zırh delme, blok, kritik direnci vb.) çıkabilir.\n"
+            "• Kanatlar ve ekipman parlamaları artık macera, grup zindanı, dünya bossu ve kasaba dahil her alanda görünür.\n"
+            "• Kasabadaki binalara dokunduğunda ara iç mekân veya NPC olmadan doğrudan ilgili pencere açılır.\n"
+            "• Günlük Görevler için alt menüye özel yeni bir sekme eklendi (her gün 36 görevlik havuzdan rastgele 7 görev ve tümünü bitirene ekstra büyük ödül).\n"
+            "• Sıralamaya Lonca Toplam Güç sıralaması eklendi; sıralamadaki oyuncuların adına dokunarak çevrimdışı olsalar bile profilini görebilir, dostluk maçı yapabilir veya özel mesaj gönderebilirsin.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {
+            "gems": 10000,
+            "sus": 10000,
+            "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "yesil": 1},
+        },
+    },
 ]
