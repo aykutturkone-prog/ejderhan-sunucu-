@@ -1243,7 +1243,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                 p["dots"] = []
                 hl.append([p["i"], amt, p["cur"]])
         turns[-1]["acts"].append({"a": "r", "hl": hl})
-    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "kn": p.get("kn", ""), "wp": int(p.get("wp", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "wp": p.get("wp", 0), "au": p.get("au", 0), "pt": p.get("pt", "")} for p in P]
+    out_p = [{"n": p["n"], "c": p["c"], "sk": p.get("sk", ""), "kn": p.get("kn", ""), "wp": int(p.get("wp", 0) or 0), "au": int(p.get("au", 0) or 0), "l": p["l"], "hp": p["hp"], "dealt": p["dealt"], "tank": round(p.get("tank", 0)), "heal": round(p.get("healed", 0)), "alive": p["alive"], "skl": [[a, b] for a, b in p["skl"]], "tt": p.get("tt", ""), "pt": p.get("pt", "")} for p in P]
     # Toplam katkı = hasar + savunma (karşılanan hasar) + iyileştirme; kt = tüm katkının yüzde kaçı bu oyuncunun
     tot_k = sum(x["dealt"] + x["tank"] + x["heal"] for x in out_p) or 1
     for x in out_p:

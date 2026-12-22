@@ -199,7 +199,7 @@ def gt_roll(tbl, mats=None):
 # ve imkânsız eşyalar (efsun değeri, yükseltme, nadirlik) reddedilir; oyuncu sunucudaki son kayda döner.
 # PvP'de kullanılan statlar seviyeye göre ulaşılabilecek en yüksek değerle sınırlanır.
 GUARD_ON = os.environ.get("GUARD_OFF") != "1"
-EFS_MAX = {"atkP": 8, "pdmg": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "expP": 8, "goldP": 10, "mdmg": 8, "mcrit": 4, "dodge": 3, "red": 3, "pen": 6, "healP": 10}
+EFS_MAX = {"atkP": 8, "pdmg": 8, "mdmg": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "dodge": 3, "red": 3, "pen": 6, "mcrit": 4, "healP": 10, "regen": 0.8, "critRes": 6, "ccres": 9, "sumP": 10, "sumH": 10, "expP": 8, "goldP": 10}
 TIER_ILVL = [1, 10, 20, 30, 40, 50, 60, 70, 80]
 GT_RATE = {"gt1": (30, 400), "gt2": (12, 120), "gt3": (5, 30), "gt4": (2, 8), "gt5": (1, 3)}   # (taban, saatlik)
 # seviyeye göre en iyi ekipmanla ulaşılabilecek statlar (oyunun kendi hesabıyla ölçüldü), üstüne pay bırakılır
@@ -2293,7 +2293,7 @@ def tourn_resolve_round(rec, now):
             wa = res["win"]
             m["s"] = f"{res['t']} tur · kalan can %{res['pa'] if wa else res['pb']}"
             try:
-                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt")
+                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "kn", "sp", "tt", "dg", "pn", "rd", "md", "pd", "mc", "hl", "pt")
                 m["rep"] = store_report("pvp", {"kind": "pvp", "title": f"Turnuva · {rd['name']}", "an": m["an"], "bn": m["bn"],
                                                 "a": {k: ma.get(k) for k in keep}, "b": {k: mb.get(k) for k in keep}, "win": bool(wa), "t": res["t"], "s": m["s"]})
             except Exception:
@@ -2896,7 +2896,7 @@ def guild_rank(by):
         out.append({"id": g["id"], "name": g["name"], "tag": g["tag"], "em": g["em"], "lv": g_level(g["xp"]), "xp": g["xp"], "members": len(mem), "power": pw, "honor": g["honor"]})
     key = {"power": lambda x: (-x["power"], -x["honor"]), "level": lambda x: (-x["lv"], -x["xp"]), "honor": lambda x: (-x["honor"], -x["power"])}.get(by, lambda x: (-x["power"],))
     out.sort(key=key)
-    return {"by": by, "list": out[:30]}
+    return {"by": by, "list": out[:50]}
 
 
 _old_guild_info = guild_info
