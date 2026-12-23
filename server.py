@@ -895,9 +895,11 @@ def chat_post(c, authorization):
 def players(authorization):
     auth(authorization)
     cutoff = time.time() - ONLINE_SEC
-    rows = q("SELECT username, meta, last_seen FROM users WHERE meta != '{}'")
+    rows = q("SELECT username, login, meta, last_seen FROM users WHERE meta != '{}'")
     out = []
     for r in rows:
+        if is_gm_user(r):
+            continue
         m = json.loads(r["meta"])
         out.append({"n": r["username"], "c": m.get("c"), "l": m.get("l", 1), "p": m.get("p", 0), "a": m.get("a", 0), "k": m.get("k", 0), "kd": m.get("kd"), "on": r["last_seen"] > cutoff})
     out.sort(key=lambda x: -x["p"])
@@ -908,8 +910,8 @@ def arena(authorization):
     u = auth(authorization)
     me = json.loads(u["meta"] or "{}")
     myp = max(1, me.get("p", 1))
-    rows = q("SELECT username, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
-    cands = [json.loads(r["meta"]) for r in rows]
+    rows = q("SELECT username, login, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
+    cands = [json.loads(r["meta"]) for r in rows if not is_gm_user(r)]
     cands = [m for m in cands if m.get("hp", 0) > 10 and m.get("atk", 0) > 1]
     cands.sort(key=lambda m: abs(m.get("p", 0) - myp))
     pool = cands[:12]
@@ -2512,7 +2514,7 @@ def _owner_usernames():
 
 def gm_names():
     owners = _owner_usernames()
-    return owners + [x for x in (kv_get("gms") or []) if str(x).lower() not in owners]
+    return owners + [str(x).lower() for x in (kv_get("gms") or []) if str(x).lower() not in owners]
 
 
 def is_gm(name):
@@ -3033,8 +3035,8 @@ def guild_rank(by):
     rows = q("SELECT * FROM guilds")
     out = []
     for g in rows:
-        mem = q("SELECT u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (g["id"],))
-        pw = sum(int(json.loads(x["meta"] or "{}").get("p", 0) or 0) for x in mem)
+        mem = q("SELECT u.username, u.login, u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (g["id"],))
+        pw = sum(int(json.loads(x["meta"] or "{}").get("p", 0) or 0) for x in mem if not is_gm_user(x))
         out.append({"id": g["id"], "name": g["name"], "tag": g["tag"], "em": g["em"], "lv": g_level(g["xp"]), "xp": g["xp"], "members": len(mem), "power": pw, "honor": g["honor"]})
     key = {"power": lambda x: (-x["power"], -x["honor"]), "level": lambda x: (-x["lv"], -x["xp"]), "honor": lambda x: (-x["honor"], -x["power"])}.get(by, lambda x: (-x["power"],))
     out.sort(key=key)
