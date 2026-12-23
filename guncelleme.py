@@ -15,11 +15,9 @@ HEDIYE_METNI = (
     "Karakterini henüz oluşturmadıysan önce karakterini oluştur, hediyen postanda seni bekler.\n"
     "\n"
     "YENİLİKLER\n"
-    "• Yetenek sırası: Karakter > Yetenekler bölümünde kuşandığın yeteneklerin yuvalarını oklarla ya da iki yuvaya sırayla dokunarak değiştirebilirsin. "
-    "Savaşta 1. yuvadaki yetenek ilk kullanılır. 3 yuva doluyken yeni bir yetenek kuşanırsan hangi yuvaya konacağını sen seçersin.\n"
-    "• Suikastçı'nın Gölge yeteneği kuşanılmışsa her zaman 1. yuvada durur.\n"
-    "• Kasabada kahramanın artık tüm kasabada kendi başına gezer; binalara her zaman dokunarak girebilirsin.\n"
-    "• Eğitici bölümün tüm sınıflarda takılmadan tamamlanması sağlandı.\n"
+    "• Yeni yetenek sistemi: her sınıfta 20 yetenek (15 aktif + 5 pasif). Yetenekler her 4 seviyede bir açılır; 6 aktif ve 2 pasif yetenek kuşanabilirsin.\n"
+    "• Arenada \"Rakip Bul\" ile tüm oyuncular arasından rastgele bir rakiple savaşırsın.\n"
+    "• Mağazada Hydra ve Zeus kostüm setleri ile 18 yeni HD kanat seni bekliyor.\n"
     "\n"
     "İyi oyunlar!"
 )
@@ -368,5 +366,45 @@ DUYURULAR = [
             "sus": 10000,
             "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1, "yesil": 1},
         },
+    },
+    {
+        "id": "2026-12-yetenek-sistemi-hydra-zeus",
+        "bots": False,   # botlara gönderilmez; kayıtlı tüm kullanıcı hesaplarına bir kez gönderilir
+        "title": "Büyük Güncelleme: Yeni Yetenek Sistemi, Hydra & Zeus Kostümleri, 18 Yeni Kanat",
+        "body": (
+            "Ejderhan'ın büyük güncellemesi yayında! Tüm kayıtlı oyuncularımıza güncelleme hediyesi olarak ekteki ödülleri gönderdik:\n"
+            "• 3.000 Elmas ve 3.000 Noel Süsü\n"
+            "• Güçlendirme Taşları: 10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV ve 1 adet Taş V\n"
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "YENİ YETENEK SİSTEMİ\n"
+            "• Her sınıfın artık 20 eşsiz yeteneği var: 15 aktif ve 5 pasif. 84 yepyeni yetenek eklendi; mevcut yeteneklerin de korunuyor.\n"
+            "• Yetenekler her 4 seviyede bir açılır ve her 3 aktif yetenekten sonra bir pasif yetenek gelir. Sonradan açılan yetenekler daha güçlüdür.\n"
+            "• Artık 6 aktif yetenek ve 2 ayrı pasif yetenek yuvan var. Pasif yuvalarına yalnızca pasif yetenekler konabilir.\n"
+            "• Pasif yetenekler (güçlendirme, hasar azaltma, kalkan, diken yansıtma ve şifa) tur harcamadan, gerektiğinde kendiliğinden devreye girer.\n"
+            "• Lanet, alan hasarı, zehir, yanma, kanama, can çalma, sersemletme ve infaz gibi her sınıfa uygun yeni etkiler eklendi.\n"
+            "• Tüm yeni yeteneklere HD animasyonlar ve yeni ikonlar eklendi. Sınıf dengesi yeni sisteme göre baştan ayarlandı.\n"
+            "• Karakter > Yetenekler bölümünde Aktif ve Pasif sekmeleri var; boş kalan yuvalarına yeni yetenekleri kuşanmayı unutma!\n"
+            "\n"
+            "HYDRA VE ZEUS KOSTÜMLERİ\n"
+            "• Mağazaya 7 sınıfın tamamı için Hydra seti ve Akıncı, Ejder Binici, Suikastçı ile Büyücü için Zeus seti eklendi (5.000 Elmas).\n"
+            "\n"
+            "18 YENİ HD KANAT\n"
+            "• Karanlık ve ışık serisinden 18 yeni gösterişli kanat mağazada: Kara Tutulma, Alev Anka, Altın Zırhlı Melek, Aurora Kurdele, Kılıç Melek ve daha fazlası.\n"
+            "\n"
+            "ARENA YENİLENDİ\n"
+            "• Artık rakip seçilmiyor: \"Rakip Bul\" düğmesine bastığında tüm kayıtlı oyuncular arasından tamamen rastgele bir rakip gelir ve savaş hemen başlar.\n"
+            "• Senden güçlü bir rakibi yenmek daha çok Onur ve arena puanı kazandırır; çok güçlü bir rakibe kaybedersen daha az puan kaybedersin.\n"
+            "\n"
+            "İYİLEŞTİRMELER\n"
+            "• Macera modunda sandık kaldırıldı; kahramanın en yakın yaratıktan başlayarak sırayla tüm sürüleri temizler, ardından bossa geçer.\n"
+            "• Eşyalara artı bastıkça karakterin arkasında çıkan auralar kaldırıldı; silah parlamaları korunuyor.\n"
+            "• Çantada, pazarda ve tezgâhtarda eşya karşılaştırması artık yuvanın güçlendirme seviyesiyle yapılır. Örneğin zırh yuvan +5 ise yeni zırh +5 olarak karşılaştırılır.\n"
+            "• Üzerinde taş takılı ekipmanlar artık pazara konamaz; önce Demirci'den taşları sökmen gerekir.\n"
+            "• Kara Tutulma ve Alev Anka kanatlarının konumu düzeltildi.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 3000, "sus": 3000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
 ]

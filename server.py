@@ -433,7 +433,7 @@ def flag_jump(uid, old, new):
             q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (uid, time.time(), "%s +%d" % (k, d)), commit=True)
 
 
-def take(uid, gold=0, item=None, mat=None, n=0):
+def take(uid, gold=0, item=None, mat=None, n=0, no_stone=False):
     """Sunucudaki kayıttan altın/eşya/malzeme düşer. Yoksa işlemi reddeder. rev değişmez."""
     with LOCK:
         r = db.execute("SELECT state FROM saves WHERE user_id = ?", (uid,)).fetchone()
@@ -448,6 +448,8 @@ def take(uid, gold=0, item=None, mat=None, n=0):
             i = next((i for i, x in enumerate(bag) if x and str(x.get("id")) == str(item.get("id"))), None)
             if i is None:
                 raise HTTPException(400, "Bu eşya çantanda yok")
+            if no_stone and any(bag[i].get("stones") or []):
+                raise HTTPException(400, "Üzerinde taş bulunan ekipmanlar pazara konamaz. Önce taşları sök.")
             found = bag.pop(i)
         if mat:
             if ((st.get("mats") or {}).get(mat) or 0) < n:
@@ -554,17 +556,20 @@ def logout(authorization):
 
 
 def clean_sk3(raw, cls, level):
-    """[[id, lv]] en fazla 3; sınıf/seviye uyumu ve puan sınırı."""
+    """[[id, lv]] en fazla 6 aktif + 2 pasif; sınıf/seviye uyumu ve puan sınırı."""
     out, spent = [], 0
     if not isinstance(raw, list):
         return []
-    for it in raw[:3]:
+    for it in raw[:sim.SK_ACT + sim.SK_PAS]:
         try:
             sid, lv = str(it[0]), int(it[1])
         except Exception:
             continue
         d = sim.SK.get(sid)
         if not d or d["cls"] != cls or d["lv"] > level or any(sid == o[0] for o in out) or not sim._excl_ok([o[0] for o in out], d):
+            continue
+        n_b = sum(1 for o in out if sim.SK[o[0]].get("bs"))
+        if (d.get("bs") and n_b >= sim.SK_PAS) or (not d.get("bs") and len(out) - n_b >= sim.SK_ACT):
             continue
         lv = max(1, min(sim.SK_MAX, lv))
         if spent + (lv - 1) > max(0, level - 1):
@@ -583,7 +588,7 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
@@ -627,6 +632,9 @@ def clean_meta(m: dict, username: str) -> dict:
 KANAT_IDS = (
     "obsidyen", "tavuskusu", "buzegr", "mantar", "kintsugi", "firtina",
     "derindeniz", "kizilruh", "kozmik", "vitray", "bocek", "origami",
+    # karanlık ve ışık serisi (18 yeni kanat)
+    "kafes", "ayna", "katedral", "kokdal", "bosluk", "orak", "kukla", "fener", "kasap", "mezar", "dikis", "tutulma",
+    "altinmelek", "ankaalev", "aurora", "altinyaprak", "gokcark", "kilicmelek",
 )
 
 
@@ -909,14 +917,14 @@ def players(authorization):
 def arena(authorization):
     u = auth(authorization)
     me = json.loads(u["meta"] or "{}")
-    myp = max(1, me.get("p", 1))
     rows = q("SELECT username, login, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
     cands = [json.loads(r["meta"]) for r in rows if not is_gm_user(r)]
     cands = [m for m in cands if m.get("hp", 0) > 10 and m.get("atk", 0) > 1]
-    cands.sort(key=lambda m: abs(m.get("p", 0) - myp))
-    pool = cands[:12]
-    secrets.SystemRandom().shuffle(pool)
-    return {"opps": pool[:3]}
+    # Rakip bul: güce bakmadan tüm kayıtlı oyuncular ve botlar arasından tamamen rastgele tek rakip
+    if not cands:
+        return {"opp": None, "opps": []}
+    m = secrets.SystemRandom().choice(cands)
+    return {"opp": m, "opps": [m]}
 
 
 
@@ -1033,8 +1041,8 @@ KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", 
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
 GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
 YENI_KOSTUM = tuple(
-    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel") for c in KOSTUMSUZ_SINIF
-)
+    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra") for c in KOSTUMSUZ_SINIF
+) + ("akinci_zeus", "fedai_zeus", "buyucu_zeus", "binici_zeus")
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
 KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500), "_dolunay": ("gems", 5000),
@@ -2042,10 +2050,12 @@ def market_post(c, authorization):
         if n >= MK_MAX:
             raise HTTPException(400, f"Aynı anda en fazla {MK_MAX} ilanın olabilir")
         if c.item:
+            if any(clean_item(c.item).get("stones") or []):
+                raise HTTPException(400, "Üzerinde taş bulunan ekipmanlar pazara konamaz. Önce taşları sök.")
             fl = mk_floor(clean_item(c.item))
             if price < fl:
                 raise HTTPException(400, f"Bu eşya için en düşük ilan fiyatı {fnum(fl)} altın")
-            it = clean_item(take(u["id"], item=clean_item(c.item)))
+            it = clean_item(take(u["id"], item=clean_item(c.item), no_stone=True))
             cat, item, mat, cnt = MK_SLOT_CAT[it["slot"]], json.dumps(it, ensure_ascii=False, separators=(",", ":")), None, 1
         elif c.mat in MK_MATS:
             cnt = int(c.n)
