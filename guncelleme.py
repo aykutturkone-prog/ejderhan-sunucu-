@@ -465,4 +465,40 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+    {
+        "id": "2026-12-maden-ruh-gucu",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Güncelleme: Kristal Madeni, Ruh Gücü ve Yeni Yetenekler",
+        "body": (
+            "Yeni bir güncelleme geldi! İşte yenilikler:\n"
+            "\n"
+            "KRİSTAL MADENİ\n"
+            "• Alt menüde Kasaba ile Karakter arasına yeni Maden sekmesi eklendi.\n"
+            "• Madende parlayan turuncu kristallere dokun; karakterin kristalin başına gider ve 1 dakikada kazar. Her kazma 1 Kristal Özü verir.\n"
+            "• Kristaller sunucudaki herkes için ortaktır. Tükenen kristal bir süre sonra kaybolur ve haritada başka bir yerde yenisi çıkar.\n"
+            "• Kazmak için kazma hakkı gerekir: en çok 10 hak, her saatte 1 hak dolar. İptal edersen ya da haritadan çıkarsan öz alınamaz.\n"
+            "\n"
+            "RUH GÜCÜ\n"
+            "• Karakter ekranında Yetenek sekmesinin yanına Ruh Gücü sekmesi eklendi.\n"
+            "• 5 Kristal Özü ile ruh topu çağırabilirsin. Çıkma oranları pet ve binek yumurtalarıyla aynıdır: Sıradan'dan Mitik'e kadar.\n"
+            "• 8 farklı şekilli yuva var: Üçgen, Kare, Daire, Yıldız, Elmas, Altıgen, Hilal ve Kalp. Her ruh topu yalnızca kendi şeklindeki yuvaya takılır ve o şeklin statlarını verir.\n"
+            "• Ruh topları 80. seviyeye kadar yükseltilebilir. Yükseltmek için aynı ya da daha düşük nadirlikteki toplar yem olarak kullanılır; nadirlik arttıkça yemin verdiği EXP artar.\n"
+            "• İstemediğin topları dağıtıp Kristal Özü geri alabilirsin.\n"
+            "\n"
+            "YENİ YETENEKLER\n"
+            "• Büyücü: Tipi. Savaş alanını kar fırtınası sarar, tüm düşmanlar alan hasarı alır ve 1 tur donar.\n"
+            "• Suikastçı: Gölge Klonu. Yerine bir kopyasını bırakır ve gizlenir; kopya yok olana kadar gelen hasarı üstlenir.\n"
+            "• Ölü Çağırıcı: İblis Paktı. Birkaç tur boyunca iblise dönüşür; kendisi ve yaratıkları güçlenir.\n"
+            "• Muhafız: Dikenli Sur. Yerden dikenli bir sur yükselir, gelen hasarın büyük kısmını emer ve saldıranlara diken hasarı verir.\n"
+            "• Kitaplarla yükselttiğin yetenek seviyeleri korunur; yeni yetenekler eski yeteneklerin yerine aynı seviyede gelir.\n"
+            "\n"
+            "STAT DEĞİŞİKLİKLERİ\n"
+            "• Sersemletme Direnci ve Ruh statı oyundan kaldırıldı. Eşyalarındaki bu efsunlar otomatik olarak benzer statlara dönüştürüldü.\n"
+            "• Bilgelik artık Büyü Kritiği ve Zırh Delme verir.\n"
+            "• Tüm sınıflar tüm seviyelerde yeniden dengelendi. Farkı ekipman gücü, efsunlar ve yetenek dizilimi belirler.\n"
+            "• Botlar da artık Yetenek Kitabı kullanıyor, Pazar'dan kitap alıp satıyor.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]

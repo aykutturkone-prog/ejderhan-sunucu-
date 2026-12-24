@@ -557,6 +557,7 @@ def ensure_bots():
         n = mk_reprice(ids, force=True)
         S.kv_set("bot_mig:pz1", n)
         print(f"[bot] {n} pazar ilanı güncel piyasa fiyatına getirildi", flush=True)
+    kitap_mig(ids)
     return ids
 
 
@@ -768,7 +769,8 @@ def refresh_bot(uid, b, now, st=None):
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
-                "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "kn": kn}
+                "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "kn": kn,
+                "sk3": bot_skl(b, st)}
         m = S.clean_meta(meta, b["n"])
         store_state(uid, st, now)
         S.q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(m), uid), commit=True)
@@ -907,6 +909,9 @@ def fight(b, st, rng, boss):
         exp *= 0.3
     add_exp(b, exp)
     st["gold"] = int(st.get("gold", 0)) + int((8 + Lm * 6) * rng.uniform(0.8, 1.2) * (8 if boss else 1))
+    if rng.random() < (0.03 if boss else 0.003):        # Yetenek Kitabı: oyuncularla aynı şans, tüm sınıflar eşit
+        k = rng.choice(S.KITAPLAR)
+        mats[k] = mats.get(k, 0) + 1
     tier = min(8, zi + (1 if rng.random() < 0.15 else 0))
     if boss:
         drop_mats(mats, GT_DROP_BOSS, rng)
@@ -1128,7 +1133,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1459,6 +1464,91 @@ def mk_reprice(ids, force=False):
         except Exception:
             pass
     return n
+
+
+# ---------- Yetenek Kitapları ----------
+SK_UP_GOLD = lambda lv: int(round(2000 * lv ** 1.8 / 100) * 100)     # istemcideki skUpGold ile aynı
+
+
+def bot_skl(b, st):
+    """Botun dizilimi (varsayılan en verimli dizilim) ve kitapla yükselttiği yetenek seviyeleri: meta.sk3."""
+    own = (st.get("sk") or {}).get("lv") or {}
+    return [[i, max(1, min(S.sim.SK_MAX, int(own.get(i) or 1)))] for i, _ in S.sim.default_loadout(b["c"], int(b["lv"]))]
+
+
+def kitap_try(uid, b, now):
+    """Bot kendi sınıfının kitaplarıyla kuşandığı en düşük seviyeli yeteneği yükseltir (altın da harcar);
+    kendi sınıfına uymayan kitapları pazardaki güncel ortalama fiyattan satışa koyar; gerekirse pazardan kendi kitabını alır."""
+    rng = random.Random()
+    if rng.random() > 0.03:
+        return
+    key = "kt_" + b["c"]
+    ids = [i for i, _ in S.sim.default_loadout(b["c"], int(b["lv"]))]
+    ups = 0
+    with S.LOCK:
+        st = load_state(uid)
+        mats = st.setdefault("mats", {})
+        sk = st.get("sk") if isinstance(st.get("sk"), dict) else {}
+        st["sk"] = sk
+        lv = sk.setdefault("lv", {})
+        while mats.get(key, 0) > 0:
+            cand = [i for i in ids if int(lv.get(i) or 1) < S.sim.SK_MAX]
+            if not cand:
+                break
+            i = min(cand, key=lambda x: (int(lv.get(x) or 1), ids.index(x)))
+            g = SK_UP_GOLD(int(lv.get(i) or 1))
+            if int(st.get("gold", 0)) < g:
+                break
+            st["gold"] = int(st["gold"]) - g
+            mats[key] -= 1
+            lv[i] = int(lv.get(i) or 1) + 1
+            ups += 1
+        if ups:
+            store_state(uid, st, now)
+    if ups:
+        refresh_bot(uid, b, now)
+    other = [k for k in S.KITAPLAR if k != key and mats.get(k, 0) > 0]
+    if other and rng.random() < 0.6:
+        mine = api(uid, "GET", "/api/market/mine") or {}
+        lst = mine.get("list") or []
+        if len(lst) < S.MK_MAX and sum(1 for l in lst if str(l.get("mat") or "").startswith("kt_")) < 4:
+            k = rng.choice(other)
+            n = min(int(mats[k]), rng.randint(1, 3))
+            unit = S.kitap_fiyat(k)
+            api(uid, "POST", "/api/market/list", {"mat": k, "n": n, "price": max(1000, int(round(unit * n * rng.uniform(0.95, 1.06), -3)))})
+    need = any(int(((st.get("sk") or {}).get("lv") or {}).get(i) or 1) < S.sim.SK_MAX for i in ids)
+    if need and mats.get(key, 0) < 1 and rng.random() < 0.35:
+        d = api(uid, "GET", "/api/market", qs={"cat": ["malzeme"]}) or {}
+        avg = (d.get("kfiyat") or {}).get(key) or S.kitap_fiyat(key)
+        gold = int(load_state(uid).get("gold", 0))
+        ok = [l for l in d.get("list") or [] if l.get("mat") == key and not l.get("mine") and l.get("n")
+              and l["price"] / l["n"] <= avg * 1.12 and l["price"] <= gold * 0.5]
+        if ok:
+            l = min(ok, key=lambda x: x["price"] / x["n"])
+            api(uid, "POST", "/api/market/buy", {"id": l["id"]})
+
+
+def kitap_mig(ids):
+    """Bir kerelik: botlar da oyuncular gibi yetenek seviyelerini sıfırlar ve (seviye - 1) / 3 kendi sınıfının kitabını alır."""
+    if S.kv_get("bot_mig:kitap1"):
+        return
+    n = 0
+    for uid in ids:
+        b = bot_get(uid)
+        if not b:
+            continue
+        with S.LOCK:
+            st = load_state(uid)
+            st["sk"] = {"lv": {}, "eq": []}
+            st["skKitap"] = 1
+            k = "kt_" + b["c"]
+            st.setdefault("mats", {})[k] = int(st["mats"].get(k, 0)) + max(0, int(b["lv"]) - 1) // 3
+            store_state(uid, st, time.time())
+        refresh_bot(uid, b, time.time())
+        bot_put(uid, b)
+        n += 1
+    S.kv_set("bot_mig:kitap1", n)
+    print(f"[bot] {n} botun yetenekleri kitap sistemine geçirildi", flush=True)
 
 
 def market_try(uid, b, now):

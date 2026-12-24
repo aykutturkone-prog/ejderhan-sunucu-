@@ -156,6 +156,9 @@ def health():
 FAILS = {}
 
 
+RUH_MAXV = [[11], [9, 2.2], [9, 0.3], [2.6, 11], [2.6, 2.1], [2.1, 2.6], [1.8, 1.8], [5.5, 5.5]]   # istemcideki RUH_SH mitik değerleri
+
+
 def check_state(st):
     """İmkânsız değerleri reddeder."""
     def num(v, hi=10**12):
@@ -171,6 +174,12 @@ def check_state(st):
     ok = ok and sum(al2.values() if isinstance(al2, dict) else [0]) <= 5 * max(0, int(st.get("level") or 1) - 1)
     ar = st.get("arena") or {}
     ok = ok and isinstance(ar, dict) and num(ar.get("pts"), 30000)
+    ruh = st.get("ruh") or {}   # Ruh Gücü: çanta en çok 150 top, 8 yuva, seviye en çok 80; taban değerler mitik değerin %20 fazlasını geçemez (seviye çarpanı istemcide)
+    if ok and ruh:
+        ok = isinstance(ruh, dict) and isinstance(ruh.get("bag") or [], list) and len(ruh.get("bag") or []) <= 150 and len(ruh.get("eq") or []) <= 8
+        for b in (list(ruh.get("bag") or []) + [x for x in (ruh.get("eq") or []) if x]) if ok else []:
+            ok = ok and isinstance(b, dict) and num(b.get("sh"), 7) and num(b.get("r"), 5) and num(b.get("lv") or 1, 80) and num(b.get("xp") or 0, 200) and isinstance(b.get("v"), list) and len(b["v"]) <= len(RUH_MAXV[min(7, int(b.get("sh") or 0))]) \
+                and all(num(v, RUH_MAXV[int(b.get("sh") or 0)][i] * 1.2) for i, v in enumerate(b["v"]))
     if not ok:
         raise HTTPException(400, "Kayıt reddedildi: geçersiz değer")
 
@@ -186,6 +195,23 @@ GT_RAID = [(1.0, 2, 3), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]  
 KITAP_SINIF = ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")
 KITAPLAR = tuple("kt_" + c for c in KITAP_SINIF)
 KITAP_SANS = {"wb_top": 0.35, "wb": 0.15, "dg": 0.20, "raid": 0.40}   # yalnızca başarıda (dünya bossu her katılımda)
+
+
+KITAP_FIYAT0 = 350_000   # başlangıç önerilen pazar fiyatı (adet başı); satışlar oldukça ortalamaya göre kayar
+
+
+def kitap_fiyat(mat):
+    """Yetenek Kitabı için güncel önerilen adet fiyatı: son 14 günün satış ortalaması (son 40 satış).
+    3 satıştan azsa başlangıç fiyatı (350.000) eksik satış sayısı kadar ortalamaya katılır; fiyat yükselirse ya da düşerse öneri de kayar."""
+    now = time.time()
+    rows = q("SELECT price, n FROM market WHERE status = 'satildi' AND mat = ? AND sold_ts > ? ORDER BY sold_ts DESC LIMIT 40", (mat, now - 14 * 86400))
+    up = [r["price"] / max(1, r["n"]) for r in rows if r["n"]]
+    k = max(0, 3 - len(up))
+    return int(round((sum(up) + KITAP_FIYAT0 * k) / max(1, len(up) + k) / 1000) * 1000)
+
+
+def kitap_fiyatlar():
+    return {k: kitap_fiyat(k) for k in KITAPLAR}
 
 
 def kitap_roll(kind, mats=None):
@@ -672,7 +698,7 @@ def _clean_meta(m: dict, username: str) -> dict:
         "crit": num("crit", 0, 100), "block": num("block", 0, 100),
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
         "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 10000), "pd": mfnum(m, "pd", 10000), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
-        "as": 0, "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": mfnum(m, "cc", 50), "su": mfnum(m, "su", 100), "sh": mfnum(m, "sh", 100),
+        "as": 0, "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": 0, "su": 0, "sh": 0,
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
@@ -770,8 +796,8 @@ def town_state(b, authorization):
     return {"ok": True}
 
 
-TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena")
-OPEN_AREAS = ("kasaba",)  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
+TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena", "maden")
+OPEN_AREAS = ("kasaba", "maden")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
 TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): kapalı alanlar; yoksa kasabada
 AREA_TTL = 45   # alanı yoklamayan oyuncu kasabaya döner
 
@@ -781,7 +807,7 @@ def bot_area(uid, gid, now):
     h = (uid * 2654435761 + int(now // 600) * 40503) % 100
     if h < 8:
         return "taverna"
-    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24)):
+    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31)):
         if h < lim:
             return a
     if gid and h < 42:
@@ -873,6 +899,151 @@ def town(qs, authorization):
             players = players[:30]
         inside = {"taverna": sum(1 for v in here.values() if v[0] == "taverna"), "lonca": sum(1 for k, v in here.items() if v[0] == "lonca" and my_gid and gids.get(k) == my_gid)}
     return {"ch": my, "view": show, "chs": chs, "max": TOWN_MAX, "players": players, "now": now, "area": area, "inside": inside}
+
+
+# ======================= Kristal Madeni (sunucuda ortak kristaller) =======================
+# Haritada aynı anda MADEN_N kristal bulunur; herkes aynı kristalleri görür. Bir kristali aynı anda yalnızca bir oyuncu kazar.
+# Kazma 60 sn sürer; iptal edilirse ödül yok. Oyuncunun 10 kazma hakkı vardır, her saatte 1 dolar; tamamlanan kazma 1 hak harcar. Her kristal 2 kez kazılır (dolu -> yarı -> tükenmiş); tükenen kristal bir süre
+# 3. karede görünür, sonra kaybolur ve haritanın rastgele boş, uygun bir noktasında yenisi belirir.
+MADEN_SPOTS = [[84.9, 59.8], [8.9, 30.5], [45.3, 64.6], [22.4, 76.8], [66.1, 81.7], [29.7, 32.9], [55.7, 30.5], [76.6, 30.5], [81.8, 89.0], [52.6, 89.0], [9.9, 72.0], [34.9, 81.7], [42.2, 35.4], [95.3, 50.0], [19.3, 40.2], [55.7, 54.9], [28.6, 57.3], [75.5, 67.1], [18.2, 59.8], [37.0, 59.8], [48.4, 47.6], [78.6, 47.6], [74.5, 84.1], [27.6, 89.0], [58.9, 79.3], [35.9, 42.7], [15.1, 81.7], [68.2, 67.1], [48.4, 30.5], [82.8, 35.4]]   # (x %, y %) kristalin yere bastığı nokta
+MADEN_N, MADEN_SURE, MADEN_BOS, MADEN_YENI = 12, 60, 45, (30, 90)
+MADEN = {"nodes": [], "seq": 0, "wait": []}
+MADEN_HAK, MADEN_HAK_SN = 10, 3600   # kazma hakkı: en çok 10; her saatte 1 dolar (tamamlanan her kazma 1 hak harcar)
+
+
+def maden_hak(uid, now, use=0):
+    """Oyuncunun kazma hakkı: (hak, sonraki hakka kalan sn). use=1 ise bir hak düşer."""
+    try:
+        raw = kv_get("mhak:%d" % uid)
+        h = json.loads(raw or "null") or {"n": MADEN_HAK, "t": now}
+    except Exception:
+        raw, h = None, {"n": MADEN_HAK, "t": now}
+    full0 = h["n"] >= MADEN_HAK
+    if h["n"] >= MADEN_HAK:
+        h["t"] = now
+    else:
+        k = int((now - h["t"]) // MADEN_HAK_SN)
+        if k > 0:
+            h["n"] = min(MADEN_HAK, h["n"] + k)
+            h["t"] = now if h["n"] >= MADEN_HAK else h["t"] + k * MADEN_HAK_SN
+    if use:
+        if h["n"] >= MADEN_HAK:
+            h["t"] = now
+        h["n"] = max(0, h["n"] - use)
+    if use or raw is None or not (full0 and h["n"] >= MADEN_HAK) and json.dumps(h) != raw:
+        kv_set("mhak:%d" % uid, json.dumps(h))
+    return h["n"], (0 if h["n"] >= MADEN_HAK else max(0, round(h["t"] + MADEN_HAK_SN - now)))
+
+
+def maden_free_spot(now):
+    used = [(n["x"], n["y"]) for n in MADEN["nodes"]]
+    ok = [sp for sp in MADEN_SPOTS if all(abs(sp[0] - x) > 6 or abs(sp[1] - y) > 10 for x, y in used)]
+    return R.choice(ok or MADEN_SPOTS)
+
+
+def maden_spawn(now):
+    x, y = maden_free_spot(now)
+    MADEN["seq"] += 1
+    MADEN["nodes"].append({"id": MADEN["seq"], "x": x, "y": y, "s": 0, "by": 0, "byn": "", "bt": 0, "et": 0, "born": now})
+
+
+def maden_tick(now):
+    if not MADEN["nodes"] and not MADEN["wait"]:
+        try:
+            old = json.loads(kv_get("maden") or "{}")
+            if old.get("nodes"):
+                MADEN.update(old)
+        except Exception:
+            pass
+        while len(MADEN["nodes"]) < MADEN_N:
+            maden_spawn(now)
+    for n in MADEN["nodes"]:
+        if n["by"] and now - n["bt"] > MADEN_SURE + 40:   # terk edilmiş kazma kilidi
+            n["by"], n["byn"], n["bt"] = 0, "", 0
+    gone = [n for n in MADEN["nodes"] if n["s"] >= 2 and now - n["et"] > MADEN_BOS]
+    for n in gone:
+        MADEN["nodes"].remove(n)
+        MADEN["wait"].append(now + R.uniform(*MADEN_YENI))
+    due = [w for w in MADEN["wait"] if w <= now]
+    for w in due:
+        MADEN["wait"].remove(w)
+        if len(MADEN["nodes"]) < MADEN_N:
+            maden_spawn(now)
+
+
+def maden_save():
+    kv_set("maden", json.dumps(MADEN))
+
+
+def maden_view(uid, now):
+    hak, sonraki = maden_hak(uid, now)
+    return {"now": now, "sure": MADEN_SURE, "hak": hak, "hakMax": MADEN_HAK, "hakSn": sonraki, "nodes": [{"id": n["id"], "x": n["x"], "y": n["y"], "s": n["s"], "by": n["byn"], "left": max(0, round(n["bt"] + MADEN_SURE - now)) if n["by"] else 0,
+                                                       "mine": n["by"] == uid, "gone": max(0, round(n["et"] + MADEN_BOS - now)) if n["s"] >= 2 else 0} for n in MADEN["nodes"]]}
+
+
+def maden_info(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        maden_tick(now)
+        return maden_view(u["id"], now)
+
+
+def maden_kaz(c, authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        maden_tick(now)
+        n = next((x for x in MADEN["nodes"] if x["id"] == int(c.id or 0)), None)
+        if not n or n["s"] >= 2:
+            raise HTTPException(409, "Bu kristal tükenmiş")
+        if n["by"] and n["by"] != u["id"]:
+            raise HTTPException(409, "Bu kristali şu an %s kazıyor" % n["byn"])
+        if maden_hak(u["id"], now)[0] < 1:
+            raise HTTPException(409, "Kazma hakkın kalmadı. Her saatte 1 hak dolar (en çok 10).")
+        for o in MADEN["nodes"]:   # aynı anda tek kristal
+            if o["by"] == u["id"] and o is not n:
+                o["by"], o["byn"], o["bt"] = 0, "", 0
+        if n["by"] != u["id"]:
+            n["by"], n["byn"], n["bt"] = u["id"], u["username"], now
+        maden_save()
+        return maden_view(u["id"], now)
+
+
+def maden_iptal(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        for o in MADEN["nodes"]:
+            if o["by"] == u["id"]:
+                o["by"], o["byn"], o["bt"] = 0, "", 0
+        maden_save()
+        return maden_view(u["id"], now)
+
+
+def maden_bitir(c, authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        maden_tick(now)
+        n = next((x for x in MADEN["nodes"] if x["id"] == int(c.id or 0)), None)
+        if not n or n["by"] != u["id"]:
+            raise HTTPException(409, "Kazma yarıda kaldı")
+        if now - n["bt"] < MADEN_SURE - 2:
+            raise HTTPException(409, "Kazma henüz bitmedi")
+        if maden_hak(u["id"], now)[0] < 1:
+            raise HTTPException(409, "Kazma hakkın kalmadı")
+        maden_hak(u["id"], now, use=1)
+        k = 1   # her kazma 1 Kristal Özü
+        n["s"] += 1
+        n["by"], n["byn"], n["bt"] = 0, "", 0
+        if n["s"] >= 2:
+            n["et"] = now
+        maden_save()
+        grant_add(u["id"], {"mats": {"koz": k}})
+        out = maden_view(u["id"], now)
+    out["rew"] = {"koz": k}
+    return out
 
 
 def chat(since, authorization):
@@ -1964,7 +2135,7 @@ MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kal
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
@@ -2043,7 +2214,7 @@ def market_list_view(cat, authorization, slot=""):
         rows = q("SELECT * FROM market WHERE status = 'aktif' AND expires > ? AND cat = ? ORDER BY price * 1.0 / n ASC, id DESC LIMIT 80", (now, cat))
     else:
         raise HTTPException(400, "Geçersiz kategori")
-    return {"now": now, "list": [mk_row(r, u["id"]) for r in rows], "count": MK_MAX}
+    return {"now": now, "list": [mk_row(r, u["id"]) for r in rows], "count": MK_MAX, **({"kfiyat": kitap_fiyatlar()} if cat == "malzeme" else {})}
 
 
 def market_mine(authorization):
@@ -3576,6 +3747,10 @@ ROUTES = {
     ("POST", "/api/tourn/join"): lambda b, a, qs: tourn_join(a),
     ("POST", "/api/tourn/leave"): lambda b, a, qs: tourn_leave(a),
     ("GET", "/api/town"): lambda b, a, qs: town(qs, a),
+    ("GET", "/api/maden"): lambda b, a, qs: maden_info(a),
+    ("POST", "/api/maden/kaz"): lambda b, a, qs: maden_kaz(Obj(b, id=0), a),
+    ("POST", "/api/maden/iptal"): lambda b, a, qs: maden_iptal(a),
+    ("POST", "/api/maden/bitir"): lambda b, a, qs: maden_bitir(Obj(b, id=0), a),
     ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
     ("GET", "/api/profile"): lambda b, a, qs: profile((qs.get("name") or [""])[0], a),
     ("POST", "/api/dm/send"): lambda b, a, qs: dm_send(Obj(b, to="", text=""), a),
