@@ -474,16 +474,16 @@ DUYURULAR = [
             "\n"
             "KRİSTAL MADENİ\n"
             "• Alt menüde Kasaba ile Karakter arasına yeni Maden sekmesi eklendi.\n"
-            "• Madende parlayan turuncu kristallere dokun; karakterin kristalin başına gider ve 1 dakikada kazar. Her kazma 1 Kristal Özü verir.\n"
+            "• Maden sekmesinde parlayan turuncu kristallere dokun; karakterin kristalin başına gider ve 1 dakikada kazar. Her kazma 1 Kristal Özü verir.\n"
             "• Kristaller sunucudaki herkes için ortaktır. Tükenen kristal bir süre sonra kaybolur ve haritada başka bir yerde yenisi çıkar.\n"
             "• Kazmak için kazma hakkı gerekir: en çok 10 hak, her saatte 1 hak dolar. İptal edersen ya da haritadan çıkarsan öz alınamaz.\n"
             "\n"
             "RUH GÜCÜ\n"
             "• Karakter ekranında Yetenek sekmesinin yanına Ruh Gücü sekmesi eklendi.\n"
-            "• 5 Kristal Özü ile ruh topu çağırabilirsin. Çıkma oranları pet ve binek yumurtalarıyla aynıdır: Sıradan'dan Mitik'e kadar.\n"
+            "• 1 Kristal Özü ile 1 ruh topu çağırabilirsin; tek tek ya da 10'lu çağırma yapabilirsin. Çıkma oranları pet ve binek yumurtalarıyla aynıdır: Sıradan'dan Mitik'e kadar.\n"
             "• 8 farklı şekilli yuva var: Üçgen, Kare, Daire, Yıldız, Elmas, Altıgen, Hilal ve Kalp. Her ruh topu yalnızca kendi şeklindeki yuvaya takılır ve o şeklin statlarını verir.\n"
             "• Ruh topları 80. seviyeye kadar yükseltilebilir. Yükseltmek için aynı ya da daha düşük nadirlikteki toplar yem olarak kullanılır; nadirlik arttıkça yemin verdiği EXP artar.\n"
-            "• İstemediğin topları dağıtıp Kristal Özü geri alabilirsin.\n"
+            "• Efsanevi ya da Mitik bir top bulduğunda tüm oyunculara sohbette ve ekranın üstünde duyurulur.\n"
             "\n"
             "YENİ YETENEKLER\n"
             "• Büyücü: Tipi. Savaş alanını kar fırtınası sarar, tüm düşmanlar alan hasarı alır ve 1 tur donar.\n"
@@ -499,6 +499,73 @@ DUYURULAR = [
             "• Botlar da artık Yetenek Kitabı kullanıyor, Pazar'dan kitap alıp satıyor.\n"
             "\n"
             "İyi oyunlar!"
+        ),
+    },
+    {
+        "id": "2026-12-ruh-gucu-duzenleme",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Ruh Gücü Düzenlemesi ve Güçlü Stat Puanları",
+        "body": (
+            "Ruh Gücü'nde çağırma bedeli düşürüldü!\n"
+            "\n"
+            "• Artık 1 Kristal Özü ile 1 ruh topu çağırılır. Madende topladığın her kristal 1 çağırma demek; 10 kristal kazdığında 10'lu çağırma yapabilirsin.\n"
+            "• Tekli ya da 10'lu çağırma seçebilirsin.\n"
+            "• Efsanevi ya da Mitik ruh taşı bulan oyuncular tüm oyunculara duyurulur: sohbette ve oyunun tüm ekranlarında sarı bir yazı belirir.\n"
+            "• Ruh topu dağıtıldığında yalnızca Efsanevi (1) ve Mitik (3) toplar Kristal Özü geri verir.\n"
+            "• Kasabadaki Kristal Madeni düğmesi kaldırıldı; madene alt menüdeki Maden sekmesinden girebilirsin.\n"
+            "\n"
+            "STAT PUANLARI GÜÇLENDİRİLDİ\n"
+            "• Stat puanları artık çok daha etkili. Güç ve Zeka her puanda sabit hasarın yanında %0,12 hasar da verir: 300 puan yaklaşık %40 daha fazla hasar demek.\n"
+            "• Dayanıklılık her puanda can ve savunmayı yüzde olarak da artırır. Çeviklik, İsabet, Direnç, Canlılık ve Bilgelik de yaklaşık %50 güçlendirildi.\n"
+            "• Sınıflar yeni statlarla tüm seviyelerde yeniden dengelendi.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
+    {
+        "id": "2026-12-karanlik-orman",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yeni Bölge: Karanlık Orman (PK Açık Savaş Alanı)",
+        "body": (
+            "Alt menüde yepyeni bir bölüm var: KARANLIK ORMAN! Ateş böcekleri, parlayan mantarlar ve tehlikeli yaratıklarla dolu dev bir savaş alanı. Burada PK açıktır: oyuncular birbirine saldırabilir.\n"
+            "\n"
+            "NASIL GİRİLİR VE DOLAŞILIR?\n"
+            "• Alt menünün en altındaki mor Karanlık Orman düğmesine bas; ormana girersin. Çıkmak için Kasabaya Dön düğmesini kullan.\n"
+            "• Harita kasabanın yaklaşık 4 katı büyüklüğündedir. Gitmek istediğin yere dokun; karakterin ağaçların ve çitlerin etrafından dolanarak oraya yürür. Ağaçların içinden ve güvenli alan çitlerinden geçilemez.\n"
+            "• Sağ alttaki küçük haritada sen mavi, diğer oyuncular kırmızı, yaratıklar turuncu, güvenli alanlar yeşil, boss mor görünür. Küçük haritaya dokunarak uzağa da gidebilirsin.\n"
+            "\n"
+            "GÜVENLİ ALANLAR\n"
+            "• Haritada 3 güvenli kamp var. Kamplara yalnızca kapısından girilir; içeride saldırı yapılamaz, yaratıklar seni kovalamaz.\n"
+            "• Ormanda yenilirsen 3 güvenli alandan rastgele birinde yeniden doğarsın.\n"
+            "\n"
+            "DARK ENERGY (KARANLIK ENERJİ)\n"
+            "• Ormana özel yeni bir enerji türüdür. En fazla 10 birikir ve her saatte 1 dolar.\n"
+            "• Kazandığın her yaratık savaşı ve her oyuncu savaşı 1 Dark Energy harcar.\n"
+            "• Enerjin biterse PASİF olursun: ormanda dolaşabilirsin ama saldıramazsın, sana da saldırılamaz, yaratıklar seni fark etmez ve sandık alamazsın.\n"
+            "\n"
+            "YARATIKLAR\n"
+            "• Ormanda kurtlar, dev örümcekler, kristal golemler, trolller, gulyabaniler ve daha fazlası dolaşır.\n"
+            "• Yaratıklar her oyuncu için o oyuncunun kendi seviyesinde ve gücündedir: 10. seviyedeki biri 10. seviye, 70. seviyedeki biri 70. seviye bir yaratıkla savaşır. Farkı ekipmanın, efsunların ve yetenek dizilimin belirler.\n"
+            "• Bir yaratığa fazla yaklaşırsan üstünde kırmızı bir ünlem (!) çıkar: seni fark etmiştir. Sana koşar ve savaş, sen istemesen bile kendiliğinden başlar. Güvenli alana kaçarak kurtulabilirsin.\n"
+            "• Kesilen yaratığın yerine bir süre sonra rastgele yeni bir yaratık doğar.\n"
+            "• Boss İblis Lord, lanetli ağacın yanında bekler. Her zaman senden çok daha güçlüdür; onu yenmek için en iyi ekipmanını giy!\n"
+            "\n"
+            "GANİMET SANDIKLARI\n"
+            "• Yendiğin yaratık yere bir sandık düşürür. Sandığın yanına yürüyünce içindekileri toplarsın.\n"
+            "• Yaratık sandıklarından altın, biraz elmas, güçlendirme taşları (düşük şansla V. seviye taş), koruma parşömeni, şans parşömeni, ekipman taşları, efsun tozu ve ekipman çıkar. Ekipman düşme şansı maceradan çok daha yüksektir.\n"
+            "• Boss sandığı çok daha zengindir ve her zaman ekipman içerir.\n"
+            "\n"
+            "PK: OYUNCULARA SALDIRMAK\n"
+            "• Bir oyuncuya saldırmak için ona yaklaşmalısın; uzaktan dokunarak saldıramazsın. Yaklaşınca üstüne dokun, savaş başlar.\n"
+            "• Güvenli alandaki ve enerjisi bitmiş (pasif) oyunculara saldırılamaz.\n"
+            "• Savaşı kaybeden oyuncu bir sandık düşürür. İçinde üzerindeki altının %10'u, çantasından rastgele 2 ekipman (çantasında ekipman yoksa düşmez) ve rastgele seviyede 1 güçlendirme taşı (taşı yoksa düşmez) bulunur. Kuşandığın ekipmanlar asla düşmez.\n"
+            "• Kazanan sandığı alır. Sana saldıran birini yenersen onun sandığı posta ile sana gelir.\n"
+            "\n"
+            "İPUÇLARI\n"
+            "• Değerli ekipmanlarını çantada taşımak yerine kuşan ya da depoya koy.\n"
+            "• Enerjin azaldığında güvenli alanda bekle; enerji her saat 1 dolar.\n"
+            "\n"
+            "Karanlık Orman'da bol ganimetler, dikkatli ol!"
         ),
     },
 ]

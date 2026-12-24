@@ -717,6 +717,9 @@ def pick_title(b, owned, now):
     return cur
 
 
+BOT_PT = {"muhafiz": (22, 30), "akinci": (32, 18), "buyucu": (38, 14), "mistik": (30, 20), "fedai": (30, 16), "binici": (34, 26), "ruhban": (40, 26)}   # istemcideki PT_REC: (hasar statı %, dayanıklılık %)
+
+
 def refresh_bot(uid, b, now, st=None):
     """Ekipmana, güçlendirme ve seviyeye göre istatistikleri (meta) yeniler; kayıt yoksa ekipman oluşturur."""
     L = int(b["lv"])
@@ -745,6 +748,12 @@ def refresh_bot(uid, b, now, st=None):
         dmg_k = "mdmg" if cls in ("buyucu", "mistik", "ruhban") else "pdmg"
         atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) * (1 + (efs.get(dmg_k, 0) + efs.get("atkP", 0)) / 100)
         df = r["def"] * g * (1.3 if cls == "muhafiz" else 0.9) * (1 + efs.get("defP", 0) / 100)
+        # stat puanları (oyuncuların önerilen dağılımı gibi): Güç/Zeka %0,12 hasar, Dayanıklılık %0,1 can + %0,06 savunma
+        _pts = 5 * max(0, L - 1)
+        _dm, _vt = BOT_PT.get(cls, (30, 20))
+        atk *= 1 + _pts * _dm / 100 * 0.0012
+        hp *= 1 + _pts * _vt / 100 * 0.001
+        df *= 1 + _pts * _vt / 100 * 0.0006
         crit = round(8 + L * 0.25 + (6 if cls in ("fedai", "akinci") else 0) + efs.get("crit", 0))
         block = round(4 + (10 if cls == "muhafiz" else 2) + L * 0.1 + efs.get("block", 0))
         cd = 60 + round(L * 0.6) + efs.get("critD", 0)
