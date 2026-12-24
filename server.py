@@ -158,6 +158,8 @@ FAILS = {}
 
 RUH_MAXV = [[11], [9, 2.2], [9, 0.3], [2.6, 11], [2.6, 2.1], [2.1, 2.6], [1.8, 1.8], [5.5, 5.5]]   # istemcideki RUH_SH mitik değerleri
 
+ESER_MAXV = {"silah": (3, 1), "kask": (2.5, 1), "zirh": (3, 0.8), "eldiven": (1, 3), "cizme": (0.6, 0.1), "kolye": (1, 2), "yuzuk": (0.6, 0.8), "kupe": (2, 2)}   # Eser I · Sıradan taban değerleri
+
 
 def check_state(st):
     """İmkânsız değerleri reddeder."""
@@ -180,6 +182,13 @@ def check_state(st):
         for b in (list(ruh.get("bag") or []) + [x for x in (ruh.get("eq") or []) if x]) if ok else []:
             ok = ok and isinstance(b, dict) and num(b.get("sh"), 7) and num(b.get("r"), 5) and num(b.get("lv") or 1, 80) and num(b.get("xp") or 0, 600) and isinstance(b.get("v"), list) and len(b["v"]) <= len(RUH_MAXV[min(7, int(b.get("sh") or 0))]) \
                 and all(num(v, RUH_MAXV[int(b.get("sh") or 0)][i] * 1.2) for i, v in enumerate(b["v"]))
+    ms = st.get("ms") or {}   # Eserler: 8 yuva, seviye I–X (0–9), nadirlik 0–5; değerler X · Mitik tavanını geçemez
+    if ok and ms:
+        es = ms.get("eser") if isinstance(ms, dict) else None
+        ok = isinstance(ms, dict) and isinstance(es or {}, dict) and all(k in ESER_MAXV for k in (es or {}))
+        for k, e in ((es or {}).items() if ok else []):
+            ok = ok and isinstance(e, dict) and num(e.get("t"), 9) and num(e.get("r"), 5) and isinstance(e.get("v"), list) and len(e["v"]) <= 2 \
+                and all(num(v, ESER_MAXV[k][i] * 6 * 2.8 * 1.07) for i, v in enumerate(e["v"]))
     if not ok:
         raise HTTPException(400, "Kayıt reddedildi: geçersiz değer")
 
@@ -607,7 +616,7 @@ def logout(authorization):
 
 
 def clean_sk3(raw, cls, level):
-    """[[id, lv]] en fazla 6 aktif + 2 pasif; sınıf/seviye uyumu (seviye sınırı kayıttaki sk.lv ile)."""
+    """[[id, lv]] en fazla 4 aktif + 1 pasif; sınıf/seviye uyumu (seviye sınırı kayıttaki sk.lv ile)."""
     out, spent = [], 0
     if not isinstance(raw, list):
         return []
@@ -796,8 +805,8 @@ def town_state(b, authorization):
     return {"ok": True}
 
 
-TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena", "maden", "orman")
-OPEN_AREAS = ("kasaba", "maden", "orman")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
+TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena", "maden", "orman", "vadi")
+OPEN_AREAS = ("kasaba", "maden", "orman", "vadi")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
 TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): kapalı alanlar; yoksa kasabada
 AREA_TTL = 45   # alanı yoklamayan oyuncu kasabaya döner
 
@@ -807,10 +816,10 @@ def bot_area(uid, gid, now):
     h = (uid * 2654435761 + int(now // 600) * 40503) % 100
     if h < 8:
         return "taverna"
-    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31), ("orman", 37)):
+    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31), ("orman", 37), ("vadi", 43)):
         if h < lim:
             return a
-    if gid and h < 42:
+    if gid and h < 48:
         return "lonca"
     return "kasaba"
 
@@ -904,7 +913,7 @@ def town(qs, authorization):
 # ======================= Karanlık Orman (savaş alanı: PK açık) =======================
 # Dark Energy: en çok 10, her saatte 1 dolar. Kazanılan her yaratık ve oyuncu savaşı 1 enerji harcar; enerjisi olmayan oyuncu pasiftir
 # (saldıramaz, saldırıya uğramaz, sandık alamaz). Yaratıklar oyuncunun kendi seviyesinde ve gücündedir (savaş istemcide, ganimet sunucuda).
-# Ölen oyuncu sandık düşürür: üzerindeki altının %10'u, çantasından rastgele 2 ekipman (yoksa düşmez), rastgele seviyede 1 güçlendirme taşı (yoksa düşmez).
+# PK'de ölen oyuncu ekipman ya da altın kaybetmez: kaybeden onur kaybeder, kazanan onur kazanır. Ölen oyuncu güvenli alanda yeniden doğar.
 OR_EN, OR_EN_SN = 10, 3600
 OR_SANDIK_SN = 15 * 60
 OR_STONES = ("yakut", "safir", "zumrut", "elmas", "kehribar", "ametist")
@@ -1022,6 +1031,216 @@ def orman_sandik(b, authorization):
     return {"ok": True, "rew": c["rew"], "k": c["k"], "by": c.get("by", "")}
 
 
+# ==================== MESLEKLER (Toplama Vadisi) ====================
+# Her oyuncu 1 meslek seçer: Bitki Toplayıcı (Ruh Çiçeği / Ay Otu), Avcı (Deri / Yün), Madenci (Demir Cevheri / Kara Çelik).
+# Toplama hakkı en çok 10, saatte 1 dolar (kv 'mshak:uid'). Meslek ve seviyesi sunucuda tutulur (kv 'msp:uid').
+MS_PROF = {"bitki": ("ms_ruh", "ms_ay"), "avci": ("ms_deri", "ms_yun"), "madenci": ("ms_demir", "ms_celik")}
+MS_HAK, MS_HAK_SN, MS_MAXLV, MS_ARA = 10, 3600, 30, 30
+MS_ANI = (1.0, 0.8, 1.35, 0.6)   # Koyun, Tilki, Geyik, Tavşan: deri çarpanı (koyun ayrıca yün verir)
+ms_need = lambda L: 40 + L * 25
+
+
+def ms_hak(uid, now, use=0):
+    try:
+        h = json.loads(kv_get("mshak:%d" % uid) or "null") or {"n": MS_HAK, "t": now}
+    except Exception:
+        h = {"n": MS_HAK, "t": now}
+    if h["n"] >= MS_HAK:
+        h["t"] = now
+    else:
+        k = int((now - h["t"]) // MS_HAK_SN)
+        if k > 0:
+            h["n"] = min(MS_HAK, h["n"] + k)
+            h["t"] = now if h["n"] >= MS_HAK else h["t"] + k * MS_HAK_SN
+    if use:
+        if h["n"] >= MS_HAK:
+            h["t"] = now
+        h["n"] = max(0, h["n"] - use)
+    kv_set("mshak:%d" % uid, json.dumps(h))
+    return h["n"], (0 if h["n"] >= MS_HAK else int(MS_HAK_SN - (now - h["t"])))
+
+
+def ms_get(uid):
+    try:
+        p = json.loads(kv_get("msp:%d" % uid) or "null")
+    except Exception:
+        p = None
+    return p if isinstance(p, dict) else {"p": None, "lv": 1, "xp": 0}
+
+
+def ms_view(uid, now):
+    p = ms_get(uid)
+    n, sn = ms_hak(uid, now)
+    return {"ok": True, "p": p.get("p"), "lv": p.get("lv", 1), "xp": p.get("xp", 0), "need": ms_need(p.get("lv", 1)), "hak": n, "sn": sn}
+
+
+def meslek_state(authorization):
+    u = auth(authorization)
+    with LOCK:
+        return ms_view(u["id"], time.time())
+
+
+def meslek_sec(b, authorization):
+    """Meslek seçimi; meslek değiştirmek seviyeyi sıfırlar."""
+    u = auth(authorization)
+    k = str(b.get("p") or "")
+    if k not in MS_PROF:
+        raise HTTPException(400, "Geçersiz meslek")
+    with LOCK:
+        p = ms_get(u["id"])
+        if p.get("p") != k:
+            kv_set("msp:%d" % u["id"], json.dumps({"p": k, "lv": 1, "xp": 0}))
+        return ms_view(u["id"], time.time())
+
+
+def ms_reward(uid, p, kind, at):
+    """Toplama ödülü (sunucuda belirlenir) ve meslek EXP'si. LOCK içinde çağrılır."""
+    L = int(p.get("lv") or 1)
+    a, v = MS_PROF[kind]
+    ch = min(60, 15 + L * 1.5) / 100
+    base = 2 + L // 8
+    mats = {}
+    if kind == "avci":
+        t = min(3, max(0, int(at or 0)))
+        mats[a] = max(1, round(base * MS_ANI[t]))
+        nv = (1 if t == 0 else 0) + ((1 + (1 if L >= 20 else 0)) if R.random() < (ch if t == 0 else ch / 2) else 0)
+    else:
+        mats[a] = base
+        nv = (1 + (1 if L >= 20 else 0)) if R.random() < ch else 0
+    if nv:
+        mats[v] = nv
+    up = False
+    if L < MS_MAXLV:
+        p["xp"] = int(p.get("xp") or 0) + 15
+        while L < MS_MAXLV and p["xp"] >= ms_need(L):
+            p["xp"] -= ms_need(L)
+            L += 1
+            up = True
+        if L >= MS_MAXLV:
+            p["xp"] = 0
+    p["lv"] = L
+    kv_set("msp:%d" % uid, json.dumps(p))
+    rew = {"mats": mats}
+    grant_add(uid, rew)
+    return rew, up
+
+
+# ---------- Toplama Vadisi: herkesin gördüğü ortak toplama noktaları ve hayvanlar (Kristal Madeni gibi) ----------
+# Bir noktayı aynı anda yalnızca bir oyuncu toplar. Bitki ve cevher 2 kez toplanır, hayvan 1 kez avlanır; tükenen nokta
+# kısa bir süre görünür, sonra kaybolur ve kendi bölgesinin başka bir yerinde yenisi çıkar.
+VD_REG = {"bitki": [[0.08, 0.30], [0.13, 0.45], [0.22, 0.22], [0.30, 0.40], [0.36, 0.25], [0.62, 0.62], [0.72, 0.78], [0.82, 0.70], [0.90, 0.86], [0.58, 0.88], [0.68, 0.92]],
+          "madenci": [[0.10, 0.80], [0.18, 0.72], [0.22, 0.90], [0.30, 0.78], [0.38, 0.88], [0.42, 0.70], [0.34, 0.62], [0.27, 0.68]],
+          "avci": [[0.60, 0.30], [0.70, 0.38], [0.80, 0.26], [0.88, 0.40], [0.95, 0.30], [0.66, 0.70], [0.85, 0.62], [0.76, 0.52]]}
+VD_N = {"bitki": 8, "madenci": 7, "avci": 7}
+VD_SURE = {"bitki": 60, "madenci": 60, "avci": 40}
+VD_BOS, VD_YENI = 8, (20, 60)
+VADI = {"nodes": [], "seq": 0, "wait": []}
+
+
+def vd_spawn(kind, now):
+    used = [(n["x"], n["y"]) for n in VADI["nodes"]]
+    ok = [sp for sp in VD_REG[kind] if all(abs(sp[0] - x) > 0.05 or abs(sp[1] - y) > 0.06 for x, y in used)]
+    sx, sy = R.choice(ok or VD_REG[kind])
+    VADI["seq"] += 1
+    VADI["nodes"].append({"id": VADI["seq"], "k": kind, "a": R.randrange(4) if kind == "avci" else 0, "x": round(sx + R.uniform(-0.01, 0.01), 4),
+                          "y": round(sy + R.uniform(-0.015, 0.015), 4), "s": 0, "by": 0, "byn": "", "bt": 0, "et": 0})
+
+
+def vd_tick(now):
+    if not VADI["nodes"] and not VADI["wait"]:
+        for kind, n in VD_N.items():
+            for _ in range(n):
+                vd_spawn(kind, now)
+    for n in VADI["nodes"]:
+        if n["by"] and now - n["bt"] > VD_SURE[n["k"]] + 40:   # yarıda bırakılmış toplama kilidi
+            n["by"], n["byn"], n["bt"] = 0, "", 0
+    for n in [n for n in VADI["nodes"] if n["s"] >= 2 and now - n["et"] > VD_BOS]:
+        VADI["nodes"].remove(n)
+        VADI["wait"].append([now + R.uniform(*VD_YENI), n["k"]])
+    for w in [w for w in VADI["wait"] if w[0] <= now]:
+        VADI["wait"].remove(w)
+        if sum(1 for n in VADI["nodes"] if n["k"] == w[1]) < VD_N[w[1]]:
+            vd_spawn(w[1], now)
+
+
+def vd_view(uid, now):
+    out = ms_view(uid, now)
+    out["now"] = now
+    out["nodes"] = [{"id": n["id"], "k": n["k"], "a": n["a"], "x": n["x"], "y": n["y"], "s": n["s"], "by": n["byn"], "mine": n["by"] == uid,
+                     "left": max(0, round(n["bt"] + VD_SURE[n["k"]] - now)) if n["by"] else 0} for n in VADI["nodes"]]
+    return out
+
+
+def vadi_info(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        vd_tick(now)
+        return vd_view(u["id"], now)
+
+
+def vadi_basla(b, authorization):
+    """Toplamaya başla: nokta bu oyuncuya kilitlenir (aynı anda tek nokta)."""
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        vd_tick(now)
+        p = ms_get(u["id"])
+        n = next((x for x in VADI["nodes"] if x["id"] == int(b.get("id") or 0)), None)
+        if not n or n["s"] >= 2:
+            raise HTTPException(409, "Bu nokta tükenmiş")
+        if not p.get("p"):
+            raise HTTPException(409, "Önce bir meslek seç")
+        if n["k"] != p["p"]:
+            raise HTTPException(409, "Bunu yalnızca kendi mesleğinle toplayabilirsin")
+        if n["by"] and n["by"] != u["id"]:
+            raise HTTPException(409, "Bu noktayı şu an %s topluyor" % n["byn"])
+        if ms_hak(u["id"], now)[0] < 1:
+            raise HTTPException(409, "Toplama hakkın bitti; her saat 1 hak dolar")
+        for o in VADI["nodes"]:
+            if o["by"] == u["id"] and o is not n:
+                o["by"], o["byn"], o["bt"] = 0, "", 0
+        if n["by"] != u["id"]:
+            n["by"], n["byn"], n["bt"] = u["id"], u["username"], now
+        return vd_view(u["id"], now)
+
+
+def vadi_iptal(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        for o in VADI["nodes"]:
+            if o["by"] == u["id"]:
+                o["by"], o["byn"], o["bt"] = 0, "", 0
+        return vd_view(u["id"], now)
+
+
+def vadi_bitir(b, authorization):
+    """Toplama bitti: süre sunucuda denetlenir, 1 hak harcanır, malzeme sunucuda belirlenir."""
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        vd_tick(now)
+        n = next((x for x in VADI["nodes"] if x["id"] == int(b.get("id") or 0)), None)
+        if not n or n["by"] != u["id"]:
+            raise HTTPException(409, "Toplama yarıda kaldı")
+        if now - n["bt"] < VD_SURE[n["k"]] - 2:
+            raise HTTPException(409, "Toplama henüz bitmedi")
+        p = ms_get(u["id"])
+        if p.get("p") != n["k"]:
+            raise HTTPException(409, "Bunu yalnızca kendi mesleğinle toplayabilirsin")
+        if ms_hak(u["id"], now)[0] < 1:
+            raise HTTPException(409, "Toplama hakkın bitti; her saat 1 hak dolar")
+        ms_hak(u["id"], now, use=1)
+        rew, up = ms_reward(u["id"], p, n["k"], n["a"])
+        n["s"] = 2 if n["k"] == "avci" else n["s"] + 1
+        n["by"], n["byn"], n["bt"] = 0, "", 0
+        if n["s"] >= 2:
+            n["et"] = now
+        out = vd_view(u["id"], now)
+    out["rew"], out["up"] = rew, up
+    return out
+
 def orman_ceza_ok(b, authorization):
     """Ölen oyuncu sandıkla kaybettiklerini kendi kaydından düştü."""
     u = auth(authorization)
@@ -1032,29 +1251,20 @@ def orman_ceza_ok(b, authorization):
     return {"ok": True}
 
 
+OR_ONUR_W, OR_ONUR_L = 30, 20   # PK: kazanan onur kazanır, kaybeden onur kaybeder (ekipman ve altın düşmez)
+
+
 def orman_drop_of(uid, is_bot):
-    """Ölen oyuncunun düşürdüğü: altının %10'u, çantasından rastgele 2 ekipman, rastgele seviyede 1 güçlendirme taşı."""
+    """PK'de ölen oyuncu ekipman ya da altın kaybetmez; yalnızca biraz onur puanı kaybeder (0'ın altına düşmez)."""
     st = botlar.load_state(uid) if is_bot else (lambda r: json.loads(r["state"]) if r else {})(q("SELECT state FROM saves WHERE user_id = ?", (uid,), one=True))
-    gold = int((st.get("gold") or 0) * 0.10)
-    bag = [it for it in (st.get("bag") or []) if isinstance(it, dict) and it.get("id") and not it.get("lock")]
-    items = random.sample(bag, min(2, len(bag)))
-    mats = st.get("mats") or {}
-    gts = [k for k in ("gt1", "gt2", "gt3", "gt4", "gt5") if int(mats.get(k) or 0) > 0]
-    gt = random.choice(gts) if gts else ""
-    rew = {"gold": gold}
-    if items:
-        rew["xitems"] = [clean_item(it) for it in items]
-    if gt:
-        rew["mats"] = {gt: 1}
-    pen = {"gold": gold, "items": [it["id"] for it in items], "mat": gt}
-    if is_bot:   # bot kaydından hemen düşülür
-        st["gold"] = max(0, int(st.get("gold") or 0) - gold)
-        st["bag"] = [it for it in (st.get("bag") or []) if not (isinstance(it, dict) and it.get("id") in pen["items"])]
-        if gt:
-            st.setdefault("mats", {})[gt] = max(0, int(st["mats"].get(gt) or 0) - 1)
+    lose = min(OR_ONUR_L, int((st.get("mats") or {}).get("onur") or 0))
+    rew = {"mats": {"onur": OR_ONUR_W}}
+    pen = {"onur": lose} if lose else None
+    if is_bot and lose:
+        st.setdefault("mats", {})["onur"] = max(0, int(st["mats"].get("onur") or 0) - lose)
         botlar.store_state(uid, st, time.time())
         pen = None
-    return rew, pen
+    return rew, pen, lose
 
 
 def orman_in(uid, now, bots):
@@ -1065,7 +1275,7 @@ def orman_in(uid, now, bots):
 
 
 def orman_saldir(b, authorization):
-    """PK: Karanlık Orman'daki bir oyuncuya saldırı. Kazanan 1 Dark Energy harcar ve kaybedenin sandığını alır; kaybeden güvenli alanda yeniden doğar."""
+    """PK: Karanlık Orman'daki bir oyuncuya saldırı. Kazanan 1 Dark Energy harcar ve onur kazanır; kaybeden onur kaybeder ve güvenli alanda yeniden doğar."""
     u = auth(authorization)
     now = time.time()
     ma = json.loads(u["meta"] or "{}")
@@ -1098,7 +1308,7 @@ def orman_saldir(b, authorization):
         win = bool(res["win"])
         wid, lid = (u["id"], t["id"]) if win else (t["id"], u["id"])
         wn, ln = (u["username"], t["username"]) if win else (t["username"], u["username"])
-        rew, pen = orman_drop_of(lid, lid in bots)
+        rew, pen, lost = orman_drop_of(lid, lid in bots)
         if pen:
             seq = int(kv_get("oceza_seq") or "0") + 1
             kv_set("oceza_seq", str(seq))
@@ -1109,13 +1319,13 @@ def orman_saldir(b, authorization):
         if wid not in bots and orman_en(wid, now)[0] >= 1:
             orman_en(wid, now, use=1)
             if win:
-                cid = orman_chest_add(wid, rew, "pk", now, by=ln)
+                grant_add(wid, rew)   # onur hemen verilir (istemci yanıttaki rew'i uygular)
             else:
-                send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. Düşürdüğü sandık posta ile sana gönderildi.", rew)
+                send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. +{OR_ONUR_W} onur kazandın.", rew)
         out = orman_view(u["id"], now)
-    sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi!")
+    sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi ve {OR_ONUR_W} onur kazandı!")
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh")}
-    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": cid, "rew": rew if win else None,
+    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
 
@@ -2386,8 +2596,8 @@ def raid_run(r):
 # ======================= pazar =======================
 MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
-MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
-MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
+MK_MATS = {"ms_ruh", "ms_ay", "ms_deri", "ms_yun", "ms_demir", "ms_celik", "iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
+MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
                "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
@@ -4009,6 +4219,12 @@ ROUTES = {
     ("POST", "/api/orman/sandik"): lambda b, a, qs: orman_sandik(b or {}, a),
     ("POST", "/api/orman/ceza"): lambda b, a, qs: orman_ceza_ok(b or {}, a),
     ("POST", "/api/orman/saldir"): lambda b, a, qs: orman_saldir(b or {}, a),
+    ("GET", "/api/meslek"): lambda b, a, qs: meslek_state(a),
+    ("POST", "/api/meslek/sec"): lambda b, a, qs: meslek_sec(b or {}, a),
+    ("GET", "/api/vadi"): lambda b, a, qs: vadi_info(a),
+    ("POST", "/api/vadi/basla"): lambda b, a, qs: vadi_basla(b or {}, a),
+    ("POST", "/api/vadi/iptal"): lambda b, a, qs: vadi_iptal(a),
+    ("POST", "/api/vadi/bitir"): lambda b, a, qs: vadi_bitir(b or {}, a),
     ("POST", "/api/maden/bitir"): lambda b, a, qs: maden_bitir(Obj(b, id=0), a),
     ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
     ("GET", "/api/profile"): lambda b, a, qs: profile((qs.get("name") or [""])[0], a),
@@ -4026,7 +4242,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):

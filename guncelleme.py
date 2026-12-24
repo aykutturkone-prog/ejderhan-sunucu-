@@ -558,14 +558,84 @@ DUYURULAR = [
             "PK: OYUNCULARA SALDIRMAK\n"
             "• Bir oyuncuya saldırmak için ona yaklaşmalısın; uzaktan dokunarak saldıramazsın. Yaklaşınca üstüne dokun, savaş başlar.\n"
             "• Güvenli alandaki ve enerjisi bitmiş (pasif) oyunculara saldırılamaz.\n"
-            "• Savaşı kaybeden oyuncu bir sandık düşürür. İçinde üzerindeki altının %10'u, çantasından rastgele 2 ekipman (çantasında ekipman yoksa düşmez) ve rastgele seviyede 1 güçlendirme taşı (taşı yoksa düşmez) bulunur. Kuşandığın ekipmanlar asla düşmez.\n"
-            "• Kazanan sandığı alır. Sana saldıran birini yenersen onun sandığı posta ile sana gelir.\n"
+            "• PK'de ölen oyuncu ekipman ya da altın kaybetmez; yalnızca 20 onur puanı kaybeder. Kazanan 30 onur puanı kazanır.\n"
+            "• Sana saldıran birini yenersen onur puanı posta ile sana gelir.\n"
             "\n"
             "İPUÇLARI\n"
-            "• Değerli ekipmanlarını çantada taşımak yerine kuşan ya da depoya koy.\n"
             "• Enerjin azaldığında güvenli alanda bekle; enerji her saat 1 dolar.\n"
             "\n"
             "Karanlık Orman'da bol ganimetler, dikkatli ol!"
         ),
+    },
+    {
+        "id": "2026-12-yetenek-yuvasi-pk-onur",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Güncelleme: Yeni Savaş Ekranı, 4+1 Yetenek ve PK Onuru",
+        "body": (
+            "YENİ SAVAŞ EKRANI\n"
+            "• Savaş ekranı yenilendi: sahne çok daha büyük, yetenekler sahnenin altında kare simgeler olarak görünür. Hazır olan yetenek parlar, beklemede olanın üstünde kalan tur yazar. Savaş günlüğü en altta küçük bir kutudadır.\n"
+            "\n"
+            "YETENEK YUVALARI: 4 AKTİF + 1 PASİF\n"
+            "• Artık en fazla 4 aktif ve 1 pasif yetenek kuşanabilirsin (toplam 5).\n"
+            "• Daha önce daha fazla yetenek kuşandıysan ilk 4 aktif ve ilk pasif yeteneğin kalır; dizilimini Karakter › Yetenek sekmesinden dilediğin gibi değiştirebilirsin. Yetenek seviyelerin ve kitapların korunur.\n"
+            "• Hangi yetenekleri seçtiğin artık çok daha önemli! Her sınıf için en verimli dizilimler yeniden belirlendi ve tüm sınıflar tüm seviyelerde yeniden dengelendi.\n"
+            "\n"
+            "KARANLIK ORMAN PK DEĞİŞİKLİĞİ\n"
+            "• PK'de ölen oyuncular artık ekipman ya da altın kaybetmez.\n"
+            "• Kaybeden 20 onur puanı kaybeder, kazanan 30 onur puanı kazanır. Sana saldıran birini yenersen onur puanın posta ile gelir.\n"
+            "• Yaratık sandıkları aynen devam ediyor: altın, taşlar, parşömenler, efsun tozu ve ekipman.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
+    {
+        "id": "2026-12-meslek-eserler",
+        "title": "Büyük Güncelleme: Meslekler, Toplama Vadisi ve Eserler",
+        "body": (
+            "Oyuna yepyeni bir sistem geldi: Meslekler ve Eserler! Alt menüde, Kasaba'nın altındaki yeni \"Eserler\" sekmesiyle açılır.\n"
+            "\n"
+            "MESLEK SEÇİMİ\n"
+            "• Her oyuncu 3 meslekten birini seçer. Her meslek 2 malzeme toplar:\n"
+            "  - Bitki Toplayıcı: Ruh Çiçeği ve değerli Ay Otu.\n"
+            "  - Avcı: Deri ve değerli Yün (koyun, tilki, geyik ve tavşan avlayarak).\n"
+            "  - Madenci: Demir Cevheri ve değerli Kara Çelik.\n"
+            "• Yalnızca kendi mesleğinin malzemelerini toplayabilirsin. Mesleğini istediğin zaman değiştirebilirsin, ama meslek seviyen 1'e döner (topladığın malzemeler ve Eserlerin kaybolmaz).\n"
+            "\n"
+            "TOPLAMA VADİSİ\n"
+            "• Eserler › \"Toplama Vadisi'ne Git\" ile büyük toplama haritasına girersin: bitki çayırı, taş ocağı, orman ve çiçek çayırı tek bir haritada.\n"
+            "• Haritada yürümek için yere dokun. Toplamak için kendi mesleğine ait bir bitkiye, cevher kayasına ya da hayvana dokun; karakterin oraya yürür ve toplamaya başlar.\n"
+            "• Vadi herkes için ortaktır: diğer oyuncuları, kostümlerini, kanatlarını ve silah parlamalarını görürsün. Toplama noktaları da herkes için aynıdır; bir noktayı aynı anda yalnızca bir oyuncu toplayabilir ve kimin topladığı noktanın üstünde yazar.\n"
+            "• Bitki toplama ve cevher kazma 1 dakika, av 40 saniye sürer. Her nokta 2 kez toplanabilir, sonra tükenir ve haritada başka bir yerde yenisi çıkar. Avlanan hayvanın yerine de yeni bir hayvan gelir.\n"
+            "• Her toplama 1 toplama hakkı harcar. En fazla 10 hakkın olur, her saat 1 hak dolar.\n"
+            "• Her toplama 15 meslek EXP'si verir. Meslek seviyesi 30'a kadar yükselir; seviye arttıkça toplanan miktar ve değerli malzemeyi bulma şansın artar (%15'ten %60'a kadar). Koyunlar her zaman yün de verir.\n"
+            "\n"
+            "PAZAR\n"
+            "• Tüm meslek malzemeleri Pazar'da alınıp satılabilir. Eser üretmek için 3 mesleğin de malzemesi gerekir: kendi topladıklarını sat, eksik olanları diğer oyunculardan al.\n"
+            "\n"
+            "ESERLER: RUHSAL EKİPMAN\n"
+            "• 8 Eser yuvası var: Ruh Kılıcı, Ruh Miğferi, Ruh Zırhı, Ruh Eldiveni, Ruh Botları, Ruh Kolyesi, Ruh Yüzüğü ve Ruh Küpesi.\n"
+            "• Eserler yalnızca üretilir. Satılamaz, satın alınamaz ve takas edilemez.\n"
+            "• Her Eser 10 seviyelidir (I'den X'e). Herkes I. seviyeden başlar; seviye atlanamaz. Bir üst seviyeyi ürettiğinde yuvadaki Eser harcanır ve yerine yenisi geçer.\n"
+            "• Her seviyenin bir kahraman seviyesi şartı var: I için 10, II için 18, III için 26 ... X için 80.\n"
+            "• Her seviye farklı miktarda malzeme ve altın ister; üst seviyeler değerli malzemeleri (Ay Otu, Yün, Kara Çelik) de ister. Her Eser farklı malzemeye ağırlık verir: örneğin Ruh Kılıcı daha çok demir ve çelik, Ruh Zırhı deri, Ruh Kolyesi çiçek ister.\n"
+            "• Her üretimde nadirlik yeniden çekilir: Sıradan %47, Yaygın %29, Nadir %15, Epik %6, Efsanevi %2,5, Mitik %0,5. Nadirlik statları 2,8 katına kadar artırır.\n"
+            "\n"
+            "ESERLERİN STATLARI\n"
+            "• Ruh Kılıcı: Hasar ve Zırh Delme\n"
+            "• Ruh Miğferi: Can ve Kritik Direnci\n"
+            "• Ruh Zırhı: Savunma ve Hasar Azaltma\n"
+            "• Ruh Eldiveni: Kritik ve Kritik Hasarı\n"
+            "• Ruh Botları: Sıyrılma ve Can Yenilenmesi\n"
+            "• Ruh Kolyesi: Büyü Kritiği ve İyileştirme\n"
+            "• Ruh Yüzüğü: Can Çalma ve Blok\n"
+            "• Ruh Küpesi: EXP ve Altın Bonusu\n"
+            "• Eser seviyesi yükseldikçe statlar artar; X. seviyede I. seviyenin 6 katına çıkar.\n"
+            "\n"
+            "HEDİYE\n"
+            "• Yeni sisteme hızlı başlaman için bu postaya 1.000 elmas, 1.000 Noel Süsü ve güçlendirme taşları ekledik. Postanın altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "İyi toplamalar ve iyi üretimler!"
+        ),
+        "rew": {"gems": 1000, "sus": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
 ]
