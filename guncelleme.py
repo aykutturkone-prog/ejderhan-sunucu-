@@ -660,4 +660,16 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+    {
+        "id": "2026-12-yoldas-sekmesi",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yoldaş Sekmesi Alt Menüde",
+        "body": (
+            "• Petler ve binekler artık alt menüdeki yeni \"Yoldaş\" sekmesinde (Karakter sekmesinden taşındı). İçinde iki ayrı sekme var: Petler ve Binekler; dokunduğun sekme tam ekran açılır. Yumurtalar her iki sekmenin üstünde.\n"
+            "• Alt menü daha derli toplu: sekmeler küçüldü, menü üstteki bilgi çubuğuyla aynı boyda.\n"
+            "• Savaş ekranında yetenek simgeleri artık tamamen görünür; kalan tur sayısı simgenin köşesinde küçük bir rozette yazar. Karakterler sahnede biraz daha küçük ve ölçülü.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]
