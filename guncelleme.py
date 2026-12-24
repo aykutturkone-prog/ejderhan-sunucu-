@@ -592,7 +592,7 @@ DUYURULAR = [
         "id": "2026-12-meslek-eserler",
         "title": "Büyük Güncelleme: Meslekler, Toplama Vadisi ve Eserler",
         "body": (
-            "Oyuna yepyeni bir sistem geldi: Meslekler ve Eserler! Alt menüde, Kasaba'nın altındaki yeni \"Eserler\" sekmesiyle açılır.\n"
+            "Oyuna yepyeni bir sistem geldi: Meslekler ve Eserler! Alt menünün ikinci satırına yeni sekmeler eklendi: \"Meslek\" (meslek seçimi, malzemeler ve Toplama Vadisi), \"Eser\" (Eser üretimi ve yükseltme) ve \"Ruh Gücü\" (Karakter sekmesinden alt menüye taşındı).\n"
             "\n"
             "MESLEK SEÇİMİ\n"
             "• Her oyuncu 3 meslekten birini seçer. Her meslek 2 malzeme toplar:\n"
@@ -602,7 +602,7 @@ DUYURULAR = [
             "• Yalnızca kendi mesleğinin malzemelerini toplayabilirsin. Mesleğini istediğin zaman değiştirebilirsin, ama meslek seviyen 1'e döner (topladığın malzemeler ve Eserlerin kaybolmaz).\n"
             "\n"
             "TOPLAMA VADİSİ\n"
-            "• Eserler › \"Toplama Vadisi'ne Git\" ile büyük toplama haritasına girersin: bitki çayırı, taş ocağı, orman ve çiçek çayırı tek bir haritada.\n"
+            "• Meslek › \"Toplama Vadisi'ne Git\" ile büyük toplama haritasına girersin: bitki çayırı, taş ocağı, orman ve çiçek çayırı tek bir haritada.\n"
             "• Haritada yürümek için yere dokun. Toplamak için kendi mesleğine ait bir bitkiye, cevher kayasına ya da hayvana dokun; karakterin oraya yürür ve toplamaya başlar.\n"
             "• Vadi herkes için ortaktır: diğer oyuncuları, kostümlerini, kanatlarını ve silah parlamalarını görürsün. Toplama noktaları da herkes için aynıdır; bir noktayı aynı anda yalnızca bir oyuncu toplayabilir ve kimin topladığı noktanın üstünde yazar.\n"
             "• Bitki toplama ve cevher kazma 1 dakika, av 40 saniye sürer. Her nokta 2 kez toplanabilir, sonra tükenir ve haritada başka bir yerde yenisi çıkar. Avlanan hayvanın yerine de yeni bir hayvan gelir.\n"
@@ -613,7 +613,7 @@ DUYURULAR = [
             "• Tüm meslek malzemeleri Pazar'da alınıp satılabilir. Eser üretmek için 3 mesleğin de malzemesi gerekir: kendi topladıklarını sat, eksik olanları diğer oyunculardan al.\n"
             "\n"
             "ESERLER: RUHSAL EKİPMAN\n"
-            "• 8 Eser yuvası var: Ruh Kılıcı, Ruh Miğferi, Ruh Zırhı, Ruh Eldiveni, Ruh Botları, Ruh Kolyesi, Ruh Yüzüğü ve Ruh Küpesi.\n"
+            "• Eserler alt menüdeki \"Eser\" sekmesinde. 8 Eser yuvası var: Ruh Kılıcı, Ruh Miğferi, Ruh Zırhı, Ruh Eldiveni, Ruh Botları, Ruh Kolyesi, Ruh Yüzüğü ve Ruh Küpesi.\n"
             "• Eserler yalnızca üretilir. Satılamaz, satın alınamaz ve takas edilemez.\n"
             "• Her Eser 10 seviyelidir (I'den X'e). Herkes I. seviyeden başlar; seviye atlanamaz. Bir üst seviyeyi ürettiğinde yuvadaki Eser harcanır ve yerine yenisi geçer.\n"
             "• Her seviyenin bir kahraman seviyesi şartı var: I için 10, II için 18, III için 26 ... X için 80.\n"
@@ -637,5 +637,27 @@ DUYURULAR = [
             "İyi toplamalar ve iyi üretimler!"
         ),
         "rew": {"gems": 1000, "sus": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
+    {
+        "id": "2026-12-sekmeler-savas-ekrani",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yeni Sekmeler ve Savaş Ekranı Düzenlemesi",
+        "body": (
+            "ALT MENÜDE YENİ SEKMELER\n"
+            "• Meslek: meslek seçimi, meslek malzemelerin ve Toplama Vadisi.\n"
+            "• Eser: 8 Eser yuvası, Eser üretme ve yükseltme.\n"
+            "• Ruh Gücü: Karakter sekmesinden alt menüye taşındı. Ruh topların ve yuvaların aynen duruyor.\n"
+            "• Karanlık Orman da aynı satırda.\n"
+            "\n"
+            "SAVAŞ EKRANI\n"
+            "• Karakterler büyük sahnede artık daha ölçülü bir boyutta görünüyor.\n"
+            "• Ölü Çağırıcı'nın yaratıkları (Lich, Kemik Golem, Ölüm Şövalyesi) artık Ölü Çağırıcı ile aynı boyda ve onun önünde savaşıyor.\n"
+            "\n"
+            "KARANLIK ORMAN VE TOPLAMA VADİSİ\n"
+            "• İki haritada da diğer oyuncuları kostümleri, kanatları ve silah parlamalarıyla görürsün.\n"
+            "• Toplama Vadisi'ndeki toplama noktaları herkes için ortaktır; bir noktayı aynı anda yalnızca bir oyuncu toplar ve kimin topladığı noktanın üstünde yazar.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
     },
 ]

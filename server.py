@@ -916,7 +916,7 @@ def town(qs, authorization):
 # PK'de ölen oyuncu ekipman ya da altın kaybetmez: kaybeden onur kaybeder, kazanan onur kazanır. Ölen oyuncu güvenli alanda yeniden doğar.
 OR_EN, OR_EN_SN = 10, 3600
 OR_SANDIK_SN = 15 * 60
-OR_STONES = ("yakut", "safir", "zumrut", "elmas", "kehribar", "ametist")
+OR_STONES = ("yakut", "safir", "zumrut", "kehribar")   # istemcideki STONES ile aynı olmalı (yalnızca bu 4 taş var)
 
 
 def orman_en(uid, now, use=0):
