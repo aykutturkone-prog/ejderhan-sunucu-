@@ -407,4 +407,37 @@ DUYURULAR = [
         ),
         "rew": {"gems": 3000, "sus": 3000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-sinif-dengesi-olu-iblis",
+        "bots": False,   # botlara gönderilmez; kayıtlı tüm kullanıcı hesaplarına bir kez gönderilir · ödülsüz duyuru
+        "title": "Güncelleme: Kusursuz Sınıf Dengesi, Ölü & İblis Kostümleri, Yeni Yetenek İkonları",
+        "body": (
+            "Ejderhan'da yeni bir güncelleme yayında! Bu güncelleme bir bilgilendirme duyurusudur, ekinde ödül bulunmuyor.\n"
+            "\n"
+            "SINIF DENGESİ BAŞTAN AYARLANDI\n"
+            "• Yeni yetenek sisteminden sonra 7 sınıfın tamamını 5. seviyeden 80. seviyeye kadar her seviyede, tüm yetenek dizilimleriyle "
+            "ve kalkanlar dahil tam ekipmanla yüz binlerce kez karşılıklı dövüştürerek test ettik.\n"
+            "• Testlerde bazı sınıfların belli seviyelerde çok güçlü, bazılarının ise çok zayıf kaldığını gördük. "
+            "Sınıf dengesini her seviye için tek tek yeniden ayarladık.\n"
+            "• Artık eşit ekipmanlı iki kahraman karşılaştığında hiçbir sınıf diğerinden üstün değil: her sınıfın her seviyedeki kazanma şansı yaklaşık %50.\n"
+            "• Savaşı belirleyen artık sınıfın değil, senin gücün: ekipmanlarının gücü ve güçlendirme seviyesi, ekipman efsunların ve taşların, "
+            "ve yetenek dizilimini ne kadar iyi kurduğun.\n"
+            "• Yeni karakterlerin ve dizilimini değiştirmemiş oyuncuların varsayılan yetenek dizilimi, testlerde en verimli çıkan dizilimle güncellendi. "
+            "Kendi dizilimini kurduysan hiçbir şey değişmez.\n"
+            "\n"
+            "YENİ KOSTÜMLER\n"
+            "• Ölü Seti: 7 sınıfın tamamı için buz mavisi ruh ateşli karanlık zırhlar (5.000 Elmas).\n"
+            "• İblis Seti: 7 sınıfın tamamı için alev kırmızısı boynuzlu iblis zırhları (5.000 Elmas).\n"
+            "• Kostümler kanatlarla birlikte kullanılabilir; savaşta, kasabada ve grup savaşlarında herkes görür.\n"
+            "\n"
+            "YENİ YETENEK İKONLARI\n"
+            "• Yeni eklenen 84 yeteneğin tamamına yepyeni HD ikonlar eklendi.\n"
+            "\n"
+            "KÜÇÜK DÜZELTMELER\n"
+            "• Mistik'te aynı adı taşıyan iki yetenek yeniden adlandırıldı: Kutsal Lütuf (pasif) ve Arındırıcı Alev.\n"
+            "• Oyunun yüklenmesi hafifletildi; kostüm görselleri daha az dosyayla, daha hızlı yükleniyor.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]

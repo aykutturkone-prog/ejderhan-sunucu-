@@ -588,7 +588,7 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
@@ -1041,7 +1041,7 @@ KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", 
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
 GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
 YENI_KOSTUM = tuple(
-    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra") for c in KOSTUMSUZ_SINIF
+    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra", "olu", "iblis") for c in KOSTUMSUZ_SINIF
 ) + ("akinci_zeus", "fedai_zeus", "buyucu_zeus", "binici_zeus")
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
