@@ -1964,7 +1964,7 @@ def duyuru_postala():
                     rows.append((uid, now, "guncelleme", d["title"], body, rr))
                     try:
                         mt = json.loads(r_["meta"]) if r_ and r_["meta"] else None
-                        if isinstance(mt, dict) and isinstance(mt.get("sk3"), list):
+                        if not d.get("users") and isinstance(mt, dict) and isinstance(mt.get("sk3"), list):   # tek oyuncuya telafide PvP kopyasına dokunulmaz
                             mt["sk3"] = [[x[0], 1] for x in mt["sk3"] if isinstance(x, list) and x]
                             meta_up.append((json.dumps(mt), uid))
                     except Exception:

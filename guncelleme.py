@@ -672,4 +672,15 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+    {
+        "id": "2026-12-telafi-freex-kitap",
+        "users": ["FreeX"],
+        "kitap_telafi": True,   # seviyesine göre kendi sınıfının (Ejder Binici) Yetenek Kitapları: (seviye - 1) / 3
+        "title": "Yetenek Kitabı Telafisi",
+        "body": (
+            "Merhaba! Yetenek Kitabı sistemine geçişte sana gönderilmesi gereken kitaplar eksik kalmıştı. Bunun için özür dileriz.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]
