@@ -741,6 +741,8 @@ def refresh_bot(uid, b, now, st=None):
         for it in eq.values():
             for e in it.get("efs") or []:
                 efs[e["k"]] = efs.get(e["k"], 0) + e["v"]
+        for k_, v_ in eser_bonus(st).items():      # Eserler (meslek üretimi) de statlara eklenir
+            efs[k_] = efs.get(k_, 0) + v_
         r = S.sim.ref_hero(L)
         g = b["gear"] * q_ * (1 + (pm - 1) * 0.35)
         cls = b["c"]
@@ -1142,7 +1144,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, meslek_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1599,6 +1601,242 @@ def market_try(uid, b, now):
                 best = (gain, l)
         if best:
             api(uid, "POST", "/api/market/buy", {"id": best[1]["id"]})
+
+
+# ==================== Meslekler ve Eserler (botlar da oyuncular gibi) ====================
+# Bot bir meslek seçer, Toplama Vadisi'nde gerçek uç noktalarla toplar (ortak noktalarda oyunculara görünür),
+# kendi malzemesinin fazlasını Pazar'a koyar, Eser için eksik malzemeyi Pazar'dan alır ve Eser üretir (istemcideki kurallarla aynı).
+MS_KIND = {"bitki": ("ms_ruh", "ms_ay"), "avci": ("ms_deri", "ms_yun"), "madenci": ("ms_demir", "ms_celik")}
+MS_ALL = ("ms_ruh", "ms_ay", "ms_deri", "ms_yun", "ms_demir", "ms_celik")
+MS_TIER = [(10, 4, 0, 20000, 1), (18, 6, 1, 40000, 1.35), (26, 9, 2, 75000, 1.75), (34, 13, 3, 120000, 2.2), (42, 18, 5, 200000, 2.7),
+           (50, 24, 7, 300000, 3.25), (58, 32, 10, 450000, 3.85), (66, 42, 14, 650000, 4.5), (74, 54, 18, 900000, 5.2), (80, 70, 24, 1250000, 6)]
+MS_ODDS = (47, 29, 15, 6, 2.5, 0.5)
+MS_RMUL = (1, 1.25, 1.55, 1.9, 2.3, 2.8)
+# (anahtar, [(stat, taban)], ana ağırlık [ruh, deri, demir], değerli ağırlık [ay, yun, celik]) · maden.js ESER ile aynı
+ESER_DEF = [("silah", [("atkP", 3), ("pen", 1)], (0.6, 0.8, 1.6), (0.5, 0.7, 1.8)),
+            ("kask", [("hpP", 2.5), ("critRes", 1)], (0.8, 0.8, 1.4), (0.8, 0.8, 1.4)),
+            ("zirh", [("defP", 3), ("red", 0.8)], (0.6, 1.4, 1), (0.6, 1.4, 1)),
+            ("eldiven", [("crit", 1), ("critD", 3)], (0.6, 1.6, 0.8), (0.5, 1.8, 0.7)),
+            ("cizme", [("dodge", 0.6), ("regen", 0.1)], (0.8, 1.6, 0.6), (0.7, 1.8, 0.5)),
+            ("kolye", [("mcrit", 1), ("healP", 2)], (1.6, 0.6, 0.8), (1.8, 0.5, 0.7)),
+            ("yuzuk", [("ls", 0.6), ("block", 0.8)], (1.2, 0.6, 1.2), (1.2, 0.6, 1.2)),
+            ("kupe", [("expP", 2), ("goldP", 2)], (1.4, 1, 0.6), (1.4, 1, 0.6))]
+
+
+def eser_need(d, t):
+    T = MS_TIER[t]
+    o = {m: max(1, round(T[1] * d[2][i])) for i, m in enumerate(("ms_ruh", "ms_deri", "ms_demir"))}
+    if T[2]:
+        for i, m in enumerate(("ms_ay", "ms_yun", "ms_celik")):
+            v = round(T[2] * d[3][i])
+            if v > 0:
+                o[m] = v
+    return o
+
+
+def eser_bonus(st):
+    o = {}
+    es = ((st.get("ms") or {}).get("eser") or {}) if isinstance(st.get("ms"), dict) else {}
+    for d in ESER_DEF:
+        e = es.get(d[0])
+        if isinstance(e, dict) and isinstance(e.get("v"), list):
+            for i, (k, _) in enumerate(d[1]):
+                if i < len(e["v"]):
+                    o[k] = o.get(k, 0) + float(e["v"][i] or 0)
+    return o
+
+
+def eser_next(b, st):
+    """Üretilebilecek bir sonraki Eser (en düşük seviyeli yuva önce): (tanım, seviye, ihtiyaç) ya da None."""
+    es = st.setdefault("ms", {}).setdefault("eser", {})
+    L = int(b["lv"])
+    best = None
+    for d in ESER_DEF:
+        e = es.get(d[0])
+        nt = (int(e.get("t", -1)) + 1) if isinstance(e, dict) else 0
+        if nt > 9 or L < MS_TIER[nt][0]:
+            continue
+        if not best or nt < best[1]:
+            best = (d, nt, eser_need(d, nt))
+    return best
+
+
+def meslek_try(uid, b, now):
+    rng = random.Random()
+    L = int(b["lv"])
+    if L < 10:
+        return
+    # meslek seçimi (bir kez, bota göre sabit)
+    if not b.get("msp"):
+        p = ("bitki", "avci", "madenci")[zlib.crc32(("meslek:" + b["n"]).encode()) % 3]
+        if api(uid, "POST", "/api/meslek/sec", {"p": p}):
+            b["msp"] = p
+        return
+    # süren toplama: süresi dolunca bitirir, malzemeyi kendi kaydına ekler
+    g = b.get("vdg")
+    if g:
+        with S.LOCK:
+            S.TOWN_AREA[uid] = ("vadi", 0, now)
+        if now - g["t"] >= g["s"] + 1:
+            r = api(uid, "POST", "/api/vadi/bitir", {"id": g["id"]})
+            b.pop("vdg", None)
+            if r and r.get("rew"):
+                with S.LOCK:
+                    st = load_state(uid)
+                    mats = st.setdefault("mats", {})
+                    for k, n in (r["rew"].get("mats") or {}).items():
+                        mats[k] = int(mats.get(k, 0)) + int(n)
+                    ms = st.setdefault("ms", {})
+                    ms.update({"p": r.get("p"), "lv": r.get("lv", 1), "xp": r.get("xp", 0)})
+                    store_state(uid, st, now)
+            b["vdn"] = now + rng.uniform(20, 240)      # bir sonraki toplamaya kadar biraz bekler (oyuncu gibi)
+        return
+    # yeni toplama: hakkı varsa kendi mesleğine ait boş bir noktaya gider
+    if now >= b.get("vdn", 0) and rng.random() < 0.08:
+        v = api(uid, "GET", "/api/vadi")
+        if v and v.get("hak", 0) >= 1:
+            free = [n for n in v.get("nodes") or [] if n["k"] == b["msp"] and n["s"] < 2 and not n.get("by")]
+            if free:
+                n = rng.choice(free)
+                r = api(uid, "POST", "/api/vadi/basla", {"id": n["id"]})
+                if r:
+                    b["vdg"] = {"id": n["id"], "t": now, "s": S.VD_SURE[n["k"]]}
+                    with S.LOCK:
+                        S.TOWN_AREA[uid] = ("vadi", 0, now)
+                    return
+        b["vdn"] = now + rng.uniform(300, 1200)
+    # Eser üretimi ve Pazar
+    if rng.random() > 0.03:
+        return
+    crafted = False
+    with S.LOCK:
+        st = load_state(uid)
+        mats = st.setdefault("mats", {})
+        nx = eser_next(b, st)
+        if nx:
+            d, nt, need = nx
+            T = MS_TIER[nt]
+            if all(int(mats.get(k, 0)) >= n for k, n in need.items()) and int(st.get("gold", 0)) >= T[3] * 1.5:
+                for k, n in need.items():
+                    mats[k] = int(mats[k]) - n
+                st["gold"] = int(st["gold"]) - T[3]
+                z, r = rng.random() * 100, 0
+                for i, o in enumerate(MS_ODDS):
+                    z -= o
+                    if z < 0:
+                        r = i
+                        break
+                st["ms"]["eser"][d[0]] = {"t": nt, "r": r, "v": [round(a * T[4] * MS_RMUL[r] * rng.uniform(0.95, 1.05), 2) for _, a in d[1]]}
+                store_state(uid, st, now)
+                crafted = True
+    if crafted:
+        b["dirty"] = True
+        return
+    st = load_state(uid)
+    mats = st.get("mats") or {}
+    nx = eser_next(b, st)
+    need = nx[2] if nx else {}
+    own = MS_KIND[b["msp"]]
+    # satış: kendi malzemesinin sıradaki Eser için gerekenden fazlasını Pazar'a koyar (en fazla 2 meslek ilanı)
+    extra = [(k, int(mats.get(k, 0)) - need.get(k, 0) - (20 if k == own[0] else 5)) for k in own]
+    extra = [(k, n) for k, n in extra if n >= 6]
+    if extra and rng.random() < 0.6:
+        mine = api(uid, "GET", "/api/market/mine") or {}
+        lst = mine.get("list") or []
+        if len(lst) < S.MK_MAX and sum(1 for l in lst if str(l.get("mat") or "").startswith("ms_")) < 2:
+            k, n = rng.choice(extra)
+            n = min(n, rng.randint(5, 30))
+            unit = S.kitap_fiyat(k)
+            api(uid, "POST", "/api/market/list", {"mat": k, "n": n, "price": max(100, int(round(unit * n * rng.uniform(0.92, 1.08), -2)))})
+        return
+    # alış: sıradaki Eser için eksik başka meslek malzemesini makul fiyattan alır
+    miss = [k for k, n in need.items() if int(mats.get(k, 0)) < n]
+    if miss:
+        d_ = api(uid, "GET", "/api/market", qs={"cat": ["malzeme"]}) or {}
+        avg = d_.get("kfiyat") or {}
+        gold = int(st.get("gold", 0))
+        ok = [l for l in d_.get("list") or [] if l.get("mat") in miss and not l.get("mine") and l.get("n")
+              and l["price"] / l["n"] <= (avg.get(l["mat"]) or S.kitap_fiyat(l["mat"])) * 1.15 and l["price"] <= gold * 0.35]
+        if ok:
+            l = min(ok, key=lambda x: x["price"] / x["n"])
+            api(uid, "POST", "/api/market/buy", {"id": l["id"]})
+
+
+# ==================== Karanlık Orman (botlar) ====================
+# Dark Energy'si olan bot zaman zaman Karanlık Orman'a girer, yaratık keser (gerçek uç noktalarla, enerji harcar, sandığı toplar).
+# Ormanda başka oyuncu varsa (güvenli alanda ve pasif değilse) bazen ona saldırmayı seçer; enerjisi bitince ormandan çıkar.
+def orman_try(uid, b, now):
+    rng = random.Random()
+    L = int(b["lv"])
+    if L < 10:
+        return
+    T = b.get("orT", 0)
+    if T <= now:
+        if T:
+            b["orT"] = 0
+            with S.LOCK:
+                if (S.TOWN_AREA.get(uid) or ("",))[0] == "orman":
+                    S.TOWN_AREA.pop(uid, None)
+        if b.get("vdg") or rng.random() > 0.004:
+            return
+        with S.LOCK:
+            en = S.orman_en(uid, now)[0]
+        if en < 3:
+            return
+        b["orT"] = now + rng.uniform(8, 25) * 60      # 8–25 dakikalık orman oturumu
+        b["orK"] = now + rng.uniform(20, 60)
+    with S.LOCK:
+        en = S.orman_en(uid, now)[0]
+        if en < 1:
+            S.TOWN_AREA.pop(uid, None)
+            b["orT"] = 0
+            return
+        S.TOWN_AREA[uid] = ("orman", 0, now)
+    # PK: yakınlarda (ormanda) saldırılabilir bir oyuncu varsa bazen saldırır
+    if rng.random() < 0.025:
+        try:
+            bots = set(bot_ids())
+        except Exception:
+            bots = set()
+        cands = []
+        with S.LOCK:
+            for pid, a in list(S.TOWN_AREA.items()):
+                if pid == uid or pid in bots or a[0] != "orman" or now - a[2] > S.AREA_TTL or S.orman_safe(pid, now) or S.orman_en(pid, now)[0] < 1:
+                    continue
+                if now - float(S.kv_get("obotpk:%d" % pid) or 0) < 240:     # aynı oyuncuya botlar en çok 4 dakikada bir saldırır
+                    continue
+                cands.append(pid)
+        if cands:
+            pid = rng.choice(cands)
+            t = S.q("SELECT username, meta FROM users WHERE id = ?", (pid,), one=True)
+            if t:
+                tm = json.loads(t["meta"] or "{}")
+                myp = my_power(uid) or 1
+                ratio = (tm.get("p") or myp) / myp
+                # güçlü rakibe nadiren, dengi ya da zayıfına daha sık saldırır
+                if rng.random() < (0.85 if ratio < 0.9 else 0.5 if ratio < 1.15 else 0.12):
+                    S.kv_set("obotpk:%d" % pid, str(now))
+                    api(uid, "POST", "/api/orman/saldir", {"n": t["username"]})
+                    b["orK"] = now + rng.uniform(25, 60)
+                    return
+    # yaratık kesme: 20–60 sn'de bir, sandığı toplar ve ganimeti kendi kaydına ekler
+    if now >= b.get("orK", 0):
+        b["orK"] = now + rng.uniform(20, 60)
+        boss = rng.random() < 0.03
+        r = api(uid, "POST", "/api/orman/kes", {"boss": 1 if boss else 0})
+        cid = (r or {}).get("sandik")
+        if cid:
+            c = api(uid, "POST", "/api/orman/sandik", {"id": cid}) or {}
+            rw = c.get("rew") or {}
+            if rw:
+                with S.LOCK:
+                    st = load_state(uid)
+                    st["gold"] = int(st.get("gold", 0)) + int(rw.get("gold", 0))
+                    st["gems"] = int(st.get("gems", 0)) + int(rw.get("gems", 0))
+                    mats = st.setdefault("mats", {})
+                    for k, n in (rw.get("mats") or {}).items():
+                        mats[k] = int(mats.get(k, 0)) + int(n)
+                    store_state(uid, st, now)
 
 
 def kervan_try(uid, b, now):

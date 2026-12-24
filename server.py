@@ -207,6 +207,7 @@ KITAP_SANS = {"wb_top": 0.35, "wb": 0.15, "dg": 0.20, "raid": 0.40}   # yalnızc
 
 
 KITAP_FIYAT0 = 350_000   # başlangıç önerilen pazar fiyatı (adet başı); satışlar oldukça ortalamaya göre kayar
+MS_FIYAT0 = {"ms_ruh": 5000, "ms_deri": 5000, "ms_demir": 5000, "ms_ay": 15000, "ms_yun": 15000, "ms_celik": 15000}   # meslek malzemeleri: başlangıç önerilen adet fiyatı
 
 
 def kitap_fiyat(mat):
@@ -216,11 +217,12 @@ def kitap_fiyat(mat):
     rows = q("SELECT price, n FROM market WHERE status = 'satildi' AND mat = ? AND sold_ts > ? ORDER BY sold_ts DESC LIMIT 40", (mat, now - 14 * 86400))
     up = [r["price"] / max(1, r["n"]) for r in rows if r["n"]]
     k = max(0, 3 - len(up))
-    return int(round((sum(up) + KITAP_FIYAT0 * k) / max(1, len(up) + k) / 1000) * 1000)
+    base, step = (MS_FIYAT0[mat], 100) if mat in MS_FIYAT0 else (KITAP_FIYAT0, 1000)
+    return int(round((sum(up) + base * k) / max(1, len(up) + k) / step) * step)
 
 
 def kitap_fiyatlar():
-    return {k: kitap_fiyat(k) for k in KITAPLAR}
+    return {k: kitap_fiyat(k) for k in KITAPLAR + tuple(MS_FIYAT0)}
 
 
 def kitap_roll(kind, mats=None):
@@ -849,6 +851,8 @@ def town(qs, authorization):
         bots = set(botlar.bot_ids())
     except Exception:
         bots = set()
+    if area == "orman":   # Karanlık Orman: istemci oyuncunun güvenli alanda olup olmadığını bildirir (güvenli alandakine saldırılamaz)
+        OR_SAFE_ST[u["id"]] = (1 if (qs.get("safe") or ["0"])[0] == "1" else 0, now)
     with LOCK:
         if area == "kasaba":
             TOWN_AREA.pop(u["id"], None)
@@ -1241,6 +1245,40 @@ def vadi_bitir(b, authorization):
     out["rew"], out["up"] = rew, up
     return out
 
+YK_SIFIR_FIYAT = 500   # Yetenek Sıfırlama Parşömeni (Mağaza, elmas)
+
+
+def yetenek_sifirla(authorization):
+    """Yetenek Sıfırlama Parşömeni: sunucudaki kayıtta tüm yetenekler 1. seviyeye döner, harcanan Yetenek Kitapları iade edilir.
+    Kayıt doğrudan sunucuda değişir (rev artar); istemci dönen kaydı yükler."""
+    u = auth(authorization)
+    with LOCK:
+        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+        if not cur:
+            raise HTTPException(404, "Kayıt bulunamadı")
+        st = json.loads(cur["state"])
+        mats = st.setdefault("mats", {})
+        if int(mats.get("yksifir") or 0) < 1:
+            raise HTTPException(409, "Yetenek Sıfırlama Parşömenin yok")
+        sk = st.get("sk") if isinstance(st.get("sk"), dict) else {}
+        lv = sk.get("lv") if isinstance(sk.get("lv"), dict) else {}
+        back = sum(max(0, int(v) - 1) for v in lv.values() if isinstance(v, (int, float)) and not isinstance(v, bool))
+        if back < 1:
+            raise HTTPException(409, "Sıfırlanacak yetenek seviyesi yok")
+        key = "kt_" + str(st.get("cls") or "muhafiz")
+        sk["lv"] = {}
+        st["sk"] = sk
+        mats["yksifir"] = int(mats["yksifir"]) - 1
+        mats[key] = int(mats.get(key) or 0) + back
+        rev = int(cur["rev"]) + 1
+        q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), u["id"]), commit=True)
+        m = json.loads(u["meta"] or "{}")
+        if isinstance(m.get("sk3"), list):
+            m["sk3"] = [[x[0], 1] for x in m["sk3"] if isinstance(x, list) and x]
+            q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(m), u["id"]), commit=True)
+    return {"ok": True, "state": st, "rev": rev, "back": back, "book": key}
+
+
 def orman_ceza_ok(b, authorization):
     """Ölen oyuncu sandıkla kaybettiklerini kendi kaydından düştü."""
     u = auth(authorization)
@@ -1265,6 +1303,14 @@ def orman_drop_of(uid, is_bot):
         botlar.store_state(uid, st, time.time())
         pen = None
     return rew, pen, lose
+
+
+OR_SAFE_ST = {}   # kullanıcı id -> (güvenli alanda mı, zaman)
+
+
+def orman_safe(uid, now):
+    v = OR_SAFE_ST.get(uid)
+    return bool(v and v[0] and now - v[1] < 30)
 
 
 def orman_in(uid, now, bots):
@@ -1295,6 +1341,8 @@ def orman_saldir(b, authorization):
             raise HTTPException(409, "Bu oyuncu artık Karanlık Orman'da değil")
         if orman_en(t["id"], now)[0] < 1:
             raise HTTPException(409, "Bu oyuncu pasif durumda (Dark Energy yok), saldırılamaz")
+        if orman_safe(t["id"], now):
+            raise HTTPException(409, "Bu oyuncu güvenli alanda, saldırılamaz")
         key = "opk:%d:%d" % (u["id"], t["id"])
         if now - float(kv_get(key) or 0) < 60:
             raise HTTPException(429, "Aynı oyuncuya 1 dakika içinde tekrar saldıramazsın")
@@ -4220,6 +4268,7 @@ ROUTES = {
     ("POST", "/api/orman/ceza"): lambda b, a, qs: orman_ceza_ok(b or {}, a),
     ("POST", "/api/orman/saldir"): lambda b, a, qs: orman_saldir(b or {}, a),
     ("GET", "/api/meslek"): lambda b, a, qs: meslek_state(a),
+    ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
     ("POST", "/api/meslek/sec"): lambda b, a, qs: meslek_sec(b or {}, a),
     ("GET", "/api/vadi"): lambda b, a, qs: vadi_info(a),
     ("POST", "/api/vadi/basla"): lambda b, a, qs: vadi_basla(b or {}, a),
