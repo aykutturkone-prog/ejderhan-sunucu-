@@ -440,4 +440,29 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+{
+        "id": "2026-12-yetenek-kitaplari",
+        "bots": False,   # botlara gönderilmez; kayıtlı tüm kullanıcı hesaplarına bir kez gönderilir
+        "kitap_telafi": True,   # her oyuncuya (seviye - 1) / 3 adet kendi sınıfının Yetenek Kitabı; yetenek seviyeleri sıfırlanır
+        "title": "Güncelleme: Yetenek Kitapları Geldi!",
+        "body": (
+            "Yetenek sistemi yenilendi! Yetenekler artık seviye atladıkça kazanılan puanlarla değil, Yetenek Kitapları ile yükseltiliyor.\n"
+            "\n"
+            "YETENEK KİTAPLARI\n"
+            "• Her sınıfın kendi kitabı var: Muhafız, Akıncı, Büyücü, Şifacı, Ölü Çağırıcı, Suikastçı ve Ejder Binici Yetenek Kitabı.\n"
+            "• Açılmış istediğin yeteneği 1 seviye yükseltmek için sınıfının kitabından 1 adet ve altın gerekir. Yetenek seviyesi yükseldikçe istenen altın artar.\n"
+            "• Kitaplar macerada düşük şansla düşer. Dünya bossu, başarılı lonca raidleri ve başarılı grup zindanlarından çok daha yüksek şansla düşer.\n"
+            "• Herkes için tüm sınıfların kitaplarının düşme şansı aynıdır. Sana lazım olmayan kitapları Pazar'da satabilir, ihtiyacın olanı Pazar'dan alabilirsin.\n"
+            "\n"
+            "YETENEKLER SIFIRLANDI\n"
+            "• Yeni sisteme geçerken tüm oyuncuların yetenek seviyeleri 1'e sıfırlandı. Kuşandığın yetenekler ve dizilimin aynı kaldı.\n"
+            "• Telafi olarak, harcanmış ya da harcanmamış her 3 yetenek puanına karşılık sınıfına uygun 1 Yetenek Kitabı ekte gönderildi "
+            "(örneğin 30 yetenek puanı için 10 kitap). Kitaplarını alıp Karakter > Yetenek bölümünden istediğin yetenekleri yükseltebilirsin.\n"
+            "\n"
+            "DİĞER\n"
+            "• Kostüm görselleri daha az dosyayla, daha hızlı yükleniyor.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]

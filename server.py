@@ -182,6 +182,20 @@ GT_DG_WIN = [(1.0, 1, 2), (0.35, 1, 1), (0.08, 1, 1), (0.015, 1, 1), (0.003, 1, 
 GT_DG_LOSE = [(0.5, 1, 1), (0.05, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]            # grup zindanı yenilgi
 GT_RAID = [(1.0, 2, 3), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]       # lonca raidi zafer
 
+# Yetenek Kitapları: her sınıfın yeteneklerini yükseltmek için kendi kitabı (kt_<sınıf>). Herkes için tüm sınıfların kitabı eşit şansla düşer.
+KITAP_SINIF = ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")
+KITAPLAR = tuple("kt_" + c for c in KITAP_SINIF)
+KITAP_SANS = {"wb_top": 0.35, "wb": 0.15, "dg": 0.20, "raid": 0.40}   # yalnızca başarıda (dünya bossu her katılımda)
+
+
+def kitap_roll(kind, mats=None):
+    """Şansa göre rastgele bir sınıfın Yetenek Kitabı'nı mats sözlüğüne ekler."""
+    mats = dict(mats or {})
+    if R.random() < KITAP_SANS.get(kind, 0):
+        k = R.choice(KITAPLAR)
+        mats[k] = mats.get(k, 0) + 1
+    return mats
+
 
 def gt_roll(tbl, mats=None):
     """Taş düşmelerini mats sözlüğüne ekler (yoksa yeni sözlük)."""
@@ -341,6 +355,17 @@ def guard_save(uid, old, new, old_ts):
         inc = (v or 0) - (om.get(k) or 0)
         if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
             return "malzeme artışı: %s +%d" % (k, inc)
+    # Yetenek seviyeleri yalnızca Yetenek Kitabı harcanarak artar: artan seviye sayısı harcanan kitaptan fazla olamaz
+    try:
+        olv = ((old.get("sk") or {}).get("lv") or {}) if isinstance(old.get("sk"), dict) else {}
+        nlv = ((new.get("sk") or {}).get("lv") or {}) if isinstance(new.get("sk"), dict) else {}
+        up = sum(max(0, int(v or 0) - int(olv.get(k) or 1 if olv.get(k) is not None else 1)) for k, v in nlv.items() if isinstance(v, (int, float)))
+        kb = lambda mm: sum(int(mm.get(k) or 0) for k in mm if str(k).startswith("kt_"))
+        can = kb(om) + sum(int(v or 0) for k, v in gm.items() if str(k).startswith("kt_")) + 40 - kb(nm)
+        if old.get("sk") is not None and up > max(0, can):
+            return "yetenek seviyesi artışı: +%d" % up
+    except Exception:
+        pass
     oid = set(seen)
     nid = [x for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict)]
     if sum(1 for x in nid if str(x.get("id")) not in oid) > HARD_LIM["items"] + g.get("items", 0):
@@ -357,7 +382,7 @@ def guard_save(uid, old, new, old_ts):
 
 # Tek kayıtta kesin reddedilen uç sınırlar (posta/pazar ödülleri ve altın-elmas takası bunlara ayrıca eklenir).
 HARD_LIM = {"gems": 50000, "gold": 1_000_000_000, "level": 40, "mat": 500000, "items": 3000, "arena": 20000}
-HARD_MAT = {"gt5": 3000, "gt4": 8000, "gt3": 20000}
+HARD_MAT = {"gt5": 3000, "gt4": 8000, "gt3": 20000, **{"kt_" + c: 40 for c in ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")}}
 # Arka plan denetimi: 24 saatte (posta/pazar ödülleri düşüldükten sonra) bunların üstündeki kazanç incelemeye alınır.
 DENETIM_24S = {"gems": 6000, "gold": 150_000_000, "level": 30, "gt5": 40, "gt4": 120}
 
@@ -556,7 +581,7 @@ def logout(authorization):
 
 
 def clean_sk3(raw, cls, level):
-    """[[id, lv]] en fazla 6 aktif + 2 pasif; sınıf/seviye uyumu ve puan sınırı."""
+    """[[id, lv]] en fazla 6 aktif + 2 pasif; sınıf/seviye uyumu (seviye sınırı kayıttaki sk.lv ile)."""
     out, spent = [], 0
     if not isinstance(raw, list):
         return []
@@ -571,10 +596,7 @@ def clean_sk3(raw, cls, level):
         n_b = sum(1 for o in out if sim.SK[o[0]].get("bs"))
         if (d.get("bs") and n_b >= sim.SK_PAS) or (not d.get("bs") and len(out) - n_b >= sim.SK_ACT):
             continue
-        lv = max(1, min(sim.SK_MAX, lv))
-        if spent + (lv - 1) > max(0, level - 1):
-            lv = max(1, 1 + max(0, level - 1) - spent)
-        spent += lv - 1
+        lv = max(1, min(sim.SK_MAX, lv))   # seviyeler Yetenek Kitabı ile alınır; kayıttaki sk.lv ile save() içinde sınırlanır
         out.append([sid, lv])
     return out
 
@@ -700,7 +722,10 @@ def save(s, authorization):
         meta["c"] = s.state.get("cls")
     q("INSERT INTO saves (user_id, state, rev, updated) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, rev = excluded.rev, updated = excluded.updated",
       (u["id"], data, rev, time.time()))
-    q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(clean_meta(meta, u["username"])), u["id"]), commit=True)
+    cm = clean_meta(meta, u["username"])
+    own = ((s.state.get("sk") or {}).get("lv") or {}) if isinstance(s.state.get("sk"), dict) else {}
+    cm["sk3"] = [[i, max(1, min(lv, int(own.get(i) or 1) if isinstance(own.get(i), (int, float)) else 1))] for i, lv in cm.get("sk3") or []]
+    q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(cm), u["id"]), commit=True)
     return {"rev": rev, "t": time.time()}
 
 
@@ -1233,9 +1258,39 @@ def duyuru_postala():
                     ids = [i for i in ids if i not in bset]
             now = time.time()
             rew = json.dumps(d["rew"], ensure_ascii=False) if d.get("rew") else None
+            rows = [(uid, now, "guncelleme", d["title"], d["body"], rew) for uid in ids]
+            meta_up = []
+            if d.get("kitap_telafi"):
+                # Yetenek sistemi kitaba geçti: her oyuncuya toplam yetenek puanının (seviye - 1) 3'te 1'i kadar kendi sınıfının kitabı.
+                # Sunucudaki PvP kopyasındaki (meta.sk3) yetenek seviyeleri de 1'e iner; oyun kaydındaki seviyeler istemcide bir kez sıfırlanır.
+                rows = []
+                for uid in ids:
+                    r_ = db.execute("SELECT s.state, u.meta FROM users u LEFT JOIN saves s ON s.user_id = u.id WHERE u.id = ?", (uid,)).fetchone()
+                    try:
+                        st = json.loads(r_["state"]) if r_ and r_["state"] else {}
+                    except Exception:
+                        st = {}
+                    L = int(st.get("level") or 1) if isinstance(st.get("level"), (int, float)) else 1
+                    c = st.get("cls") if st.get("cls") in KITAP_SINIF else None
+                    n = max(0, L - 1) // 3
+                    if c and n > 0:
+                        rr = json.dumps({"mats": {"kt_" + c: n}}, ensure_ascii=False)
+                        ek = "TELAFİN\n• %d yetenek puanın vardı; karşılığında ekte %d adet %s gönderildi. Postanın altındaki \"Ödülü Al\" düğmesiyle alabilirsin." % (max(0, L - 1), n, MK_MAT_NAME.get("kt_" + c, "Yetenek Kitabı"))
+                        body = d["body"].replace("\n\nİyi oyunlar!", "\n\n" + ek + "\n\nİyi oyunlar!") if "\n\nİyi oyunlar!" in d["body"] else d["body"] + "\n\n" + ek
+                    else:
+                        rr, body = None, d["body"]
+                    rows.append((uid, now, "guncelleme", d["title"], body, rr))
+                    try:
+                        mt = json.loads(r_["meta"]) if r_ and r_["meta"] else None
+                        if isinstance(mt, dict) and isinstance(mt.get("sk3"), list):
+                            mt["sk3"] = [[x[0], 1] for x in mt["sk3"] if isinstance(x, list) and x]
+                            meta_up.append((json.dumps(mt), uid))
+                    except Exception:
+                        pass
             try:
-                db.executemany("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, NULL)",
-                               [(uid, now, "guncelleme", d["title"], d["body"], rew) for uid in ids])
+                db.executemany("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, NULL)", rows)
+                if meta_up:
+                    db.executemany("UPDATE users SET meta = ? WHERE id = ?", meta_up)
                 db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": len(ids)})))
                 db.commit()
             except Exception:
@@ -1502,7 +1557,7 @@ def wb_run(gen, wb=None):
             rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})
         if R.random() < (0.6 if rank <= 3 else 0.3):
             rew["mats"] = {"kagit": 1}
-        rew["mats"] = gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))
+        rew["mats"] = kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats")))
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
@@ -1638,7 +1693,7 @@ def dg_run(d, uids, bots=False):
                 rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": 0})
             if R.random() < 0.3:
                 rew["mats"] = {"kagit": 1}
-            rew["mats"] = gt_roll(GT_DG_WIN, rew.get("mats"))
+            rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
             title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
@@ -1888,7 +1943,7 @@ def raid_run(r):
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
             if R.random() < 0.10:
                 rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": 0})
-            rew["mats"] = gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})
+            rew["mats"] = kitap_roll("raid", gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2}))
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
@@ -1907,9 +1962,11 @@ def raid_run(r):
 # ======================= pazar =======================
 MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
-MK_MATS = {"iksir"}   # Pazar: yalnızca iksir; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
+MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü"}
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü",
+               "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
+               "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
 TIER_NAME = ["Bozkır", "Börü", "Ayaz", "Kül", "Serap", "Şahmeran", "Erlik", "Ejder", "Tengri"]
 SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan"}
