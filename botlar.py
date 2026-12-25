@@ -255,6 +255,12 @@ def release_tick(now):
     R = S.kv_get("bot_rel")
     if not R or R.get("n", 0) >= len(R.get("order", [])):
         return
+    if not S.kv_get("bot_rel_hepsi"):
+        # Bir kerelik: henüz oyuna katılmamış TÜM botlar şimdi katılır (hepsi aktif). Çevrimiçi saatleri her bot için ayrı ve
+        # rastgele kalır (sessions_today), böylece botlar farklı saatlerde oynar.
+        R["t"] = [min(t, now) for t in R["t"]]
+        S.kv_set("bot_rel_hepsi", {"ts": now, "kalan": len(R["order"]) - R["n"]})
+        print("[bot] tüm botlar oyuna katılıyor: %d bot" % (len(R["order"]) - R["n"]), flush=True)
     n = R["n"]
     order, times = R["order"], R["t"]
     # ulusal lonca başkanı, ülkesinden katılan ilk bot olsun
@@ -780,7 +786,7 @@ def refresh_bot(uid, b, now, st=None):
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
-                "sk": sk, "pt": pt, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "kn": kn,
+                "sk": sk, "pt": pt, "pb": [b["pet"], max(1, min(30, int(L * 0.4)))] if b.get("pet") in S.sim.PET_SK else None, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "kn": kn,
                 "sk3": bot_skl(b, st)}
         m = S.clean_meta(meta, b["n"])
         store_state(uid, st, now)

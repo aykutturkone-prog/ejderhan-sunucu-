@@ -1015,11 +1015,64 @@ def set_tick(u, t, e, rng=None, allies=None):
     return on
 
 
+# ---------------- Petler (PvP: iki oyuncunun peti de savaşır; istemcideki petAct ile aynı kurallar) ----------------
+PET_SK = {"rengeyigi": "heal", "panda": "shield", "penguen": "shield", "maymun": "bleed", "leopar": "bleed", "kirkurt": "bleed", "grifon": "bleed",
+          "bozayi": "shield", "koc": "shield", "yaban": "bleed", "tuncejder": "burn", "ateskurt": "burn", "buzejder": "shield", "gecepars": "poison",
+          "ateskusu": "heal", "deve": "heal", "kartal": "bleed", "kizilpanda": "heal", "baykus": "bleed", "vasak": "bleed", "tosbaga": "shield"}
+PET_DOTS = ("bleed", "poison", "burn")
+
+
+def pet_val(sk, L):
+    pw = 1 + (L - 1) * 0.03
+    return {"bleed": {"bite": 0.2 * pw, "dot": 0.06 * pw, "turns": 3}, "shield": {"pct": 0.06 + 0.0025 * (L - 1), "turns": 3},
+            "poison": {"bite": 0.1 * pw, "dot": 0.05 * pw, "turns": 4}, "heal": {"pct": 0.05 + 0.0025 * (L - 1)},
+            "burn": {"bite": 0.12 * pw, "dot": 0.07 * pw, "turns": 3}}[sk]
+
+
+def pet_of(pb):
+    if not isinstance(pb, list) or len(pb) < 2 or pb[0] not in PET_SK:
+        return None
+    return {"sk": PET_SK[pb[0]], "l": max(1, min(30, int(pb[1] or 1)))}
+
+
+def pet_act(rng, A, B, t):
+    """A'nın peti B'ye: her 4 turun 2.sinde becerisi (zehir/yanma/kanama, kalkan ya da iyileştirme), diğer turlarda ısırık."""
+    pt = A.get("pet")
+    if not pt or A["cur"] <= 0 or B["cur"] <= 0:
+        return
+    hitf = lambda atk, df: atk * rng.uniform(0.9, 1.1) * (200 / (200 + df))
+    pd = B.get("pdot")
+    if pd and pd["left"] > 0:
+        B["cur"] = max(0, B["cur"] - round(A["atk"] * pd["k"]))
+        pd["left"] -= 1
+        if pd["left"] <= 0:
+            B["pdot"] = None
+        if B["cur"] <= 0:
+            return
+    sk, L = pt["sk"], pt["l"]
+    pp, ps = 1 + float(A.get("petP", 0) or 0) / 100, 1 + float(A.get("petS", 0) or 0) / 100
+    if (A.get("hid", 0) > 0 or B.get("hid", 0) > 0) and not (t % 4 == 2 and sk not in PET_DOTS):
+        return
+    if t % 4 == 2:
+        v = pet_val(sk, L)
+        if sk in PET_DOTS:
+            B["cur"] = max(0, B["cur"] - round(hitf(A["atk"] * v["bite"] * pp, B["def"] if sk == "bleed" else 0)))
+            B["pdot"] = {"k": v["dot"] * pp, "left": v["turns"]}
+        elif sk == "shield":
+            A["sh"], A["shT"] = round(A["hp"] * v["pct"] * ps), v["turns"]
+        else:
+            A["cur"] = min(A["hp"], A["cur"] + round(A["hp"] * v["pct"] * ps))
+    else:
+        B["cur"] = max(0, B["cur"] - round(hitf(A["atk"] * (0.1 + 0.004 * (L - 1)) * pp, B["def"])))
+
+
 def duel(a, b, seed=None, max_turns=30):
     """İki oyuncu arasında 1v1 düello. a kazanırsa win=True."""
     rng = random.Random(repr(seed))
     X = new_unit(a)
     Y = new_unit(b)
+    for U, src in ((X, a), (Y, b)):   # petler (iki taraf da)
+        U["pet"] = pet_of(src.get("pb"))
     for U in (X, Y):  # PvP sınıf dengesi
         cb = cls_bal(U.get("c"), U.get("l", 80))
         if cb:
@@ -1076,6 +1129,7 @@ def duel(a, b, seed=None, max_turns=30):
             lost = before - Q["cur"]
             if lost > 0 and Q["thT"] > 0 and Q["th"] > 0:
                 P["cur"] = max(0, P["cur"] - round(lost * Q["th"]))
+            pet_act(rng, P, Q, t)
         if X["cur"] <= 0 or Y["cur"] <= 0:
             break
     fa, fb = X["cur"] / X["hp"], Y["cur"] / Y["hp"]
@@ -1485,7 +1539,8 @@ def player_from_meta(m):
            "cdr": 0, "critRes": min(30, float(m.get("kr", 0) or 0)), "ccres": 0, "sumP": 0, "sumH": 0,   # Sersemletme Direnci ve Ruh (Çağrı Gücü/Canı) kaldırıldı
           
            "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "kn": m.get("kn", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
-           "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else ""}
+           "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else "",
+           "pb": m.get("pb") if isinstance(m.get("pb"), list) else None, "petP": min(60.0, float(m.get("pp", 0) or 0)), "petS": min(60.0, float(m.get("ps", 0) or 0))}
     if m.get("sk3"):
         out["skl"] = m["sk3"]
     return out

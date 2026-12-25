@@ -718,6 +718,9 @@ def _clean_meta(m: dict, username: str) -> dict:
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
         "kn": str(m.get("kn") or "") if str(m.get("kn") or "") in KANAT_IDS else "",
+        # savaşan pet [kimlik, seviye] ve pet bonusları (PvP'de iki tarafın peti de savaşır)
+        "pb": [m["pb"][0], max(1, min(30, int(m["pb"][1] or 1)))] if isinstance(m.get("pb"), list) and len(m["pb"]) >= 2 and m["pb"][0] in sim.PET_SK and isinstance(m["pb"][1], (int, float)) else None,
+        "pp": mfnum(m, "pp", 60), "ps": mfnum(m, "ps", 60),
     }
 
 
@@ -1372,10 +1375,32 @@ def orman_saldir(b, authorization):
                 send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. +{OR_ONUR_W} onur kazandın.", rew)
         out = orman_view(u["id"], now)
     sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi ve {OR_ONUR_W} onur kazandı!")
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pp", "ps", "pt", "kn")}
     out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
+
+
+def dostluk(b, authorization):
+    """Dostluk maçı: iki oyuncunun da sunucudaki kayıtlı statlarıyla, sunucuda tek bir simülasyon (arena ve PK ile aynı).
+    Böylece sonucu kim başlatırsa başlatsın iki taraf için de aynı kurallarla hesaplanır; kazanan bir şey kazanmaz, kaybeden bir şey kaybetmez."""
+    u = auth(authorization)
+    name = str(b.get("n") or "").strip()
+    t = q("SELECT id, username, meta FROM users WHERE username = ? COLLATE NOCASE", (name,), one=True)
+    if not t:
+        raise HTTPException(404, "Oyuncu bulunamadı")
+    if t["id"] == u["id"]:
+        raise HTTPException(409, "Kendinle dostluk maçı yapamazsın")
+    ma, mb = json.loads(u["meta"] or "{}"), json.loads(t["meta"] or "{}")
+    if int(ma.get("hp", 0) or 0) <= 10:
+        raise HTTPException(409, "Karakterin henüz düelloya hazır değil")
+    if int(mb.get("hp", 0) or 0) <= 10 or not mb.get("c"):
+        raise HTTPException(409, "Bu oyuncu henüz düelloya hazır değil")
+    ma["n"], mb["n"] = u["username"], t["username"]
+    res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(u["id"], t["id"], time.time()))
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "cr", "kn", "pt", "pb", "pp", "ps")}
+    return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb),
+            "me": {"n": u["username"]}, "foe": {"n": t["username"]}}
 
 
 # ======================= Kristal Madeni (sunucuda ortak kristaller) =======================
@@ -3111,7 +3136,7 @@ def tourn_resolve_round(rec, now):
             wa = res["win"]
             m["s"] = f"{res['t']} tur · kalan can %{res['pa'] if wa else res['pb']}"
             try:
-                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "kn", "sp", "tt", "dg", "pn", "rd", "md", "pd", "mc", "hl", "pt")
+                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "kn", "sp", "tt", "dg", "pn", "rd", "md", "pd", "mc", "hl", "pt", "pb", "pp", "ps")
                 m["rep"] = store_report("pvp", {"kind": "pvp", "title": f"Turnuva · {rd['name']}", "an": m["an"], "bn": m["bn"],
                                                 "a": {k: ma.get(k) for k in keep}, "b": {k: mb.get(k) for k in keep}, "win": bool(wa), "t": res["t"], "s": m["s"]})
             except Exception:
@@ -3448,7 +3473,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt", "kn")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt", "kn", "pb", "pp", "ps")},
             "eq": eq, "slp": slp, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -3692,7 +3717,7 @@ def war_attack(authorization):
         db.commit()
     gn = w["nb"] if w["ga"] == m["guild_id"] else w["na"]
     sys_chat(f"lonca:{m['guild_id']}", f"{u['username']}, {f['username']} ({gn}) karşısında " + (f"kazandı: +{pts} puan." if pts else "kaybetti."))
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pp", "ps", "pt", "kn")}
     return {"ok": True, "win": res["win"], "pts": pts, "left": WAR_ATT - me["att"] - 1, "t": res["t"], "pa": res["pa"], "pb": res["pb"], "bg": random.choice(WAR_BGS),
             "a": pub(ma), "b": pub(mb),
             "foe": {"n": f["username"], "c": mb.get("c"), "l": mb.get("l", 1), "p": mb.get("p", 0), "g": gn},
@@ -3928,7 +3953,7 @@ def kw_garrison(ref, n, f):
     return out
 
 
-KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p")
+KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p", "pb", "pp", "ps")
 
 
 def kw_fight(A, B, seed):
@@ -4269,6 +4294,7 @@ ROUTES = {
     ("POST", "/api/orman/saldir"): lambda b, a, qs: orman_saldir(b or {}, a),
     ("GET", "/api/meslek"): lambda b, a, qs: meslek_state(a),
     ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
+    ("POST", "/api/dostluk"): lambda b, a, qs: dostluk(b or {}, a),
     ("POST", "/api/meslek/sec"): lambda b, a, qs: meslek_sec(b or {}, a),
     ("GET", "/api/vadi"): lambda b, a, qs: vadi_info(a),
     ("POST", "/api/vadi/basla"): lambda b, a, qs: vadi_basla(b or {}, a),
@@ -4291,7 +4317,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
