@@ -715,6 +715,8 @@ def _clean_meta(m: dict, username: str) -> dict:
         "g": str(m.get("g") or "")[:24],
         "wp": num("wp", 0, 15), "au": num("au", 0, 10), "sp": str(m.get("sp") or "") if str(m.get("sp") or "") in sim.SET_PAS else "", "tt": re.sub(r"[^a-z0-9]", "", str(m.get("tt") or "").lower())[:12],
         "sk3": clean_sk3(m.get("sk3"), c_cls, num("l", 1, 80)),
+        "skz": clean_sk3(m.get("skz"), c_cls, num("l", 1, 80)) if m.get("skz") else [],   # zindan dizilimi
+        "skr": clean_sk3(m.get("skr"), c_cls, num("l", 1, 80)) if m.get("skr") else [],   # lonca raidi ve dünya boss'u dizilimi
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
         "kn": str(m.get("kn") or "") if str(m.get("kn") or "") in KANAT_IDS else "",
@@ -2032,10 +2034,14 @@ def roll_rar(w):
     return len(w) - 1
 
 
-def fight_players(uids):
+def fight_players(uids, mode=""):
+    """mode: 'zindan' ya da 'raid' — oyuncunun o iş için seçtiği yetenek dizilimi kullanılır (yoksa PvP dizilimi)."""
     out = []
     for uid in uids:
         m = meta_of(uid)
+        key = {"zindan": "skz", "raid": "skr"}.get(mode)
+        if m and key and m.get(key):
+            m = dict(m, sk3=m[key])
         if m and int(m.get("hp", 0)) > 10:
             p = sim.player_from_meta(m)
             p["uid"] = uid
@@ -2231,7 +2237,7 @@ def wb_run(gen, wb=None):
     wb = wb or sim.WBS[0]
     uids = [r["user_id"] for r in q("SELECT user_id FROM wb_reg WHERE gen = ? ORDER BY ts", (gen,))]
     q("DELETE FROM wb_reg WHERE gen = ?", (gen,), commit=True)
-    ps = fight_players(uids)
+    ps = fight_players(uids, "raid")
     if not ps:
         return
     n = len(ps)
@@ -2372,7 +2378,7 @@ def make_bots(ps, n):
 
 
 def dg_run(d, uids, bots=False):
-    ps = fight_players(uids)
+    ps = fight_players(uids, "zindan")
     if not ps:
         return
     nb = 3 - len(ps) if bots else 0
@@ -2627,7 +2633,7 @@ def raid_join(authorization):
 def raid_run(r):
     rd = sim.RAID[r["tier"]]
     uids = [x["user_id"] for x in q("SELECT rr.user_id FROM raid_regs rr JOIN gmembers gm ON gm.user_id = rr.user_id AND gm.guild_id = ? WHERE rr.raid_id = ? ORDER BY rr.ts", (r["guild_id"], r["id"]))]
-    ps = fight_players(uids)
+    ps = fight_players(uids, "raid")
     if not ps:
         q("UPDATE raids SET status = 'bitti', win = 0 WHERE id = ?", (r["id"],), commit=True)
         return

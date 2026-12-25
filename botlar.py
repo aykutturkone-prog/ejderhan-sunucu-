@@ -276,19 +276,57 @@ def release_tick(now):
         n += 1
         if not b:
             continue
-        b["rel"] = True
-        b["lv"] = 1.0
-        with S.LOCK:
-            S.db.execute("UPDATE users SET created = ?, last_seen = ? WHERE id = ?", (now, now, uid))
-            S.db.commit()
-        store_state(uid, {}, now)
-        refresh_bot(uid, b, now)
-        bot_put(uid, b)
-        print(f"[bot] {b.get('n')} oyuna katıldı ({n}/{len(order)})", flush=True)
-        if b.get("nat"):
-            nat_setup(b["nat"])
+        try:
+            bot_release_one(uid, b, now)
+            print(f"[bot] {b.get('n')} oyuna katıldı ({n}/{len(order)})", flush=True)
+        except Exception:
+            traceback.print_exc()
+        R["n"], R["order"] = n, order
+        S.kv_set("bot_rel", R)       # her bottan sonra kaydedilir: bir hata olursa kalanlar yine katılır
     R["n"], R["order"] = n, order
     S.kv_set("bot_rel", R)
+
+
+def bot_release_one(uid, b, now):
+    b["rel"] = True
+    b["lv"] = max(1.0, float(b.get("lv") or 1.0)) if b.get("relLv") else 1.0
+    with S.LOCK:
+        S.db.execute("UPDATE users SET created = ?, last_seen = ? WHERE id = ?", (now, now - 3600, uid))   # sırası gelince çevrimiçi görünür
+        S.db.commit()
+    store_state(uid, {}, now)
+    bot_put(uid, b)
+    try:
+        refresh_bot(uid, b, now)
+    except Exception:
+        traceback.print_exc()
+    bot_put(uid, b)
+    if b.get("nat"):
+        try:
+            nat_setup(b["nat"])
+        except Exception:
+            traceback.print_exc()
+
+
+def release_all(now):
+    """Bir kerelik güvence: henüz katılmamış (rel=False) her bot hemen oyuna katılır; hata veren bot diğerlerini durdurmaz."""
+    if S.kv_get("bot_rel_hepsi2"):
+        return
+    n_ok = 0
+    for uid in bot_ids():
+        b = bot_get(uid)
+        if not b or b.get("rel", True):
+            continue
+        try:
+            bot_release_one(uid, b, now)
+            n_ok += 1
+        except Exception:
+            traceback.print_exc()
+    R = S.kv_get("bot_rel")
+    if R:
+        R["n"] = len(R.get("order", []))
+        S.kv_set("bot_rel", R)
+    S.kv_set("bot_rel_hepsi2", {"ts": now, "n": n_ok})
+    print("[bot] tüm botlar aktif: %d bot oyuna katıldı" % n_ok, flush=True)
 
 
 def nat_setup(lang):
@@ -572,23 +610,67 @@ def sessions_today(uid, b):
     day = S.ist_day()
     rng = random.Random(f"{b['seed']}:{day}")
     out = []
-    n = rng.choice([0, 1, 1, 2, 2, 2, 3, 3, 4]) if rng.random() < 0.92 else 0
+    n = rng.choice([1, 2, 2, 3, 3, 3, 4]) if rng.random() < 0.95 else 0
     for _ in range(n):
-        st = rng.randint(0, 24 * 60 - 1)
-        out.append((st, st + rng.randint(15, 180)))
+        # oturumların çoğu gündüz ve akşam (10:00–24:00, gerçek oyuncular gibi); bir kısmı gece ya da sabah
+        st = rng.randint(10 * 60, 24 * 60 - 1) if rng.random() < 0.75 else rng.randint(0, 24 * 60 - 1)
+        out.append((st, st + rng.randint(20, 180)))
     return out
+
+
+# ---------- çevrimiçi sırası: 24 saat boyunca her an 15–30 arası (değişken) bot çevrimiçi ----------
+# Botlar sırayla gelir, işlerini yapar (20 dk–2 saat), çıkar; yerlerine başkaları gelir. Çıkan bot 1–5 saat dinlenir.
+ON = {}       # uid -> oturum bitişi
+REST = {}     # uid -> bu zamana kadar dinlenir
+ON_LOADED = [False]
+
+
+def target_online(now):
+    """Şu an olması gereken çevrimiçi bot sayısı (15–30): gece az, akşam çok; her 20 dakikada bir rastgele değişir."""
+    t = time.gmtime(now + 3 * 3600)
+    h = t.tm_hour + t.tm_min / 60
+    base = 16 if 3 <= h < 8 else 20 if h < 12 else 23 if h < 18 else 27 if h < 24 else 19
+    if h < 3:
+        base = 21
+    r = random.Random("ton:%d" % int(now // 1200))
+    return max(15, min(30, base + r.randint(-4, 4)))
+
+
+def schedule_online(now, active):
+    if not ON_LOADED[0]:
+        ON_LOADED[0] = True
+        d = S.kv_get("bot_on") or {}
+        ON.update({int(k): v for k, v in (d.get("on") or {}).items()})
+        REST.update({int(k): v for k, v in (d.get("rest") or {}).items()})
+    rng = random.Random()
+    for uid in list(ON):
+        b = active.get(uid)
+        if not b or ON[uid] <= now or b.get("off", 0) > now:       # süresi bitti ya da işini bitirip çıktı
+            ON.pop(uid, None)
+            REST[uid] = now + rng.uniform(1, 5) * 3600
+    for uid in [u for u, t in REST.items() if t <= now]:
+        REST.pop(uid, None)
+    T = target_online(now)
+    if len(ON) < T:
+        free = [u for u in active if u not in ON and REST.get(u, 0) <= now and active[u].get("off", 0) <= now]
+        if not free:     # herkes dinleniyorsa en uzun dinleneni çağır
+            free = sorted([u for u in active if u not in ON], key=lambda u: REST.get(u, 0))[:T]
+        rng.shuffle(free)
+        # enerjisi dolu olan bot önce gelir (maceraya çıkmak ister)
+        free.sort(key=lambda u: 0 if active[u].get("en", 0) >= MAX_EN else 1)
+        for uid in free[:T - len(ON)]:
+            ON[uid] = now + rng.uniform(20, 120) * 60
+            active[uid].pop("off", None)
+    elif len(ON) > T + 2:                                          # fazla kalabalıksa en erken çıkacaklar biraz erken çıkar
+        for uid in sorted(ON, key=ON.get)[:len(ON) - T]:
+            ON[uid] = min(ON[uid], now + rng.uniform(1, 6) * 60)
+    S.kv_set("bot_on", {"on": {str(k): v for k, v in ON.items()}, "rest": {str(k): v for k, v in REST.items()}})
 
 
 def is_online(uid, b, now):
     if TEST_ON:
         return True
-    if b.get("sess", 0) > now:          # enerjisi dolduğu için girdiği oturum
-        return True
-    if b.get("off", 0) > now:
-        return False
-    t = time.gmtime(now + 3 * 3600)
-    m = t.tm_hour * 60 + t.tm_min
-    return any(a <= m < e or a <= m + 1440 < e for a, e in sessions_today(uid, b))
+    return ON.get(uid, 0) > now and b.get("off", 0) <= now
 
 
 def tier_of(L):
@@ -2119,16 +2201,30 @@ def on_player_chat(u, ch, text):
 
 # ---------- ana döngü ----------
 def loop():
-    ids0 = ensure_bots()
-    if ids0:
-        S.q(f"DELETE FROM sessions WHERE user_id IN ({','.join('?' * len(ids0))})", tuple(ids0), commit=True)
-        TOK.clear()
+    while True:   # açılış: hata olsa bile bot döngüsü ölmez, bir dakika sonra yeniden dener
+        try:
+            ids0 = ensure_bots()
+            if ids0:
+                S.q(f"DELETE FROM sessions WHERE user_id IN ({','.join('?' * len(ids0))})", tuple(ids0), commit=True)
+                TOK.clear()
+            break
+        except Exception:
+            traceback.print_exc()
+            time.sleep(60)
+    try:
+        release_all(time.time())
+    except Exception:
+        traceback.print_exc()
     last_mail_clean = 0
     last_nat = 0
+    last_log = 0
     while True:
         try:
             now = time.time()
-            release_tick(now)
+            try:
+                release_tick(now)
+            except Exception:
+                traceback.print_exc()
             if now - last_nat > 6 * 3600 and S.kv_get("bot_rel"):   # ulusal loncalar: kurulamadıysa ara ara yeniden dene
                 last_nat = now
                 for lang in NAT_BOTS:
@@ -2140,23 +2236,28 @@ def loop():
                 if not b or not b.get("rel", True):
                     continue
                 botmap[uid] = b
-                if BOT_N > 0 and is_online(uid, b, now):
-                    online.append((uid, b))
-                elif BOT_N > 0:
-                    snap = (b.get("en"), b.get("wantAt"))
-                    if energy_login(b, now):
+                if not is_online(uid, b, now):
+                    snap = b.get("en")
+                    energy_tick(b, now)          # çevrimdışıyken enerji dolmaya devam eder
+                    if snap != b.get("en"):
                         bot_put(uid, b)
-                        online.append((uid, b))
-                    elif snap != (b.get("en"), b.get("wantAt")):
-                        bot_put(uid, b)
+            if BOT_N > 0:
+                schedule_online(now, botmap)
+                online = [(uid, b) for uid, b in botmap.items() if is_online(uid, b, now)]
             for uid, b in online:
-                act_online(uid, b, now, online)
-                if b.get("metaL") == -1:
-                    refresh_bot(uid, b, now)
-                if b.get("dgwant") and now - b["dgwant"] < 600 and random.random() < 0.3:
-                    b.pop("dgwant", None)
-                    dg_try(uid, b, now, force=True)
+                try:    # bir botta hata olursa diğerleri oynamaya devam eder
+                    act_online(uid, b, now, online)
+                    if b.get("metaL") == -1:
+                        refresh_bot(uid, b, now)
+                    if b.get("dgwant") and now - b["dgwant"] < 600 and random.random() < 0.3:
+                        b.pop("dgwant", None)
+                        dg_try(uid, b, now, force=True)
+                except Exception:
+                    traceback.print_exc()
                 bot_put(uid, b)
+            if now - last_log > 600:   # Render günlüğünde bot durumu
+                last_log = now
+                print("[bot] durum: %d bot aktif, %d bot şu an çevrimiçi" % (len(botmap), len(online)), flush=True)
             chat_plan(now, online)
             chat_flush(now, botmap)
             if now - last_mail_clean > 6 * 3600:   # çevrimdışı botların biriken eski postaları
