@@ -225,7 +225,7 @@ def kitap_fiyat(mat):
 
 
 def kitap_fiyatlar():
-    return {k: kitap_fiyat(k) for k in KITAPLAR + tuple(MS_FIYAT0)}
+    return {k: kitap_fiyat(k) for k in KITAPLAR}
 
 
 def kitap_roll(kind, mats=None):
@@ -241,12 +241,18 @@ def kitap_roll(kind, mats=None):
 KANAT_DROP = {"wb_top": ((18, 30), 0.02), "wb": ((8, 15), 0.004), "raid": ((25, 40), 0.03), "raid_kayip": ((4, 8), 0.0)}
 
 
+# Astroloji malzemesi: Yıldız Parçası (ys). Aynı kaynaklardan, Kanat Parçası'ndan çok daha az düşer.
+ASTRO_DROP = {"wb_top": (3, 6), "wb": (1, 3), "raid": (5, 9), "raid_kayip": (1, 2)}
+
+
 def kanat_roll(kind, mats=None):
     mats = dict(mats or {})
     (lo, hi), kr = KANAT_DROP[kind]
     mats["kp"] = mats.get("kp", 0) + R.randint(lo, hi)
     if R.random() < kr:
         mats["kr"] = mats.get("kr", 0) + 1
+    a, b = ASTRO_DROP[kind]
+    mats["ys"] = mats.get("ys", 0) + R.randint(a, b)
     return mats
 
 
@@ -409,7 +415,7 @@ def guard_save(uid, old, new, old_ts):
         inc = (v or 0) - (om.get(k) or 0)
         if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
             return "malzeme artışı: %s +%d" % (k, inc)
-    why = evk_guard(old, new, om, nm, gm, L)
+    why = evk_guard(old, new, om, nm, gm, L) or as_guard(old, new, om, nm, gm, L)
     if why:
         return why
     # Yetenek seviyeleri yalnızca Yetenek Kitabı harcanarak artar: artan seviye sayısı harcanan kitaptan fazla olamaz
@@ -735,6 +741,40 @@ def evk_cost(k):
     return kp, e - 1
 
 
+def as_cost(i, j):
+    return math.ceil(4 * 1.2 ** i * (1 + 0.5 * j / (20 + 2 * i)))
+
+
+def as_spent(a):
+    """Astrolojide bu ilerlemeye kadar harcanan toplam Yıldız Parçası."""
+    if not isinstance(a, dict):
+        return 0
+    b, n = int(a.get("b") or 0), int(a.get("n") or 0)
+    t = sum(as_cost(i, j) for i in range(min(b, 12)) for j in range(20 + 2 * i))
+    if b < 12:
+        t += sum(as_cost(b, j) for j in range(min(n, 20 + 2 * b)))
+    return t
+
+
+def as_guard(old, new, om, nm, gm, L):
+    na, oa = new.get("astro"), old.get("astro")
+    if na is None:
+        return None
+    if not isinstance(na, dict):
+        return "astroloji"
+    b, n = na.get("b"), na.get("n")
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (b, n)) or not 0 <= b <= 12 or not 0 <= n < (20 + 2 * b if b < 12 else 1):
+        return "astroloji"
+    inc = as_spent(na) - as_spent(oa)
+    if inc > 0:
+        if L < 15:
+            return "astroloji seviyesi"
+        spent = (om.get("ys") or 0) + gm.get("ys", 0) - (nm.get("ys") or 0)
+        if inc > max(0, spent):
+            return "astroloji yükseltmesi"
+    return None
+
+
 def evk_guard(old, new, om, nm, gm, L):
     ne, oe = new.get("evk"), old.get("evk")
     if ne is None:
@@ -873,8 +913,8 @@ def town_state(b, authorization):
     return {"ok": True}
 
 
-TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena", "maden", "orman", "vadi")
-OPEN_AREAS = ("kasaba", "maden", "orman", "vadi")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
+TOWN_AREAS = ("kasaba", "taverna", "lonca", "kule", "krallik", "demirci", "arena", "maden", "orman")
+OPEN_AREAS = ("kasaba", "maden", "orman")  # açık alanlar: binekler görünür; kapalı alanlarda herkes bineğinden inmiş görünür
 TOWN_AREA = {}  # kullanıcı id -> (alan, lonca id, zaman): kapalı alanlar; yoksa kasabada
 AREA_TTL = 45   # alanı yoklamayan oyuncu kasabaya döner
 
@@ -884,7 +924,7 @@ def bot_area(uid, gid, now):
     h = (uid * 2654435761 + int(now // 600) * 40503) % 100
     if h < 8:
         return "taverna"
-    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31), ("orman", 37), ("vadi", 43)):
+    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31), ("orman", 37)):
         if h < lim:
             return a
     if gid and h < 48:
@@ -1924,6 +1964,38 @@ def kanat_iade():
     return n
 
 
+def meslek_kaldir():
+    """Tek seferlik: Meslek ve Eser sistemi kaldırıldı. Pazarda bekleyen meslek malzemesi ilanları ve
+    meslek malzemesi siparişleri kapatılır; ürünler satıcılarına postayla geri döner. Oyuncu kayıtları değiştirilmez."""
+    key = "kaldir:meslek_2026_12"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        rows = db.execute("SELECT * FROM market WHERE status = 'aktif' AND mat LIKE 'ms\\_%' ESCAPE '\\'").fetchall()
+        for r in rows:
+            db.execute("UPDATE market SET status = 'iptal' WHERE id = ?", (r["id"],))
+        db.commit()
+    for r in rows:
+        try:
+            send_mail(r["seller_id"], "pazar", f"İlan kaldırıldı: {mk_name(r)}", "Meslek sistemi oyundan kaldırıldığı için bu malzeme artık pazarda satılamıyor. İlanın kapatıldı, ürün ekte.", mk_rew(r))
+        except Exception:
+            pass
+    n_or = 0
+    for o in q("SELECT * FROM orders WHERE status = 'aktif'"):
+        try:
+            sp = json.loads(o["spec"])
+        except Exception:
+            continue
+        if str(sp.get("mat") or "").startswith("ms_"):
+            _order_close(o, "iptal")
+            n_or += 1
+    with LOCK:
+        db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": time.time(), "ilan": len(rows), "siparis": n_or})))
+        db.commit()
+    print("[meslek] %d meslek malzemesi ilanı ve %d sipariş kapatıldı" % (len(rows), n_or), flush=True)
+    return len(rows)
+
+
 ESKI_KANATLAR = ("buz", "anka", "golge", "ejder", "kutsal", "peri")
 
 
@@ -2792,9 +2864,9 @@ def raid_run(r):
 # ======================= pazar =======================
 MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
-MK_MATS = {"ms_ruh", "ms_ay", "ms_deri", "ms_yun", "ms_demir", "ms_celik", "iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
+MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
@@ -4415,14 +4487,8 @@ ROUTES = {
     ("POST", "/api/orman/sandik"): lambda b, a, qs: orman_sandik(b or {}, a),
     ("POST", "/api/orman/ceza"): lambda b, a, qs: orman_ceza_ok(b or {}, a),
     ("POST", "/api/orman/saldir"): lambda b, a, qs: orman_saldir(b or {}, a),
-    ("GET", "/api/meslek"): lambda b, a, qs: meslek_state(a),
     ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
     ("POST", "/api/dostluk"): lambda b, a, qs: dostluk(b or {}, a),
-    ("POST", "/api/meslek/sec"): lambda b, a, qs: meslek_sec(b or {}, a),
-    ("GET", "/api/vadi"): lambda b, a, qs: vadi_info(a),
-    ("POST", "/api/vadi/basla"): lambda b, a, qs: vadi_basla(b or {}, a),
-    ("POST", "/api/vadi/iptal"): lambda b, a, qs: vadi_iptal(a),
-    ("POST", "/api/vadi/bitir"): lambda b, a, qs: vadi_bitir(b or {}, a),
     ("POST", "/api/maden/bitir"): lambda b, a, qs: maden_bitir(Obj(b, id=0), a),
     ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
     ("GET", "/api/profile"): lambda b, a, qs: profile((qs.get("name") or [""])[0], a),
@@ -4523,6 +4589,7 @@ if __name__ == "__main__":
     hediye_onar()
     kostum_iade()
     kanat_iade()
+    meslek_kaldir()
     threading.Thread(target=scheduler, daemon=True).start()
     botlar.start(sys.modules[__name__])
 

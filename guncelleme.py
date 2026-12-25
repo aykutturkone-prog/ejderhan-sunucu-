@@ -683,4 +683,36 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+    {
+        "id": "2026-12-astroloji",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yeni Sistem: Astroloji",
+        "body": (
+            "Gökyüzü sana açılıyor! Alt menüde yeni \"Astroloji\" sekmesi seni bekliyor.\n"
+            "\n"
+            "NASIL ÇALIŞIR?\n"
+            "• Astroloji 15. seviyede açılır.\n"
+            "• 12 burç sırayla açılır: Koç, Boğa, İkizler, Yengeç, Aslan, Başak, Terazi, Akrep, Yay, Oğlak, Kova ve Balık.\n"
+            "• Her burç, figürünün üzerine dizilmiş yıldızlardan oluşur. Yıldızları sırayla birleştirdikçe altın çizgiler çekilir ve takımyıldızı adım adım belirir.\n"
+            "• Koç 20 yıldızla başlar, her burç 2 yıldız daha fazladır; Balık 42 yıldızdır. Toplam 372 yıldız seni bekliyor.\n"
+            "• Bir burcu tamamlayınca sıradaki burç açılır.\n"
+            "\n"
+            "PASİF BONUSLAR\n"
+            "• Birleştirdiğin her yıldız kalıcı bir pasif bonus verir.\n"
+            "• Bonuslar sınıfına özeldir: büyü sınıflarında Büyü Hasarı ve Büyü Kritiği, fiziksel sınıflarda Fiziksel Hasar ve Kritik.\n"
+            "• Can, savunma, kritik hasarı, blok, sıyrılma, hasar azaltma, zırh delme, can çalma, iyileştirme, kritik direnci, EXP ve altın bonusu da yıldızlardan gelir.\n"
+            "• Bir burcu tamamladığında tüm statlardan ek Burç Bonusu kazanırsın.\n"
+            "• Üst burçların yıldızları daha pahalıdır ama çok daha güçlü bonuslar verir.\n"
+            "• 12 burcu tamamlayan bir kahraman yaklaşık %22 hasar, %22 can ve %22 kritik hasarı bonusu kazanır.\n"
+            "\n"
+            "YILDIZ PARÇASI\n"
+            "• Yıldızları birleştirmek için Yıldız Parçası gerekir.\n"
+            "• Dünya Bossu: katılımda 1-3, ilk 3'e girersen 3-6 Yıldız Parçası\n"
+            "• Lonca Raidi: zaferde 5-9, yenilgide 1-2 Yıldız Parçası\n"
+            "• Macera: canavarlardan ve bosslardan çok düşük şansla\n"
+            "• Yıldız Parçası pazarda satılamaz; yıldızlarını kendi emeğinle birleştirirsin.\n"
+            "\n"
+            "Yıldızlar yolunu aydınlatsın!"
+        ),
+    },
 ]

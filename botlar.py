@@ -847,8 +847,6 @@ def refresh_bot(uid, b, now, st=None):
         for it in eq.values():
             for e in it.get("efs") or []:
                 efs[e["k"]] = efs.get(e["k"], 0) + e["v"]
-        for k_, v_ in eser_bonus(st).items():      # Eserler (meslek üretimi) de statlara eklenir
-            efs[k_] = efs.get(k_, 0) + v_
         r = S.sim.ref_hero(L)
         g = b["gear"] * q_ * (1 + (pm - 1) * 0.35)
         cls = b["c"]
@@ -1233,7 +1231,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, meslek_try, maden_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, maden_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
