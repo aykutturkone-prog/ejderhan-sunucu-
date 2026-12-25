@@ -4410,6 +4410,22 @@ if __name__ == "__main__":
     kostum_iade()
     threading.Thread(target=scheduler, daemon=True).start()
     botlar.start(sys.modules[__name__])
+
+    def _uyanik_tut():
+        """Render ücretsiz planı 15 dk istek gelmezse sunucuyu uyutur; uyuyan sunucuda botlar da durur.
+        Sunucu kendi genel adresine 10 dakikada bir istek atar, böylece botlar 7/24 oyunda kalır."""
+        import urllib.request
+        url = (os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+        if not url:
+            return
+        print("[uyanik] sunucu uyanık tutuluyor: " + url, flush=True)
+        while True:
+            time.sleep(600)
+            try:
+                urllib.request.urlopen(url + "/api/health", timeout=30).read(64)
+            except Exception as e:
+                print("[uyanik] istek başarısız: %s" % e, flush=True)
+    threading.Thread(target=_uyanik_tut, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT") or 8000)), H)
     srv.daemon_threads = True
     yedek.start(db, LOCK)

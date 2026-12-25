@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import re
 import zlib
 import secrets
 import sys
@@ -161,6 +162,7 @@ SETS_BY_TIER = {1: ["bozkurt", "boru"], 2: ["ayaz", "akdogan"], 3: ["kul", "alaz
 SLOTS = ["kask", "zirh", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "silah", "kalkan"]
 
 GREET = {
+    "tr": ["selam", "slm", "sa", "selamlar", "merhaba"], "zh": ["你好", "大家好", "嗨", "hi", "hello"],
     "de": ["hallo", "moin", "servus", "hi zusammen", "hey"], "pt": ["olá", "oi gente", "eae", "oi", "salve"],
     "vi": ["chào", "hi ae", "chào mọi người", "hello", "hi"], "id": ["halo", "hai semua", "halo gan", "hi", "pagi"],
     "ph": ["kumusta", "musta mga idol", "hello po", "hi guys", "yo"], "ko": ["안녕하세요", "ㅎㅇ", "안녕", "하이", "hi"], "en": ["hi", "hey all", "yo", "hello", "sup"],
@@ -462,7 +464,11 @@ def start_values(b, rng):
 
 
 def ensure_bots():
-    """Bot hesaplarını ilk açılışta oluşturur; var olanları korur (adlarını MMORPG tarzı nicklere çevirir)."""
+    return v2_ensure()
+
+
+def _ensure_bots_v1():
+    """(eski) Bot hesaplarını ilk açılışta oluşturur; var olanları korur (adlarını MMORPG tarzı nicklere çevirir)."""
     ids = bot_ids()
     rng = random.Random(4242)
     have = set(ids)
@@ -668,10 +674,11 @@ def schedule_online(now, active):
             free = sorted([u for u in active if u not in ON], key=lambda u: REST.get(u, 0))[:T]
         rng.shuffle(free)
         # enerjisi dolu olan bot önce gelir (maceraya çıkmak ister)
-        free.sort(key=lambda u: 0 if active[u].get("en", 0) >= MAX_EN else 1)
+        free.sort(key=lambda u: (0 if now - active[u].get("lon", 0) > 8 * 3600 else 1, 0 if active[u].get("en", 0) >= MAX_EN else 1))
         for uid in free[:T - len(ON)]:
-            ON[uid] = now + rng.uniform(20, 120) * 60
+            ON[uid] = now + rng.uniform(25, 120) * 60
             active[uid].pop("off", None)
+            active[uid]["lon"] = now
     elif len(ON) > T + 2:                                          # fazla kalabalıksa en erken çıkacaklar biraz erken çıkar
         for uid in sorted(ON, key=ON.get)[:len(ON) - T]:
             ON[uid] = min(ON[uid], now + rng.uniform(1, 6) * 60)
@@ -1243,7 +1250,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, meslek_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, meslek_try, maden_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1301,7 +1308,7 @@ def guild_try(uid, b, now):
         return
     b["gtag"] = g["tag"]
     b["dirty"] = True
-    if random.random() < 0.6:
+    if random.random() < 0.15:
         STATE["chatq"].append((now + random.uniform(15, 60), uid, f"lonca:{g['id']}", random.choice(["hi guys", "hello", "thx", "hey all", "hi :)"])))
 
 
@@ -1317,7 +1324,7 @@ def guild_events_try(uid, b, now):
     if r and not S.q("SELECT 1 FROM raid_regs WHERE raid_id = ? AND user_id = ?", (r["id"], uid), one=True):
         rd = S.sim.RAID.get(r["tier"]) or {}
         if L >= rd.get("lv", 1) - 10 and random.random() < (0.7 if b.get("nat") else 0.5):
-            if api(uid, "POST", "/api/raid/join") is not None and random.random() < 0.3:
+            if api(uid, "POST", "/api/raid/join") is not None and random.random() < 0.08:
                 STATE["chatq"].append((now + random.uniform(10, 40), uid, f"lonca:{gid}", random.choice(["joined raid", "im in", "in", "count me in"])))
     w = S.war_of(gid)
     if w and w["end_ts"] > now:
@@ -1762,10 +1769,8 @@ def eser_next(b, st):
 
 def meslek_try(uid, b, now):
     rng = random.Random()
-    L = int(b["lv"])
-    if L < 10:
-        return
-    # meslek seçimi (bir kez, bota göre sabit)
+    # meslek seçimi (bir kez, bota göre sabit) · her bot bir meslek seçer
+
     if not b.get("msp"):
         p = ("bitki", "avci", "madenci")[zlib.crc32(("meslek:" + b["n"]).encode()) % 3]
         if api(uid, "POST", "/api/meslek/sec", {"p": p}):
@@ -1788,12 +1793,12 @@ def meslek_try(uid, b, now):
                     ms = st.setdefault("ms", {})
                     ms.update({"p": r.get("p"), "lv": r.get("lv", 1), "xp": r.get("xp", 0)})
                     store_state(uid, st, now)
-            b["vdn"] = now + rng.uniform(20, 240)      # bir sonraki toplamaya kadar biraz bekler (oyuncu gibi)
+            b["vdn"] = now + rng.uniform(15, 75)       # bir sonraki toplamaya kadar biraz bekler (oyuncu gibi)
         return
     # yeni toplama: hakkı varsa kendi mesleğine ait boş bir noktaya gider
-    if now >= b.get("vdn", 0) and rng.random() < 0.08:
+    if now >= b.get("vdn", 0) and not b.get("mdg") and b.get("orT", 0) <= now:
         v = api(uid, "GET", "/api/vadi")
-        if v and v.get("hak", 0) >= 1:
+        if v and v.get("hak", 0) >= 1:       # günlük toplama hakkını eksiksiz kullanır
             free = [n for n in v.get("nodes") or [] if n["k"] == b["msp"] and n["s"] < 2 and not n.get("by")]
             if free:
                 n = rng.choice(free)
@@ -1803,7 +1808,9 @@ def meslek_try(uid, b, now):
                     with S.LOCK:
                         S.TOWN_AREA[uid] = ("vadi", 0, now)
                     return
-        b["vdn"] = now + rng.uniform(300, 1200)
+            b["vdn"] = now + rng.uniform(40, 150)     # boş nokta yok: biraz sonra yeniden bakar
+        else:
+            b["vdn"] = now + rng.uniform(600, 1500)   # hak bitti: saatte 1 dolar
     # Eser üretimi ve Pazar
     if rng.random() > 0.03:
         return
@@ -1867,7 +1874,7 @@ def meslek_try(uid, b, now):
 def orman_try(uid, b, now):
     rng = random.Random()
     L = int(b["lv"])
-    if L < 10:
+    if L < 5:
         return
     T = b.get("orT", 0)
     if T <= now:
@@ -1876,7 +1883,7 @@ def orman_try(uid, b, now):
             with S.LOCK:
                 if (S.TOWN_AREA.get(uid) or ("",))[0] == "orman":
                     S.TOWN_AREA.pop(uid, None)
-        if b.get("vdg") or rng.random() > 0.004:
+        if b.get("vdg") or b.get("mdg") or rng.random() > 0.008:
             return
         with S.LOCK:
             en = S.orman_en(uid, now)[0]
@@ -2141,6 +2148,8 @@ def fill(t, a, bb, rng):
 
 def queue_solo(uid, b, t, at):
     rng = random.Random()
+    if b.get("gtag") and ("guild" in t or "lonca" in t):
+        return          # loncası olan bot lonca aramaz
     STATE["chatq"].append((at, uid, "dunya", fill(t, b, None, rng)))
 
 
@@ -2150,7 +2159,7 @@ def chat_plan(now, online):
         return
     h = ist_now().tm_hour
     night = h < 9
-    STATE["next_chat"] = now + (random.uniform(20, 40) if TEST_ON else random.uniform(25, 60) * 60 * (2.5 if night else 1))
+    STATE["next_chat"] = now + (random.uniform(20, 40) if TEST_ON else random.uniform(100, 260) * 60 * (2.5 if night else 1))   # çok nadir
     rng = random.Random()
     pool = [(uid, b) for uid, b in online if rng.random() < b.get("chat", 0.5)]
     if len(pool) < 2:
@@ -2193,6 +2202,8 @@ def chat_flush(now, botmap):
             continue
         if not S.q("SELECT 1 FROM users WHERE id = ? AND last_seen > ?", (uid, now - 90), one=True):
             continue  # çevrimdışı olduysa konuşmaz
+        if (not ai_ok or "?" in txt or QWORD_RE.search(txt)) and chat_seen(txt):
+            continue  # aynı soru/cümle daha önce yazılmış: tekrar etmez
         if b.get("lang", "en") != "tr":
             txt = botai.localize(txt, meta.get("lang") or "en")   # oyun terimleri botun oynadığı dilde (Kurt Zırhı → Wolf Armor)
         txt = botai.humanize(txt, b)                 # insan gibi: noktalama yok, küçük harf, ara sıra yazım hatası
@@ -2209,6 +2220,286 @@ def on_player_chat(u, ch, text):
     except Exception:
         traceback.print_exc()
 
+
+
+# ==================== 2. kuşak botlar (150 bot) ====================
+# Eski botlar bir kez silinir (gerçek oyunculara dokunulmaz); yerlerine 1–40. seviye arası 150 yeni bot gelir:
+# 10 Türkçe, 28'er Çince, Endonezce, İngilizce, Almanca, Portekizce nickli. Bazıları lonca kurar; her bot loncasında 6–15 bot olur.
+V2_KEY = "bot_v2"
+V2_BOTS = [["KaraKartal", "KaraKartal", "tr", "muhafiz", "a0f89010413eaebb95e992ea5965dcbe", "681944cd67c91c39e4940f2e8107c62693f6c3bdbc5eb5ad4843a169ce1df640"], ["Yigit34", "Yigit34", "tr", "mistik", "464474c333c5ae4e9bb93dae3246eaec", "14d67c4c557ea84e28fa57281151b65e74d0432728c3ff24790a0543821c68a7"], ["AsenaX", "AsenaX", "tr", "buyucu", "93acff22f16e30283e10a7a073cd13d2", "5bf6f570152e7b82e9b55ecb4318b5e247edd0241c7a3aa5ca33b1dbde680b7e"], ["DeliBalta", "DeliBalta", "tr", "ruhban", "0db104c9f89a676211e8ebeb7a9fe402", "79d08a7b9da62327502666f2320cc0b07f6727226198ef0f5283370328af508c"], ["Toprak61", "Toprak61", "tr", "binici", "ce33fd13584e248d2148c4664c645791", "42b41a2a89f3adf3fdaeeb93303b557f122c76c866ad9fd05123abac4685e8fe"], ["SessizOk", "SessizOk", "tr", "fedai", "4eb321bc97d55c98b7d49078ea76e7e0", "0b599ecdf78d5cba65c735062158bbe962da9edbfd2330ff796ee0df410e6668"], ["Efsane35", "Efsane35", "tr", "mistik", "37144a64f1b49e005cb3e46cc7590400", "7a6185413dc4aef631f298253083656b9fd030138df09fe15506468afb885603"], ["Kuzgun", "Kuzgun", "tr", "buyucu", "6dfe6516061526acb633a15d93cae840", "f991f9493500eab7a87afcf1a6b263b1603f26b65eb6c11de0309f6e48953888"], ["Alparslan06", "Alparslan06", "tr", "mistik", "19e6a4abbec7b2f47e060be69e7011d9", "680c7aa81b74c195d747c4764a9f0343e20d91984302fb35863ec050426670b6"], ["Bozok", "Bozok", "tr", "ruhban", "3c4c4a2d8fe5ae46115b1a288153db2e", "47ea7783bcc7fc43b8e8eaae8863ae0b9f7cba7be4a26f9c1f339bbcfd91eeb3"], ["龙之怒", "longzhinu", "zh", "akinci", "99efdcf367f3935ec2d3cdf6520c5660", "5799a17a20618880d4bb4ba7140c0e147ad13e63d96edc1d973b5aeb136788d9"], ["风云再起", "fengyun", "zh", "binici", "6b5cd0fbb790f3b5583d89a6859e7f38", "4e4b7434a379d7781085da94b17cfa7d415bfb04a3a6ed93e9362717992dfb7f"], ["剑舞苍穹", "jianwu", "zh", "fedai", "d15e9ed877e315e4ddf8fd88a0bbed37", "f8cc1d18b02eb78dda35285c5df53e47d7fdbba8fb072c1f049c6a589287ec65"], ["夜猫子", "yemaozi", "zh", "ruhban", "bcd07ea7f9ae2df9156efc4c160a6d56", "24f8fd6ce0f25f054275db58e23b8be2b4f455b041c05fd53106d7fa3fd28030"], ["战神归来", "zhanshen", "zh", "akinci", "0085039fdf2cbc8b6779a323f412392a", "9ad78a14e64a3534ecf00e6c4e7aaf9204f586caeedc46b9776b7da433c3321b"], ["天下无双", "tianxia", "zh", "mistik", "c68f3740d54cef3a7d429b36cf096663", "1f96d2baa5ad0a5901603337f1a2816542581a3467419f9e5f87009a1c1a7dda"], ["冷月无声", "lengyue", "zh", "muhafiz", "1e1328f6186e87a883a88549ab903b79", "a8123254aa627765405aaee5af58787156251a5efd8d50081a45c71d952507de"], ["一剑倾城", "yijian", "zh", "ruhban", "8c627e10384f9c39e4de3f33625117ad", "2c0c4fec4e5d89759bf8a1cbc52fc02b6c9b0bc8ed1e2f0fb9d453813b7c0055"], ["醉清风", "zuiqingfeng", "zh", "akinci", "b9794045c64299441a5ec8e1bb328b65", "f83bdf88c5829be23c7e25addb128c8e792e63ca26297e2a9d69a53cc3066920"], ["墨染青衣", "moran", "zh", "binici", "7fe2f3326684f1f8bc11d9169fdc808e", "4e077d9d80f32d7885591507dccc36ea7f3380055c418edc75875f9853914d0e"], ["小火龙", "xiaohuolong", "zh", "fedai", "a42dcfd129094be21c19163d65157647", "c478a8f52047b176cb9f8adb83c730b1532550533f0b731e89232f94b7130a31"], ["铁血丹心", "tiexue", "zh", "mistik", "e905a4d2cb8d6217cd9a59b325bb0e4e", "2cab367a9f0bf05771752bea678461e36ee85cebe145f18357f136a8b4a6ccfe"], ["孤狼行者", "gulang", "zh", "akinci", "ad89412253895b8c6ca761bfad04e867", "0285544c501f0742e74998e3a8869121c5a6fd53cad86187e4c5de01136cf7de"], ["霸王枪", "bawangqiang", "zh", "muhafiz", "e9f563c054f988ee8aed75f63d1dafa0", "5c17308e915aa2dcdff6396b94d2aa3970fdc14729b46e8f4bf39cf1a2ed7cba"], ["LiWei88", "LiWei88", "zh", "fedai", "446581964431694ae19995af423ce458", "e5cb925cdb38d6511c374c1bfc1b8967b2d8530f70f7b357481fc171f129197a"], ["ZhangHao", "ZhangHao", "zh", "akinci", "6721948f05c505f9771283217af1503f", "e4f1ad85111ab9799590cdd8f4651daa0ccb4139c1fbba0fb85b60c3c0c7f16c"], ["ChenLong", "ChenLong", "zh", "mistik", "63b4075f40f2803f54eed52d0525adb0", "3298ad3f106f2dfa231b4ab8e978f8d90201b3532c49edcb20b07c964d6cc53e"], ["WangLei7", "WangLei7", "zh", "muhafiz", "aaceeb77e5556e8c14b438247120ee11", "6c30acc81a790bf3b6994a4956bf7e8208688c48b29df8f971076916a7f6d4c0"], ["XiaoMing", "XiaoMing", "zh", "fedai", "a90bda5eb8efafbaaada36a424c2ecb9", "9b0bb836bd9caffcc66077336638acaba67e1640e3f6dede30aa9e555c2acbb9"], ["LiuYang", "LiuYang", "zh", "ruhban", "dfb9abcecf3f7b80e92bf143345c92ff", "2163dc4fd3b2d9d674c0643cd9f42fe79f9df72bb136afeea9762ae04fb6c53d"], ["HuangJun", "HuangJun", "zh", "buyucu", "a1f23b08f1720e25dfd7a93c8a20f384", "bb224ea5b0cde0788ec36f1bd37c5141e957380b67fd2f0d3ef3a7a1b37c76e9"], ["ZhouKai", "ZhouKai", "zh", "mistik", "ac59fc5020095bf3be7d866ecfa3119a", "a2d17e75b4fa76206be366d7b628cd7d2eb5fe1a5e665f5f9e17eded676ec0d1"], ["WuFeng", "WuFeng", "zh", "fedai", "0b3a2cbca9eaeb913af5166d7f2a2e5c", "c093c4ca9d4be77dbb3f70db9a6afd8de12696a60ac045b4c508d6ddb4e9a78f"], ["SunYue", "SunYue", "zh", "akinci", "23e3475b064334266af4a5d64ef8bd50", "bd435db5d6db8da6660c7abd29e8806a66443017ff657826eac534e3dc34bea7"], ["XuMing99", "XuMing99", "zh", "mistik", "8cb6e6f51aac88c12c50f51c9fe34d09", "34186c78de0ad7c19c95f1f8e43944dcc3ab42e3b04a3cf37d90c33aee1692e0"], ["GuoJie", "GuoJie", "zh", "buyucu", "3c3e2f1c00c4db0358fcb12b26857961", "a4223a5aa91d6e1afca938672d740fe8fe774d8e4d9855a2f540c3545e92a846"], ["LinFei", "LinFei", "zh", "muhafiz", "78aed2024f02c8423fd88264fb44f52b", "aa563e66884148f723e2dd857bb354020ef5520a44df8e30e636c443d30e7223"], ["MaChao", "MaChao", "zh", "binici", "607a82217ff8f572d276df27352db853", "cdcdbe342af3920d537fe2bf516991f82b57fbc48fa8753b1c1fc3d4e8889c32"], ["BudiGamer", "BudiGamer", "id", "akinci", "8875635396ac5cab5c01a1573a3fe5a7", "7623427e479db476961e369cc2e189168966174f77aca11bc7ddebbe0fb5ea57"], ["AgungX", "AgungX", "id", "fedai", "54cf1d6a46cb991ad115b5721c85c484", "aa8c397e03de183cf226eb95f37652950b26fdc02be8631bfe6452761abfe79c"], ["RizalPro", "RizalPro", "id", "mistik", "a5de43938ed7b0e9d6817113ca2608bc", "0a67c5bc4f3c9d4412cd6f6410724cd395b4a19998f0729b53410d6562759641"], ["DewiLestari", "DewiLestari", "id", "binici", "2669f82d469d02ca89de060db9c902dc", "03a2bb923ec1a68ac8bf31df9dcc556be4581b8397db7ef6d338c93d6794d053"], ["SitiNur", "SitiNur", "id", "mistik", "cea454f240141e99603e169f47b20d94", "a3f10cd5417a71123bbf3b6a0aa2a8ae8dad8acbd15f56c609693f504f7720e1"], ["RanggaSakti", "RanggaSakti", "id", "buyucu", "d0de59069e4d75379e8892a08790686d", "b37a95a9cb4df7d809c2f3025207bd5a2cf0ecdea1014973a706ccf5804cfe07"], ["Bayu88", "Bayu88", "id", "akinci", "49d88fc0e761f2c0ef0a34690e79761a", "27800cf9413a2565a43677cbda288881043bdfa1bd17b7b3443a6a5cdf2a1321"], ["FajarNugroho", "FajarNugroho", "id", "buyucu", "c92fa8b8efd75ae842a043e73b184fa2", "ee74355ba21b43a4d1b3358a7ab9b88e5bb2536a4f103a9a504924339360b631"], ["AriWibowo", "AriWibowo", "id", "ruhban", "6ae05be720e1de0caeaef70071bd66c1", "792412abca2af4a0b2abc329d445e64a29ff4dcae918aac7484b2860a3d63062"], ["Wahyu77", "Wahyu77", "id", "akinci", "583c68ef4a1854695df20b19195f2760", "9791b212917793d4e63b76e0719ac21efc6b70f72dd2dfd6b5bee35089727f98"], ["HendraK", "HendraK", "id", "buyucu", "dbeecf228ebe975ce6de0162c122a175", "df7a07d2b4aabbbfd4f79a80ba06902cdac5a4b54775f6bda1705591ba7bb345"], ["IqbalRamadhan", "IqbalRamadhan", "id", "akinci", "cd8dc0952e24e42ac6ae8ae2992f86ec", "26815704f7085edd8986ec4fa28046f051c3fd2c4b5743fe33428bb10f640178"], ["NabilaPutri", "NabilaPutri", "id", "mistik", "1fb59306fbdd9c6e4d91c42ee7269b90", "0db1ff60f37216e4ca52fd4f0d76a2e8820d830d64ed363f0ac0cec0f6630f60"], ["Tegar99", "Tegar99", "id", "muhafiz", "511702ce5c21f290cd942783a5937647", "07b4a83b9ef54a41fd599c264bd85a0381506865678c55f157653e05412a4b64"], ["GalihPro", "GalihPro", "id", "binici", "917c06866784fe12a9751a866dbd59ae", "a9b09de30dd3165bfc6ca3095129faf8ff8caeb7da4a9f79298dd08f245656df"], ["RakaJaya", "RakaJaya", "id", "ruhban", "a8b46f8e3607688d855d7dff89e85c82", "d1998fec10a14f75e37d8ecf511b160e8d80f1a9c67d0d6c3d12f05654439438"], ["Dimas23", "Dimas23", "id", "binici", "6ba9f9aaa43e8b024d0b38f4ec6cd44b", "224a3bbf548d94f86e59168628f197534b487b80b35f15d1b47e9705feb2ef73"], ["YudhaPerkasa", "YudhaPerkasa", "id", "binici", "1dee0aedf93c8d09ea8288caab2d9c2d", "d4a4b8707bab3cde800328159ed1e3c91fcaa85ed697eadaf0ab2f1b96cad515"], ["SatriaBaja", "SatriaBaja", "id", "mistik", "d2642f6d708896e482b00b096f34f4ce", "755224b618438b8b8246c27671138b2f0130c06f725003e3343a63a47b307048"], ["Garuda99", "Garuda99", "id", "akinci", "8275b55186d5b9610bbd86dabdd643fa", "a263a42955dea87550492beb37da89b6f3f26d0be3a09a9bcbfc6eb8f25e4c97"], ["MacanTutul", "MacanTutul", "id", "mistik", "90dc374be6f58dbae267c19002639d07", "10d55cef4cabd07f564d4e9e32bf909e243ef68355f5ad5a004afbe698eff83f"], ["Kancil", "Kancil", "id", "fedai", "0f01e1a50f18289f59937856668ae1e0", "713925957ba54f328f306763dbb9e70aa2599d928032e9a1554f26a4d967eb50"], ["Cendana", "Cendana", "id", "mistik", "2d6359a30c3d3cda078818797a8010e4", "249f6986a9c375d2b4e175e390518bb48a9d29d1c3db6671f7f214495500968e"], ["WiraSakti", "WiraSakti", "id", "akinci", "c803a87e7c34237817037a2ec24a38c9", "0d639273ec8888a189859dae969759bcb7cd8efe1489cb79fbe019a143bc5e36"], ["BimaSena", "BimaSena", "id", "buyucu", "2c02e02f2eb827b966bf1b17a0c41f38", "0dcff17455a6bb24873e3bc08fa4267e978a465d1c174fd30e8f87d9da8d5ccc"], ["Arjuna77", "Arjuna77", "id", "akinci", "af5776bd9a199cf8e6c9123b5655061f", "ee604ecbbb840370804a7b1908e7b5dd3e927b5f8459cd817ebc1b5e3e7337c1"], ["NagaHitam", "NagaHitam", "id", "muhafiz", "2f9c60d1dfb7305d98d8d4624aee5780", "68613c8e9d0117dfb8a773827094e9145b72afe969cbb646bbcef7e3d6b13e09"], ["ElangJawa", "ElangJawa", "id", "ruhban", "a284233c9da58aa43476017fb24356a1", "0d99909a9efaf45a212b8b234044fb57d8d18dfadcb272078fb8c457cb9bb00c"], ["DarkKnight77", "DarkKnight77", "en", "fedai", "8819abb5c2c8b3a72ee807f7550ba8e0", "1c1b6accbc37f49ff4e3e8663ba7880aada8267abc4f6612f396fc964a3d58c2"], ["ShadowHunter", "ShadowHunter", "en", "mistik", "49b09a6739787155dd7818ef3fa9b584", "83ff900ffcf1b383b291421068d07690a4c06284332a9072bd8f6e2c59aa804b"], ["IronFist", "IronFist", "en", "buyucu", "24de0192ca2c90feb7ba4160cbf9cca8", "17c7c4eada7d51136d37b18afed65fab3eeef41c6bb9d8b3e4aef065f6463cf8"], ["NightRaven", "NightRaven", "en", "buyucu", "03b70a6ddbac16f44fa32668f93e2147", "e4731f47268b86fdefda60050dce032d60e38ccf6ec3c9029e79695e9cf70cda"], ["StormBringer", "StormBringer", "en", "ruhban", "ca31667c1a6e82456658554684b7107e", "90c53375d1dece17c9666d71b9173f4e7291a8622bb9848455a3c30ab7f7a03f"], ["FrostWolf", "FrostWolf", "en", "ruhban", "5c009f96fafc0131f374f8083205b0ca", "7c3768dc856b28f519f83f6aa12ef7b0df6ad937c8bf15ba81e45d479b0f0725"], ["BlazeRunner", "BlazeRunner", "en", "binici", "6d9e174ea6b9361bf79b9e61d3bcaae6", "282fd54394111e2a11be789d9d32a188493a2d5d8d29a3524bf529b6211acb37"], ["SilverArrow", "SilverArrow", "en", "akinci", "ae201bdf467db449b6de7e9e7675c017", "0c58df2d4938b1588edbea5b0f7573567444abeb119a25de688f125e0d9c760a"], ["ColdSteel", "ColdSteel", "en", "mistik", "cc0e571a4eb878390e3ff4000466321e", "95257a1102320166c7b537341ae8878ac140b28f392587b9d39d0128a01fb710"], ["MoonShade", "MoonShade", "en", "akinci", "790e2f17f048f3d83cfcd6d6ea754fb8", "583b79db7ea1ae67977a1da518b03c4874ec92a3cb827a9dc7cdda9b30ba7608"], ["VoidWalker", "VoidWalker", "en", "mistik", "a1520a5288a93f0283c2eab9ce711401", "ca5086fd6e9f61a4ec31f87ff7e561de7c6d623715e1fae06912c0423de5ae12"], ["Thornwood", "Thornwood", "en", "muhafiz", "278835e4bd8e528e64089f50860337f6", "490071d83d74ea323c9da4a5f2df64c4fcee3b17572763bc7db5a5a4edb7ab40"], ["RedFalcon", "RedFalcon", "en", "fedai", "e403b07089d57137c556c92ca3f6a489", "8ee0e2683d11e9803e23c1757e82fe9b03ef3fb6e4477e21c344b9fafae7d89c"], ["GrimReaperX", "GrimReaperX", "en", "mistik", "bb6cb71a81103e02df6738c883046c29", "2c186ea79ad412b21040ac2dab1a2867d64f4fa92471ecc03eef745ffbf51440"], ["CrimsonTide", "CrimsonTide", "en", "buyucu", "84e934a076428751061080af62d13ea6", "da7239205c65569de2b59fac80b47e49ec5b20d0438873f19b1881ed66858478"], ["Ashborn", "Ashborn", "en", "muhafiz", "57a51e3abe68e49ca4c01adfc784cabd", "8a85e4faa8e543cb6c5cc8b4ddb7b9d70839f5b9f0d93367ba5e85dc76c835d4"], ["EmberFox", "EmberFox", "en", "binici", "1d7776244f4fa47bdc995f6e476986c9", "54b31f6c6f938f96c94c5cb7e53915286cb186a81d3353d50e8a5b7d8c04f9cf"], ["HollowPoint", "HollowPoint", "en", "buyucu", "c804e160620cf9c71a8d054b3e1c2763", "fa2323e00798f4ea27a4d51abfa8da4f2129a33fa1a36ce68fef246f253cdf2b"], ["WildCard", "WildCard", "en", "buyucu", "37c94892ced7261065ccaf9ec520df0e", "2a663da9f202bf7f44ef8cd21b6b734087df1ce4849438b1e67677f85b7c3989"], ["NomadKing", "NomadKing", "en", "akinci", "a88aa6273a6adf0b7f3100b845c715b3", "9c4ca73417afcaea98bfdaf5dfdb62971b3d7a7331e7825095385746a997fd54"], ["Kodiak", "Kodiak", "en", "muhafiz", "d90477137ae7e269134aa47488f8e1cd", "8029c5dc0a1069c19e5453a29d2bfb21180ef81c6420089bf9e8a0851154393e"], ["VortexX", "VortexX", "en", "buyucu", "4a5fdccd0c5fa47dd067de90251f66cf", "1a9ea0079ee9b30aea9165707241419d8bfec2e53114da4d0d8d28acccc90c3c"], ["PhantomOne", "PhantomOne", "en", "binici", "970bfd45f6be080630fe7cdd2fe6be99", "162ec32210b8e7948566e9316b25a8314b34414ef53e38f3bf227f750c852df0"], ["Sentinel", "Sentinel", "en", "buyucu", "f6610115a61a2df76c22873123748503", "986a7c5be650425c137170ed461fece0274076ef4c10c8af58429f65411ac26b"], ["Wraith", "Wraith", "en", "akinci", "0342ea61235d81562bd9256d9c4ff7eb", "5708beb61c1df19a563d27656c3e675f52b58540e16849359b9c1deb74c2a6ab"], ["JakeMiller", "JakeMiller", "en", "buyucu", "a5eb405497666f1f32048525c2c0d9c0", "0da9b5a7ddc713b8ad09aead813947cbce4269dd8624cce1a874b1d97c9421ad"], ["EmilyStone", "EmilyStone", "en", "ruhban", "cec058b068eb0e084e32054b8702d1b5", "d497c5ddefa81df12f5cc41efc1b072d402f9b58c239a2aa39ca13c28435e82b"], ["TomHarris", "TomHarris", "en", "muhafiz", "770902115fca92d2e25cfff1c374fd66", "47155d2953c8fe7415d9c92d53be6f3107aaa472da71ed346d86c41ffefb0a9d"], ["Drachenblut", "Drachenblut", "de", "mistik", "a2524b72f795c2e114507ad535aa80e2", "1d8f2dc9acaeeaa0166ad23b56e64e82eec6a5076aa8045346a2a4e50c12ee6b"], ["Eisenfaust", "Eisenfaust", "de", "buyucu", "cdefe5af52d13bf5a9dce4865457bd67", "cc2ac890c9bc0c5a3f61ca12c2b07bcb29fbff53afef0ebc0a92c73d96a7777e"], ["Schattenwolf", "Schattenwolf", "de", "muhafiz", "78539bafd547bfb737af524217441600", "a77f0895f86a1f15c2d5e7565ee3be8c707b02e11fb633fceddf503cbd8daf72"], ["Sturmwind", "Sturmwind", "de", "ruhban", "7bdeeabe7d1363163b2874b0e72ea62c", "4ed9b445e54bbe694f84ffa6861d4f13bf310a37ef974211b599e514e011f2d9"], ["Kriegsherr", "Kriegsherr", "de", "muhafiz", "51969bab9a6adeeb16c644784c9d2f7b", "1e362c5dbcc054048a06a58924ae6465a210c842eb87f2a9d803c131ddb3b4a5"], ["Waldlaeufer", "Waldlaeufer", "de", "fedai", "05cb2bfb30fd8ffcc947193237441c90", "1b4fc629622f47c2afe92458b09b5243f95de5c5287440a1bf6d369fa8a666ec"], ["Nebelkraehe", "Nebelkraehe", "de", "mistik", "7d2a57abeede6891952a2b4eecd304cb", "1805410f653d2a1d31c156088793ef5dd5fd8dafa93db258f7da62f2e00887aa"], ["Grimmbart", "Grimmbart", "de", "mistik", "44ae6126c7d8aca89cbaa7eeb5901d01", "debdcefa4a5c2f0a6c703817f9574b88cfbe380b8d130cfc3f54989f0ff13ccf"], ["FelixK", "FelixK", "de", "fedai", "186dcced5f4f6be141be28b91c7e5f14", "56278e50e37fff8f9eb68ae78943d3dc865e5f66c9750d2b8bfaea4b93d890f2"], ["Moritz94", "Moritz94", "de", "binici", "0166090516708497dbb9ce3e8fe85037", "10b8194e933e1f50eaa4dee6d693154f8689bb688546ae561c7eb97aacf82b73"], ["JanniK", "JanniK", "de", "mistik", "eeb1948c61572b32d1b4d1ddb577a7ec", "31bf3fce82879605082e28e238426449648a6c3f247a83ce1acae7fd543c27a2"], ["TobiasW", "TobiasW", "de", "fedai", "f8ec72f9f41f38800421f2984273f215", "7c20ef889d7e553f961fb9d94b88eab0b3417e4ed28df3cd91e679c014fbd26c"], ["Kevin1337", "Kevin1337", "de", "binici", "b0cd688bb36b358b6985b0c7c579f290", "cfd4b05472e895ff326583fa69a420aa596c4ddf472e79adf2561b1323cbd011"], ["NiklasS", "NiklasS", "de", "muhafiz", "d004eb30112d222d5028d09af72959b3", "c95acd05f9f8eff1bd28abd5ebde4a866ba0cccd0e4f1533aefdd2eccf0942a2"], ["Fuchsjagd", "Fuchsjagd", "de", "binici", "139eb27bf36b14c8c3bcca8a12521428", "0bd4c6ccd4c5695c619dfefe9eb69b0c67023194264238c3f9119ac38ae1cacd"], ["Rabenherz", "Rabenherz", "de", "mistik", "cd76b32597b8cea01c3c01c670afb419", "a8155f7684077a16061661eb3d2e50ece8b8f106d05e227b1d8fd937c1738111"], ["Donnerkeil", "Donnerkeil", "de", "mistik", "dfec8e9b9b97dcd2014317e15888fb95", "93256752e0b233a72986b0aff863b8cec2ec42cc17bd67e8a73c6f5d10d93c36"], ["Silberpfeil", "Silberpfeil", "de", "mistik", "9707fc56d659654b479ce2b96a1d4be5", "14ea2fcb7bb8a47b1a18f4acec2c4a89f83897854667243a06ea9a7fa3c4bce0"], ["Bergkoenig", "Bergkoenig", "de", "mistik", "6fc2bb5f32b6e4171dec81af12da557b", "a93585faf8b48079952a1eb2db9f19e82c0eb29845d2cdf0a78ce50bd8a26e92"], ["Klingenmeister", "Klingenmeister", "de", "muhafiz", "aa4ffd27d2a77d03b0309dac2bffc496", "2b038c5e4394cb2d9942187d7fda2eabec76ac67025b45a316f90f407671de0c"], ["Nordwind", "Nordwind", "de", "mistik", "4d90c229b3451e7f6ad50f5caba8aeed", "7ac1df7b2c8bae2eb60a5d9843adaf6d59f4e38a5ff686f9cec0b29511b3f24f"], ["Frostbart", "Frostbart", "de", "akinci", "c518bfe01c77237afd1ef8aca0cbec17", "22e008b2a407f77eb0faa99e9531542969608e4df667274e6e5d83372fce2d30"], ["Wolfsheim", "Wolfsheim", "de", "ruhban", "66576b25a97feb7af5245d71ff6ab0b9", "f69a618572f5109c0eda5ba48ceec0278dec8aa4febb2c9ed88e614864d823d8"], ["Steinbrecher", "Steinbrecher", "de", "akinci", "8a1b880c2df194a3f124592d517f9ac7", "1795f6989307d6ffd726102ad0415a5e2ab20d51a2cb83e13c0c4d3e2dd6fa74"], ["Ritterlich", "Ritterlich", "de", "buyucu", "da5724054793f8243aa4ed5030b407d0", "6f6a9b8a40ec61f611b2318e13fdd2c2bd58b2ee39a405d21f95f5b6cc4be725"], ["Morgenstern", "Morgenstern", "de", "ruhban", "8573bf0b543531763fa82f362d50edbd", "082bab1b4f71829b141eceec2df91705914e2b1beaa0145f6dc6dd3524c86ab5"], ["Feuerkralle", "Feuerkralle", "de", "akinci", "78701a374ac01e71e11d35dc29460d63", "dbd3500b520dc8916e615571052a848569555a91ff87c5ca93ecc921ae620384"], ["LisaMaus", "LisaMaus", "de", "mistik", "e582d92258eda789f3953cccf11e799c", "422dd0fba3436d3e5a57210c0e2545397f3675e1a1133bc51cc68e8ec82c3838"], ["Guerreiro", "Guerreiro", "pt", "fedai", "eb23e13850ac4700f2d74d83053b769d", "a0319ada9f982e9463cc1352902c592943a7a9176bef15ae66f758d78b87d8a8"], ["Cangaceiro", "Cangaceiro", "pt", "akinci", "437935ebc26ba63320250548fb661a77", "1f195d84bde83903c28a57547169eba35df4a526ae4c9f5d3d3851d56e6a554a"], ["LoboSolitario", "LoboSolitario", "pt", "binici", "657fe215a558e8250c9cf4621695663d", "0aad0fb654ed995799312289531f64b115b4c2d238b59220bcc98558f5de48bb"], ["Bruxo", "Bruxo", "pt", "mistik", "66ae3538af7cacc6dbda86fd984f5825", "324927716f7d64177e9305316c952b92cddcde9e4c34dac0036550850b8cb0eb"], ["Sombrio", "Sombrio", "pt", "binici", "e0992f34a0f5b3e61342bcdd3d9391b3", "7b87c21cc4f3c7918ff884b9fc20d590caaa209d8bf822a43acb2432e357cc67"], ["Brabo", "Brabo", "pt", "fedai", "37d72ea59ee09250d2d59b39ef0261bf", "e2189c588cbd735c9da1e653e2a2c4e14657cd40b1257ce54c3590b4562c576c"], ["Craque10", "Craque10", "pt", "mistik", "8ec7c212bc7eee8a24c63e3596c97119", "d426345ed068fd229199b9320a75562806a6f0978bfc1e27e0b7ddc5385f06fc"], ["MestreBR", "MestreBR", "pt", "muhafiz", "2259d1e6d0d93277cfdada015e8b81c4", "2eec0cebac62286568b7e6e7217c219fb2728ac67c5b7239cb102d08701f6056"], ["Pistoleiro", "Pistoleiro", "pt", "binici", "12775c5ae82d3d3b73518e21ccd449ae", "47f484d3cd290dfd496d5763ac9f738a02a475bea74cf5ecb8e60d46afb2e4ea"], ["Furacao", "Furacao", "pt", "fedai", "8f7b8bad868a08beabc15fa34b316269", "46f3b50c83b08fcc8f53493ab47b40838e23963553a01db06983382fb1a68f64"], ["Trovao", "Trovao", "pt", "muhafiz", "a06c2ef0a5315017fa89b8c256ebd087", "d5f2913891ae12d5ccce960f20a6c7f79f38e67ff6f5ececc6a905791e1fc567"], ["Gaviao", "Gaviao", "pt", "fedai", "fd0f34a95e6ab8a50b07f30f0b83e78f", "5e2a160928d37eba7012b7dc80da2c03b263a62c20c0f43d62cc0d1504df47c2"], ["JaguarBR", "JaguarBR", "pt", "mistik", "dae598adf92c4c748c8f10c7e0d711b5", "9e39bbd6e25f761a36df14d302ea9c57d54009cdbcc42e5156ad7c5df3c80556"], ["Capoeira", "Capoeira", "pt", "binici", "8b6e30a77184a5f3d7448891c8a2091b", "88ae78c9a0e57c1c81f27cd94d11279bacf2952bc8a0bb713dadffde6606dcdc"], ["Malandro", "Malandro", "pt", "ruhban", "8d187f0980f75e6dde56d847272fb420", "1eea5d9d590e564a06b6883c652f7c1802840a795c4c23425569905234157c0e"], ["Sertanejo", "Sertanejo", "pt", "akinci", "2ed0761c027a6ccf5f6a586895d342e0", "091fa2cf364a9064ed58a6b9699e190213c7b0236878c87cf87f3fbd9b106c37"], ["Vaqueiro", "Vaqueiro", "pt", "fedai", "a3991fc09265bd668ba0d8a944f57a05", "2b92f122402627b6e1f32e50cba640f5d51f928e9ee4a962ecc232648d64ab1b"], ["PirataBR", "PirataBR", "pt", "akinci", "75113b721190e72bde892f5e0eff5a1e", "e2511661135bee7ebb6eb0693281d1968e6a6cac13812d310608d78272ff1065"], ["Valente", "Valente", "pt", "muhafiz", "f962065f9557434d2abe99d5b4f3ec91", "4d7a49c90e52cc2ec460b752418526f2d6ed91f3c9fc783343a10af1f959b741"], ["Tubarao", "Tubarao", "pt", "mistik", "dea5ffb60255c52067c3718ff30c14c8", "a5c8f6acc6a9cd52f117c2091cafb801d8325d636a14478bb89f954ec076b4ec"], ["FenixBR", "FenixBR", "pt", "akinci", "28d8506a8b51dd321583cf840f83f2a5", "384316f7aa3ca997e926e9c9419cb24d924fa219fdf6288f84129bec29037658"], ["CorvoNegro", "CorvoNegro", "pt", "fedai", "41a0f234a10ec5b41e95fa2448d17020", "8e2cdde07ad66f29c2eefdcd6a7469b065b78fd1a6645e3c0458cc221324691f"], ["RaioBR", "RaioBR", "pt", "akinci", "c94bca5b9a541b52919c67b9925a7259", "b84acca7dcb3d2d0591129477430b3c08ae3730d510988feb52a8c8fd2551c74"], ["Brutus", "Brutus", "pt", "fedai", "8ea1d70ba076f7336bb0d9f626c13923", "3963c247a8323d3a88747a10603830b9667d3f745cdeaabca15d6056e1dce692"], ["Muralha", "Muralha", "pt", "binici", "ea0b1439eca17750651fa37dab9cbd72", "af62375f24fdde2fdda13fa8c3500357df3a249c418e10b007281fe3c9513be5"], ["JuliaRibeiro", "JuliaRibeiro", "pt", "ruhban", "ce9a7b7bae758b2413ae7ee77a634806", "049565dd5e7675bc2aa462f410c8365506894e1a264b58d56c53c2d6f53863e6"], ["ThiagoGamer", "ThiagoGamer", "pt", "buyucu", "4339ba6a2a08a866501535305d5bd084", "c4ba123b45fab8ae0b9fdabe0a087351dcff36b0aac275df2ba7f8fd070f7174"], ["Rafinha", "Rafinha", "pt", "mistik", "07b1bae2dadd08e4bfd266574e64052e", "bd3a16a8980365fd48967b6dfd49b5e9f1e50da7dfbfacf4871ea80c11f63131"]]
+V2_GUILDS = [("zh", "龙腾天下", "LTTX", "ejder"), ("id", "Garuda Nusantara", "GRD", "kartal"), ("en", "Iron Legion", "IRL", "kilic"),
+             ("de", "Eiserne Krone", "EKR", "kurt"), ("pt", "Lobos do Sul", "LDS", "aslan"), ("tr", "Kayı Obası", "KAYI", "hilal"),
+             (None, "Night Watchers", "NWT", "kurukafa")]
+V2_KV = ("bot", "grant", "mclaim", "oen", "sikke", "osand", "okes", "oceza", "obotpk", "msp", "mshak", "mhak", "kostum", "ruhann")
+
+
+def v2_purge(old):
+    """Eski bot hesaplarını ve yalnızca onlara ait kayıtları siler. Gerçek oyuncunun teklifi postayla geri döner,
+    içinde gerçek oyuncu olan loncalar korunur (başkan bot ise en kıdemli gerçek üye başkan olur)."""
+    ids = sorted({int(x) for x in old})
+    if not ids:
+        return 0
+    ph = ",".join("?" * len(ids))
+    for r in S.q(f"SELECT * FROM orders WHERE status = 'aktif' AND buyer_id IN ({ph})", tuple(ids)):
+        try:
+            S._order_close(r, "iptal")
+        except Exception:
+            traceback.print_exc()
+    with S.LOCK:
+        db = S.db
+        gids = [r["guild_id"] for r in db.execute(f"SELECT DISTINCT guild_id FROM gmembers WHERE user_id IN ({ph})", ids).fetchall()]
+        for gid in gids:
+            rest = db.execute(f"SELECT user_id, role FROM gmembers WHERE guild_id = ? AND user_id NOT IN ({ph}) ORDER BY CASE role WHEN 'baskan' THEN 0 WHEN 'yetkili' THEN 1 ELSE 2 END, contrib DESC, joined",
+                              (gid, *ids)).fetchall()
+            if not rest:
+                for sql, a in (("DELETE FROM raid_regs WHERE raid_id IN (SELECT id FROM raids WHERE guild_id = ?)", (gid,)), ("DELETE FROM raids WHERE guild_id = ?", (gid,)),
+                               ("DELETE FROM gwreg WHERE guild_id = ?", (gid,)), ("DELETE FROM gwmem WHERE guild_id = ?", (gid,)),
+                               ("UPDATE gwar SET status = 'iptal' WHERE status = 'savas' AND (ga = ? OR gb = ?)", (gid, gid)), ("DELETE FROM guilds WHERE id = ?", (gid,))):
+                    try:
+                        db.execute(sql, a)
+                    except Exception:
+                        pass
+            elif not any(r["role"] == "baskan" for r in rest):
+                db.execute("UPDATE gmembers SET role = 'baskan' WHERE user_id = ?", (rest[0]["user_id"],))
+        for sql, n in ((f"DELETE FROM gmembers WHERE user_id IN ({ph})", 1), (f"DELETE FROM market WHERE status = 'aktif' AND seller_id IN ({ph})", 1),
+                       (f"UPDATE order_offers SET status = 'iade' WHERE status = 'bekliyor' AND seller_id IN ({ph})", 1),
+                       (f"DELETE FROM raid_regs WHERE user_id IN ({ph})", 1), (f"DELETE FROM wb_reg WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM dg_queue WHERE user_id IN ({ph})", 1), (f"DELETE FROM dg_daily WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM tourn_reg WHERE user_id IN ({ph})", 1), (f"DELETE FROM kw_cand WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM kw_vote WHERE user_id IN ({ph}) OR cand IN ({ph})", 2), (f"DELETE FROM kw_reg WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM gwmem WHERE user_id IN ({ph})", 1), (f"DELETE FROM gwp WHERE user_id IN ({ph})", 1), (f"DELETE FROM gdon WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM sessions WHERE user_id IN ({ph})", 1), (f"DELETE FROM saves WHERE user_id IN ({ph})", 1), (f"DELETE FROM mail WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM flags WHERE user_id IN ({ph})", 1), (f"DELETE FROM slog WHERE user_id IN ({ph})", 1), (f"DELETE FROM sanc WHERE user_id IN ({ph})", 1),
+                       (f"DELETE FROM dm WHERE a IN ({ph}) OR b IN ({ph})", 2),
+                       (f"DELETE FROM yagma WHERE kid IN (SELECT id FROM kervan WHERE uid IN ({ph}))", 1), (f"DELETE FROM kervan WHERE uid IN ({ph})", 1),
+                       (f"DELETE FROM users WHERE id IN ({ph})", 1)):
+            try:
+                db.execute(sql, tuple(ids) * n)
+            except Exception:
+                pass      # tablo bu sürümde yoksa geç
+        keys = ["%s:%d" % (p, uid) for uid in ids for p in V2_KV]
+        for i in range(0, len(keys), 400):
+            part = keys[i:i + 400]
+            db.execute(f"DELETE FROM kv WHERE k IN ({','.join('?' * len(part))})", part)
+        db.commit()
+        for uid in ids:
+            S.TOWN_AREA.pop(uid, None)
+            S.TOWN_BZ.pop(uid, None)
+    TOK.clear()
+    return len(ids)
+
+
+def v2_new_bot(i, row, now, rng):
+    nick, login, lang, cls, salt, ph = row
+    L = rng.uniform(1, 40.99)
+    Li = int(L)
+    b = {"n": nick, "id0": "v2:" + login, "lang": lang, "c": cls, "kd": ["lejyon", "bozkir", "ejder"][i % 3], "lv": L,
+         "gear": round(rng.uniform(0.9, 1.15), 3), "chat": round(rng.uniform(0.08, 0.4), 2), "guildy": rng.random() < 0.35,
+         "pet": egg_pick(RAR_PET, rng)[0] if Li >= 5 and rng.random() < 0.8 else "kirkurt", "mt": egg_pick(RAR_MT, rng)[0] if rng.random() < Li / 45 else "",
+         "cos": rng.random() < 0.2, "arena": max(900, int(950 + Li * 12 + rng.randint(-80, 120))), "seed": rng.randint(1, 10 ** 9),
+         "plus": {s_: rng.randint(0, max(0, Li // 6)) for s_ in SLOTS}, "gems": rng.randint(40, 300 + Li * 15), "onur": Li * rng.randint(0, 12),
+         "tk": 5, "rel": True, "v2": 1}
+    b["pets"] = [b["pet"]] if b["pet"] else []
+    created = now - rng.uniform(0.5, 2 + Li * 0.9) * 86400
+    with S.LOCK:
+        cur = S.db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (nick, login, ph, salt, created, created))
+        S.db.commit()
+        uid = cur.lastrowid
+    bot_put(uid, b)
+    refresh_bot(uid, b, now)
+    with S.LOCK:          # yetenekler: oyuncular gibi kitapla öğrenilir ((seviye - 1) / 3 kitap)
+        st = load_state(uid)
+        st["sk"] = {"lv": {}, "eq": []}
+        st["skKitap"] = 1
+        st.setdefault("mats", {})["kt_" + cls] = max(0, Li - 1) // 3
+        store_state(uid, st, now)
+    refresh_bot(uid, b, now)
+    bot_put(uid, b)
+    return uid
+
+
+def v2_create(now):
+    rng = random.Random()
+    ids = bot_ids()
+    known = {(bot_get(u) or {}).get("id0") for u in ids}
+    for i, row in enumerate(V2_BOTS):
+        if "v2:" + row[1] in known:
+            continue
+        if taken(row[0]) or S.q("SELECT 1 FROM users WHERE login = ? COLLATE NOCASE", (row[1],), one=True):
+            continue     # bu adı gerçek bir oyuncu almış: o bot atlanır
+        try:
+            uid = v2_new_bot(i, row, now, rng)
+        except Exception:
+            traceback.print_exc()
+            continue
+        ids.append(uid)
+        S.kv_set("bots", ids)
+    return ids
+
+
+def v2_guilds(ids, now):
+    """Bot loncaları: kurucu başkan + 6–15 arası üye (önce kendi dilinden botlar)."""
+    rng = random.Random()
+    plan = S.kv_get("v2g") or {}
+    free = {}
+    for uid in ids:
+        b = bot_get(uid) or {}
+        if not S.q("SELECT 1 FROM gmembers WHERE user_id = ?", (uid,), one=True):
+            free.setdefault(b.get("lang"), []).append(uid)
+    for lang, gname, gtag, em in V2_GUILDS:
+        if any(p.get("tag0") == gtag for p in plan.values()):
+            continue
+        pool = list(free.get(lang, [])) if lang else [u for l in free.values() for u in l]
+        rng.shuffle(pool)
+        size = rng.randint(6, 15)
+        if len(pool) < 6:
+            continue
+        mem = pool[:size]
+        lead = max(mem, key=lambda u: (bot_get(u) or {}).get("lv", 0))
+        nm, tg = gname, gtag
+        for k in range(2, 9):
+            if not S.q("SELECT 1 FROM guilds WHERE name = ? OR tag = ?", (nm, tg), one=True):
+                break
+            nm, tg = f"{gname} {k}", f"{gtag[:3]}{k}"
+        with S.LOCK:
+            cur = S.db.execute("INSERT INTO guilds (name, tag, xp, b, created, em) VALUES (?, ?, ?, '{}', ?, ?)", (nm, tg, rng.randint(0, 2500), now - rng.uniform(1, 20) * 86400, em))
+            gid = cur.lastrowid
+            for j, uid in enumerate(sorted(mem, key=lambda u: u != lead)):
+                role = "baskan" if uid == lead else "yetkili" if j <= 2 else "uye"
+                S.db.execute("INSERT OR IGNORE INTO gmembers (user_id, guild_id, role, contrib, joined) VALUES (?, ?, ?, ?, ?)",
+                             (uid, gid, role, rng.randint(0, 400), now - rng.uniform(0.2, 15) * 86400))
+            S.db.commit()
+        for uid in mem:
+            for l in free.values():
+                if uid in l:
+                    l.remove(uid)
+            b = bot_get(uid)
+            if b:
+                b["gtag"], b["guildy"] = tg, False
+                if uid == lead:
+                    b["lead"] = True
+                refresh_bot(uid, b, now)
+                bot_put(uid, b)
+        plan[str(gid)] = {"tag0": gtag, "lang": lang, "n": size, "lead": lead}
+        S.kv_set("v2g", plan)
+
+
+def v2_guild_maint(now):
+    """Bot loncalarında üye sayısı 6'nın altına (ya da hedefin altına) düşerse loncasız botlar katılır."""
+    plan = S.kv_get("v2g") or {}
+    ids = active_ids()
+    for gid_s, p in plan.items():
+        gid = int(gid_s)
+        if not S.q("SELECT 1 FROM guilds WHERE id = ?", (gid,), one=True):
+            continue
+        n = S.q("SELECT COUNT(*) n FROM gmembers WHERE guild_id = ?", (gid,), one=True)["n"]
+        want = max(6, int(p.get("n", 6)))
+        if n >= want:
+            continue
+        cand = [u for u in ids if not S.q("SELECT 1 FROM gmembers WHERE user_id = ?", (u,), one=True)]
+        cand.sort(key=lambda u: (0 if (bot_get(u) or {}).get("lang") == p.get("lang") else 1, random.random()))
+        g = S.q("SELECT tag FROM guilds WHERE id = ?", (gid,), one=True)
+        for uid in cand[:want - n]:
+            if api(uid, "POST", "/api/guild/join", {"id": gid}) is not None:
+                b = bot_get(uid)
+                if b:
+                    b["gtag"], b["dirty"] = g["tag"], True
+                    bot_put(uid, b)
+
+
+def v2_setup():
+    now = time.time()
+    old = [u for u in bot_ids() if not (bot_get(u) or {}).get("v2")]
+    n_del = v2_purge(old)
+    S.kv_set("bots", [u for u in bot_ids() if u not in set(old)])
+    S.kv_set("bot_on", {})
+    ON.clear()
+    REST.clear()
+    ON_LOADED[0] = False
+    print(f"[bot] eski botlar silindi: {n_del}", flush=True)
+    ids = v2_create(now)
+    v2_guilds(ids, now)
+    S.kv_set("bot_rel", {"start": now, "order": [], "t": [], "n": 0})
+    for k in ("bot_rel_hepsi", "bot_rel_hepsi2", "bot_mig:slp", "bot_mig:lv15", "bot_mig:kitap1", "bot_mig:pz1"):
+        S.kv_set(k, 1)
+    S.kv_set(V2_KEY, {"ts": now, "silinen": n_del, "yeni": len(ids)})
+    print(f"[bot] 2. kuşak: {len(ids)} yeni bot oyunda", flush=True)
+    return ids
+
+
+def v2_ensure():
+    if not S.kv_get(V2_KEY):
+        return v2_setup()
+    ids = v2_create(time.time())          # adı sonradan boşalan ya da eksik kalan bot varsa eklenir
+    S.kv_set("bots", ids)
+    return ids
+
+
+# ---------- Kristal Madeni (botlar) ----------
+def maden_try(uid, b, now):
+    """Kazma hakkı oldukça boş bir kristali kazar (60 sn), bitince Kristal Özü'nü kendi kaydına ekler."""
+    rng = random.Random()
+    g = b.get("mdg")
+    if g:
+        with S.LOCK:
+            S.TOWN_AREA[uid] = ("maden", 0, now)
+        if now - g["t"] >= S.MADEN_SURE + 1:
+            r = api(uid, "POST", "/api/maden/bitir", {"id": g["id"]})
+            b.pop("mdg", None)
+            if r and r.get("rew"):
+                with S.LOCK:
+                    st = load_state(uid)
+                    mats = st.setdefault("mats", {})
+                    for k, n in r["rew"].items():
+                        mats[k] = int(mats.get(k, 0)) + int(n)
+                    store_state(uid, st, now)
+            b["mdn"] = now + rng.uniform(15, 90)
+        return
+    if b.get("vdg") or b.get("orT", 0) > now or now < b.get("mdn", 0):
+        return
+    if rng.random() < 0.6:                 # her fırsatta değil: arada başka işler de yapar
+        b["mdn"] = now + rng.uniform(60, 400)
+        return
+    v = api(uid, "GET", "/api/maden")
+    if v and v.get("hak", 0) >= 1:
+        free = [n for n in v.get("nodes") or [] if n["s"] < 2 and not n.get("by")]
+        if free:
+            n = rng.choice(free)
+            if api(uid, "POST", "/api/maden/kaz", {"id": n["id"]}) is not None:
+                b["mdg"] = {"id": n["id"], "t": now}
+                with S.LOCK:
+                    S.TOWN_AREA[uid] = ("maden", 0, now)
+                return
+        b["mdn"] = now + rng.uniform(60, 180)
+    else:
+        b["mdn"] = now + rng.uniform(900, 2400)
+
+
+# ---------- sohbet: aynı soru asla tekrar sorulmaz ----------
+_SEEN = {"set": None, "list": None}
+QWORD_RE = re.compile(r"\b(how|what|where|when|why|which|who|anyone|anybody|nasil|nerede|neden|hangi|kim|wie|was|wo|warum|como|onde|quem|bagaimana|apa|dimana|siapa|kenapa)\b|吗|怎么|什么|哪|谁", re.I)
+
+
+def chat_key(t):
+    return re.sub(r"[\W_]+", "", str(t).lower())[:90]
+
+
+def chat_seen(txt):
+    """Bu cümle (ya da aynı soru) daha önce yazıldı mı? Yazılmadıysa kaydeder."""
+    if _SEEN["set"] is None:
+        _SEEN["list"] = list(S.kv_get("chat_seen") or [])[-4000:]
+        _SEEN["set"] = set(_SEEN["list"])
+    k = chat_key(txt)
+    if not k:
+        return False
+    if k in _SEEN["set"]:
+        return True
+    _SEEN["set"].add(k)
+    _SEEN["list"].append(k)
+    if len(_SEEN["list"]) > 4000:
+        _SEEN["set"].discard(_SEEN["list"].pop(0))
+    S.kv_set("chat_seen", _SEEN["list"])
+    return False
 
 # ---------- ana döngü ----------
 def loop():
@@ -2232,6 +2523,7 @@ def loop():
     last_mail_clean = 0
     last_nat = 0
     last_log = 0
+    last_gm = 0
     while True:
         try:
             now = time.time()
@@ -2239,6 +2531,12 @@ def loop():
                 release_tick(now)
             except Exception:
                 traceback.print_exc()
+            if now - last_gm > 1800:
+                last_gm = now
+                try:
+                    v2_guild_maint(now)
+                except Exception:
+                    stat_err("lonca bakımı")
             if now - last_nat > 6 * 3600 and S.kv_get("bot_rel"):   # ulusal loncalar: kurulamadıysa ara ara yeniden dene
                 last_nat = now
                 for lang in NAT_BOTS:

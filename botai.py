@@ -39,7 +39,7 @@ REPLIES = collections.deque()      # son dakikadaki bot cevapları (sel olmasın
 STAT = {"llm_ok": 0, "llm_err": 0, "fb": 0, "last_err": ""}
 _LK = threading.Lock()
 
-COUNTRY = {"ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
+COUNTRY = {"zh": "China", "ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
 CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Şifacı", "fedai": "Suikastçı", "ruhban": "Ölü Çağırıcı", "binici": "Ejder Binici"}
 CLS_DESC = {
     "muhafiz": "Muhafız: tank, sword + shield, high HP/defense and block. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Direnç, Güç.",
@@ -319,7 +319,7 @@ def is_tr(text):
     return bool(TR_HINT.search(t) or TR_SUFFIX.search(norm(text)))
 
 
-LANG_NAME = {"ko": "Korean (casual gamer style)", "tr": "Turkish", "en": "English", "de": "German", "pt": "Portuguese (Brazilian, casual)", "vi": "Vietnamese", "id": "Indonesian (casual)",
+LANG_NAME = {"zh": "Chinese (simplified, casual gamer style)", "ko": "Korean (casual gamer style)", "tr": "Turkish", "en": "English", "de": "German", "pt": "Portuguese (Brazilian, casual)", "vi": "Vietnamese", "id": "Indonesian (casual)",
              "ph": "Filipino / Tagalog (casual Taglish ok)", "fr": "French", "es": "Spanish"}
 LW = {
     "de": r"ich|du|ist|nicht|und|gibt|es|hallo|wie|was|wo|spiel|gruppe|kann|man|ja|nein|danke|bitte|hat|jemand|servus|moin|der|die|das|ein|eine|hier|auch|geht|wer|welche|kein",
@@ -340,6 +340,8 @@ def detect_lang(text):
         return "vi"
     if re.search(r"[\uac00-\ud7a3\u3131-\u318e]", text):
         return "ko"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "zh"
     if re.search(r"[ğışİ]", text):
         return "tr"
     nt = norm(text)
@@ -832,13 +834,13 @@ ML = {
     "tower": {"de": "turm gibt edelsteine, alle 5 etagen pulver, alle 10 schriftrollen", "pt": "a torre dá gemas, a cada 5 andares pó e a cada 10 pergaminhos"},
     "glow": {"ko": "무기는 +5부터 빛나요", "de": "waffe leuchtet ab +5", "pt": "a arma brilha a partir do +5", "id": "senjata mulai nyala dari +5", "ph": "umiilaw ang weapon simula +5", "vi": "vũ khí phát sáng từ +5"},
 }
-DUNNO_ML = {"ko": ["몰라요 아직 거기까지 못 갔어요", "저 아직 {L}렙이라 ㅋㅋ", "잘 모르겠어요"],
+DUNNO_ML = {"zh": ["不知道 还没到那", "我才{L}级 哈哈", "不太清楚"], "ko": ["몰라요 아직 거기까지 못 갔어요", "저 아직 {L}렙이라 ㅋㅋ", "잘 모르겠어요"],
             "de": ["keine ahnung, bin noch nicht so weit", "bin erst lvl {L} xd", "weiß nicht, sorry"], "pt": ["não sei, ainda não cheguei lá", "sou só lv {L} kkk", "sei não mano"],
             "id": ["gak tau gan, belum nyampe situ", "aku baru lv {L} wkwk", "kurang tau"], "ph": ["di ko alam eh, di pa ako umabot dun", "lv {L} pa lang ako haha", "sorry di ko sure"],
             "vi": ["không biết nữa, chưa tới đó", "mới lv {L} thôi haha", "chịu, không rõ"]}
-THANKS_ML = {"ko": ["ㅇㅇ", "별말씀을요", "ㄱㄱ"], "de": ["kein ding", "gerne", "np"], "pt": ["de nada", "tmj", "nada mano"], "id": ["sama2", "santai gan", "sip"], "ph": ["walang anuman", "np po", "sige lang"],
+THANKS_ML = {"zh": ["不客气", "没事", "客气啥"], "ko": ["ㅇㅇ", "별말씀을요", "ㄱㄱ"], "de": ["kein ding", "gerne", "np"], "pt": ["de nada", "tmj", "nada mano"], "id": ["sama2", "santai gan", "sip"], "ph": ["walang anuman", "np po", "sige lang"],
              "vi": ["không có gì", "ok bạn", "np"]}
-HEARD_ML = {"ko": "아마 ", "de": "glaub ", "pt": "acho que ", "id": "kayaknya ", "ph": "parang ", "vi": "hình như "}
+HEARD_ML = {"zh": "好像 ", "ko": "아마 ", "de": "glaub ", "pt": "acho que ", "id": "kayaknya ", "ph": "parang ", "vi": "hình như "}
 
 
 def dunno(lang, L):
