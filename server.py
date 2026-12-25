@@ -150,7 +150,10 @@ def new_session(uid: int) -> str:
 
 
 def health():
-    return {"ok": True, "t": time.time(), "yedek": yedek.status()}
+    st = dict(botlar.STAT)
+    st["son_tur_once_sn"] = round(time.time() - st["son_tur"]) if st["son_tur"] else None
+    st["cevrimici_liste"] = len(online_list())
+    return {"ok": True, "t": time.time(), "yedek": yedek.status(), "bot": st}
 
 
 FAILS = {}

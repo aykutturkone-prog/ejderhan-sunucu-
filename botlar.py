@@ -23,6 +23,16 @@ import botai
 S = None            # sunucu modülü (server.py) — start() ile verilir
 BOT_N = int(os.environ.get("BOT_SAYI") or 100)
 TICK = int(os.environ.get("BOT_TICK") or 10)   # saniye
+# Bot sisteminin durumu (/api/health ve GM paneli bunu gösterir): döngü çalışıyor mu, kaç bot aktif/çevrimiçi, son hata
+STAT = {"durum": "başlamadı", "basla": 0, "tur": 0, "son_tur": 0, "toplam": 0, "aktif": 0, "cevrimici": 0, "hedef": 0, "hata": "", "hata_t": 0, "hata_n": 0}
+
+
+def stat_err(where):
+    tb = traceback.format_exc()
+    STAT["hata"] = (where + ": " + tb.strip().splitlines()[-1])[:300]
+    STAT["hata_t"] = time.time()
+    STAT["hata_n"] += 1
+    print(tb, flush=True)
 TEST_ON = os.environ.get("BOT_TEST") == "1"     # test: tüm botlar çevrimiçi, sohbet sık
 
 # ---------- isimler (Almanca, Portekizce, Vietnamca, Endonezce, Filipince, İngilizce) ----------
@@ -633,7 +643,8 @@ def target_online(now):
     if h < 3:
         base = 21
     r = random.Random("ton:%d" % int(now // 1200))
-    return max(15, min(30, base + r.randint(-4, 4)))
+    lo = 18 if STAT.get("basla") and now - STAT["basla"] < 1800 else 15     # sunucu açılınca hemen 18–30 bot gelir
+    return max(lo, min(30, base + r.randint(-4, 4)))
 
 
 def schedule_online(now, active):
@@ -2201,6 +2212,7 @@ def on_player_chat(u, ch, text):
 
 # ---------- ana döngü ----------
 def loop():
+    STAT["durum"], STAT["basla"] = "hazırlanıyor", time.time()
     while True:   # açılış: hata olsa bile bot döngüsü ölmez, bir dakika sonra yeniden dener
         try:
             ids0 = ensure_bots()
@@ -2209,12 +2221,14 @@ def loop():
                 TOK.clear()
             break
         except Exception:
-            traceback.print_exc()
+            stat_err("bot hazırlığı")
+            STAT["durum"] = "hazırlık hatası, 1 dk sonra yeniden denenecek"
             time.sleep(60)
     try:
         release_all(time.time())
     except Exception:
-        traceback.print_exc()
+        stat_err("botları katma")
+    STAT["durum"] = "çalışıyor"
     last_mail_clean = 0
     last_nat = 0
     last_log = 0
@@ -2255,6 +2269,7 @@ def loop():
                 except Exception:
                     traceback.print_exc()
                 bot_put(uid, b)
+            STAT.update({"tur": STAT["tur"] + 1, "son_tur": now, "toplam": len(ids), "aktif": len(botmap), "cevrimici": len(online), "hedef": target_online(now)})
             if now - last_log > 600:   # Render günlüğünde bot durumu
                 last_log = now
                 print("[bot] durum: %d bot aktif, %d bot şu an çevrimiçi" % (len(botmap), len(online)), flush=True)
@@ -2265,7 +2280,7 @@ def loop():
                 if ids:
                     S.q(f"DELETE FROM mail WHERE ts < ? AND user_id IN ({','.join('?' * len(ids))})", (now - 2 * 86400, *ids), commit=True)
         except Exception:
-            traceback.print_exc()
+            stat_err("bot turu")
         time.sleep(TICK)
 
 
@@ -2273,6 +2288,7 @@ def start(server_module):
     global S
     S = server_module
     if BOT_N <= 0:
+        STAT["durum"] = "kapalı (Render'da BOT_SAYI=0 ayarlı)"
         print("[bot] kapalı (BOT_SAYI=0)", flush=True)
         return
     botai.init(S, sys.modules[__name__])
