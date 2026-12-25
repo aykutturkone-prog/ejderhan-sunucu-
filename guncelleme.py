@@ -715,4 +715,46 @@ DUYURULAR = [
             "Yıldızlar yolunu aydınlatsın!"
         ),
     },
+    {
+        "id": "2026-12-peri-muhur",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yeni Sistemler: Periler ve Ejder Mührü",
+        "body": (
+            "Kadim güçler uyanıyor! Savaşlarına iki yeni güç katılıyor: Periler ve Ejder Mührü. Arenada da yepyeni bir haftalık sıralama başladı.\n"
+            "\n"
+            "PERİLER\n"
+            "• Periler 20. seviyede açılır. Alt menüdeki yeni \"Periler\" sekmesinden ulaşabilirsin.\n"
+            "• 20 eşsiz peri var: Çiy, Orman, Bozkır, Diken, Demir, Kalkan, Gül, Kızıl Balta, Kum, Yel Ana, Ayaz, Kristal, Kam, Kor, Fırtına, Su Ana, Şimşek, Yıldız, Gün Ana ve Alkım.\n"
+            "• Periler elmasla çağrılır: tek çağırma 300, 10'lu çağırma 2700 elmas.\n"
+            "• Nadirlikler: Sıradan %47, Yaygın %29, Nadir %15, Epik %6, Efsanevi %2,5, Mitik %0,5.\n"
+            "• Her perinin kendine özgü bir yeteneği vardır: iyileştirme, kalkan, sersemletme, kanama, yanma, can emme, zırh delen saldırılar ve çok vuruşlu yıldız yağmurları.\n"
+            "• Savaşta seçtiğin peri 2. turda kahramanının arkasından savaş alanına süzülür, yeteneğini kullanır ve kaybolur; 3 tur sonra yeniden gelir.\n"
+            "• Periler 50. seviyeye kadar yükseltilir; her seviye perinin yeteneğini güçlendirir.\n"
+            "• Aynı periyi tekrar çağırırsan peri bedavaya 1 seviye kazanır.\n"
+            "• Periler arenada ve PvP savaşlarında da seninle savaşır.\n"
+            "\n"
+            "PERİ TOZU\n"
+            "• Perileri yükseltmek için Peri Tozu gerekir.\n"
+            "• Peri Tozu yalnızca Karanlık Orman'daki (PK modu) yaratıklardan düşer: yaratıklardan 1-3, İblis Lord'dan 8-15.\n"
+            "\n"
+            "EJDER MÜHRÜ\n"
+            "• Yeteneklerine Ejder Mührü takabilirsin. Yetenekler ekranında her yeteneğin bir mühür yuvası vardır.\n"
+            "• Ejder Mührü her yetenekte FARKLI bir güç uyandırır: bir yetenekte hasarı artırır, bir başkasında hedefe ek vuruş sıçratır; kimi yetenekte sersemletme, kanama ya da yanma ekler, kiminde kalkanı, iyileştirmeyi, çağrılan yaratıkları ya da etki süresini güçlendirir.\n"
+            "• Mührü takmadan önce o yetenekte ne yapacağını görebilirsin.\n"
+            "• Üç kademe vardır: Ejder Mührü I, II ve III. Kademe yükseldikçe etki güçlenir.\n"
+            "• 3 adet I birleşip 1 adet II, 3 adet II birleşip 1 adet III olur.\n"
+            "• Mühürler istediğin an ücretsiz sökülüp başka yeteneğe takılabilir.\n"
+            "• Ejder Mührü tüm savaşlarda geçerlidir: macera, kule, arena, PK, zindan, raid ve dünya bossu.\n"
+            "• Ejder Mührü yalnızca Arena Sandığından, çok düşük şansla düşer.\n"
+            "\n"
+            "HAFTALIK ARENA SIRALAMASI\n"
+            "• Arena'da yeni \"Haftalık\" bölümü açıldı. Haftalık puan her Pazartesi 00:00'da sıfırlanır.\n"
+            "• Saldırıda zafer +30, yenilgi -15 puan. Sana saldırılırsa savunmada zafer +10, yenilgi -15 puan.\n"
+            "• Rapor sekmesinde sana kimin saldırdığını, kazanıp kaybettiğini görebilir ve savaşları yeniden izleyebilirsin.\n"
+            "• Haftalık ödüller (Arena Sandığı): 1. sıra 10, 2. sıra 8, 3. sıra 6, ilk 10: 4, ilk 20: 3, ilk 50: 2, ilk 100: 1 sandık.\n"
+            "• Arena Sandığı altın ve güçlendirme taşı içerir; çok düşük şansla 50-100 elmas, Güçlendirme Taşı V ve Ejder Mührü çıkar.\n"
+            "\n"
+            "Periler yanında, ejderin mührü yeteneklerinde olsun!"
+        ),
+    },
 ]

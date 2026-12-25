@@ -1481,11 +1481,12 @@ def arena_try(uid, b, now):
             break
     if not foe:
         return
-    me = S.q("SELECT meta FROM users WHERE id = ?", (uid,), one=True)
-    ma = json.loads(me["meta"] or "{}")
-    ma["n"], foe = b["n"], dict(foe)
+    foe = dict(foe)
+    fr = S.q("SELECT id FROM users WHERE username = ?", (foe.get("n") or "",), one=True) if foe.get("n") else None
+    res = S.arena_fight(uid, fr["id"], now, onur=False) if fr else None   # sunucudaki arena: haftalık puan + iki tarafa rapor
+    if not res:
+        return
     foe["n"] = foe.get("n") or "rakip"
-    res = S.sim.duel(S.sim.player_from_meta(ma), S.sim.player_from_meta(foe), seed=(uid, now))
     b["busyT"] = now + random.uniform(30, 90)     # arenada savaşırken "savaşta" görünür
     b["tk"] = tk - 1
     if b["tk"] < ARENA_MAX and tk >= ARENA_MAX:
@@ -1496,9 +1497,9 @@ def arena_try(uid, b, now):
         if foe["n"] != "rakip" and random.random() < 0.35:     # her zaferi değil, bir kısmını Savaş kanalında duyurur (kanal dolup taşmasın)
             S.sys_chat("savas", f"{b['n']} arenada {foe['n']} oyuncusunu yendi.")
         b["onur"] = int(b.get("onur", 0)) + random.randint(24, 38)
-        b["arena"] = int(b.get("arena", 1000)) + random.randint(22, 32)
+        b["arena"] = int(b.get("arena", 1000)) + S.AP_ATK_W
     else:
-        b["arena"] = max(0, int(b.get("arena", 1000)) - 12)
+        b["arena"] = max(0, int(b.get("arena", 1000)) + S.AP_ATK_L)
     b["dirty"] = True
 
 
@@ -1850,8 +1851,14 @@ def meslek_try(uid, b, now):
 
 
 # ==================== Karanlık Orman (botlar) ====================
-# Dark Energy'si olan bot zaman zaman Karanlık Orman'a girer, yaratık keser (gerçek uç noktalarla, enerji harcar, sandığı toplar).
-# Ormanda başka oyuncu varsa (güvenli alanda ve pasif değilse) bazen ona saldırmayı seçer; enerjisi bitince ormandan çıkar.
+# Dark Energy'si olan bot zaman zaman Karanlık Orman'a girer (PK modu), yaratık keser (gerçek uç noktalarla, enerji harcar, sandığı toplar)
+# ve enerjisi bitene kadar ormanda kalır. Ormanda dengi bir oyuncu (gerçek ya da bot) görürse saldırır; zayıfa çoğu zaman saldırır;
+# kendisinden çok güçlü birini görünce bazen saldırır, bazen güvenli alana kaçıp bir süre orada bekler.
+def _or_safe_set(uid, on, now):
+    with S.LOCK:
+        S.OR_SAFE_ST[uid] = (1 if on else 0, now)
+
+
 def orman_try(uid, b, now):
     rng = random.Random()
     L = int(b["lv"])
@@ -1860,27 +1867,38 @@ def orman_try(uid, b, now):
     T = b.get("orT", 0)
     if T <= now:
         if T:
-            b["orT"] = 0
+            b["orT"], b["orSf"] = 0, 0
+            _or_safe_set(uid, 0, now)
             with S.LOCK:
                 if (S.TOWN_AREA.get(uid) or ("",))[0] == "orman":
                     S.TOWN_AREA.pop(uid, None)
-        if b.get("vdg") or b.get("mdg") or rng.random() > 0.008:
+        if b.get("vdg") or b.get("mdg") or rng.random() > 0.012:
             return
         with S.LOCK:
             en = S.orman_en(uid, now)[0]
         if en < 3:
             return
-        b["orT"] = now + rng.uniform(8, 25) * 60      # 8–25 dakikalık orman oturumu
-        b["orK"] = now + rng.uniform(20, 60)
+        b["orT"] = now + 3 * 3600                     # enerjisi bitene kadar kalır (en çok 3 saat)
+        b["orK"] = now + rng.uniform(15, 40)
+        b["orSf"] = 0
     with S.LOCK:
         en = S.orman_en(uid, now)[0]
-        if en < 1:
+        if en < 1:                                    # enerji bitti: ormandan çıkar
             S.TOWN_AREA.pop(uid, None)
-            b["orT"] = 0
+            b["orT"], b["orSf"] = 0, 0
+            S.OR_SAFE_ST[uid] = (0, now)
             return
         S.TOWN_AREA[uid] = ("orman", 0, now)
-    # PK: yakınlarda (ormanda) saldırılabilir bir oyuncu varsa bazen saldırır
-    if rng.random() < 0.025:
+    # güvenli alana kaçmışsa bir süre orada bekler (saldırılamaz, yaratık kesmez)
+    if b.get("orSf", 0) > now:
+        _or_safe_set(uid, 1, now)
+        return
+    if b.get("orSf"):
+        b["orSf"] = 0
+        _or_safe_set(uid, 0, now)
+        b["orK"] = now + rng.uniform(10, 30)
+    # PK: ormandaki oyuncuları (gerçek ve bot) tarar
+    if rng.random() < 0.06:
         try:
             bots = set(bot_ids())
         except Exception:
@@ -1888,9 +1906,9 @@ def orman_try(uid, b, now):
         cands = []
         with S.LOCK:
             for pid, a in list(S.TOWN_AREA.items()):
-                if pid == uid or pid in bots or a[0] != "orman" or now - a[2] > S.AREA_TTL or S.orman_safe(pid, now) or S.orman_en(pid, now)[0] < 1:
+                if pid == uid or a[0] != "orman" or now - a[2] > S.AREA_TTL or S.orman_safe(pid, now) or S.orman_en(pid, now)[0] < 1:
                     continue
-                if now - float(S.kv_get("obotpk:%d" % pid) or 0) < 240:     # aynı oyuncuya botlar en çok 4 dakikada bir saldırır
+                if now - float(S.kv_get("obotpk:%d" % pid) or 0) < (240 if pid not in bots else 90):   # aynı hedefe botlar en çok 4 dk'da (bota 1,5 dk'da) bir saldırır
                     continue
                 cands.append(pid)
         if cands:
@@ -1899,16 +1917,28 @@ def orman_try(uid, b, now):
             if t:
                 tm = json.loads(t["meta"] or "{}")
                 myp = my_power(uid) or 1
-                ratio = (tm.get("p") or myp) / myp
-                # güçlü rakibe nadiren, dengi ya da zayıfına daha sık saldırır
-                if rng.random() < (0.85 if ratio < 0.9 else 0.5 if ratio < 1.15 else 0.12):
+                ratio = max((tm.get("p") or myp) / myp, (int(tm.get("l") or L) + 1) / (L + 1))
+                x = rng.random()
+                if ratio < 0.9:                       # zayıf rakip: çoğu zaman saldırır
+                    go, flee = x < 0.7, False
+                elif ratio <= 1.2:                    # denk rakip: saldırır
+                    go, flee = x < 0.9, False
+                elif ratio <= 1.6:                    # güçlü rakip: bazen saldırır, bazen kaçar
+                    go, flee = x < 0.35, 0.35 <= x < 0.75
+                else:                                 # çok güçlü / çok yüksek seviye: nadiren saldırır, çoğu zaman güvenli alana kaçar
+                    go, flee = x < 0.15, 0.15 <= x < 0.75
+                if go:
                     S.kv_set("obotpk:%d" % pid, str(now))
                     api(uid, "POST", "/api/orman/saldir", {"n": t["username"]})
-                    b["orK"] = now + rng.uniform(25, 60)
+                    b["orK"] = now + rng.uniform(20, 45)
                     return
-    # yaratık kesme: 20–60 sn'de bir, sandığı toplar ve ganimeti kendi kaydına ekler
+                if flee:
+                    b["orSf"] = now + rng.uniform(40, 120)
+                    _or_safe_set(uid, 1, now)
+                    return
+    # yaratık kesme: 15–45 sn'de bir, sandığı toplar ve ganimeti kendi kaydına ekler (her kesim 1 enerji)
     if now >= b.get("orK", 0):
-        b["orK"] = now + rng.uniform(20, 60)
+        b["orK"] = now + rng.uniform(15, 45)
         boss = rng.random() < 0.03
         r = api(uid, "POST", "/api/orman/kes", {"boss": 1 if boss else 0})
         cid = (r or {}).get("sandik")

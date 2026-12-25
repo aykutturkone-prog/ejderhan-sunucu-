@@ -2,6 +2,7 @@
 
 Çıktı, istemcinin savaş kaydını adım adım oynatabileceği kompakt bir JSON'dur.
 """
+import json
 import math
 import random
 
@@ -396,13 +397,136 @@ def _dodge(rng, e):
     return rng.random() * 100 < min(25, e.get("dodge", 0) or 0)
 
 
+# ---------------- Ejder Mühürleri ----------------
+# Bir yeteneğe bir Ejder Mührü (kademe I–III) takılır. Mühür her yetenekte o yeteneğe özgü farklı bir etki verir
+# (mh_kind ile belirlenir: hasar, sıçrama, kanama, sersemletme, kalkan, şifa, süre uzatma, çağrı gücü...).
+# İstemcideki muhur.js ile birebir aynıdır. meta "mh": {yetenek_id: kademe}
+MH_V = {
+    "kud": (0.12, 0.20, 0.30),   # yetenek hasarı +%
+    "ech": (20, 30, 45),         # sıçrama: % şansla bir vuruş daha
+    "kan": (0.14, 0.20, 0.28),   # 3 tur kanama
+    "alev": (0.14, 0.20, 0.28),  # 3 tur yanma
+    "dotp": (0.30, 0.50, 0.80),  # yeteneğin kendi zehir/yanma/kanaması +%
+    "ser": (15, 25, 35),         # % şansla 1 tur sersemletme
+    "vam": (0.08, 0.12, 0.18),   # can çalma
+    "kes": (10, 16, 25),         # kritik şansı
+    "del": (0.15, 0.25, 0.35),   # savunma yok sayma
+    "hiz": (1, 1, 2),            # bekleme süresi -tur (en az 2)
+    "kal": (0.20, 0.35, 0.50),   # kalkan +%
+    "sif": (0.20, 0.35, 0.50),   # iyileştirme +%
+    "uzat": (1, 1, 2),           # etki süresi +tur (II ve III ayrıca etkiyi güçlendirir)
+    "cag": (0.15, 0.25, 0.40),   # çağrılanların gücü +%
+    "yuk": (2, 3, 5),            # yetenek seviyesi +
+}
+MH_POOL = ("kud", "ech", "kan", "alev", "ser", "vam", "kes", "del", "hiz")
+MH_MAXLV = SK_MAX + 5
+MH_DUR = ("dr", "buff", "thorns", "pakt", "wk", "vu", "hb", "shield")
+
+
+def mh_kind(d):
+    """Mührün bu yetenekte vereceği etki türü (her yetenek için sabit)."""
+    if d.get("mn") or d.get("summon"):
+        return "cag"
+    if d.get("spirit") or d.get("stealth"):
+        return "yuk"
+    if not d.get("mul"):
+        if d.get("heal"):
+            return "sif"
+        if d.get("shield"):
+            return "kal"
+        return "uzat" if any(d.get(k) for k in MH_DUR) else "yuk"
+    if d.get("dot"):
+        return "dotp"
+    if d.get("hits", 1) > 1:
+        return "ech"
+    k = MH_POOL[sum(ord(c) for c in d["id"]) % len(MH_POOL)]
+    if k == "ser" and d.get("stun"):
+        k = "kud"
+    if k == "del" and (d.get("ign") or 0) >= 0.3:
+        k = "kes"
+    return k
+
+
+def mh_patch(d, tier):
+    k = mh_kind(d)
+    v = MH_V[k][tier - 1]
+    n = json.loads(json.dumps(d))
+    n["mh"] = tier
+    if k == "kud":
+        n["mul"] = round(n["mul"] * (1 + v), 4)
+    elif k == "ech":
+        n["ech"] = v
+    elif k in ("kan", "alev"):
+        n["dot"] = {"k": v, "t": 3, "kind": "bleed" if k == "kan" else "burn"}
+        n["mhd"] = 1
+    elif k == "dotp":
+        n["dot"]["k"] = round(n["dot"]["k"] * (1 + v), 4)
+    elif k == "ser":
+        n["stc"] = v
+    elif k == "vam":
+        n["ls"] = round((n.get("ls") or 0) + v, 4)
+    elif k == "kes":
+        n["crit"] = (n.get("crit") or 0) + v
+    elif k == "del":
+        n["ign"] = round(min(0.45, (n.get("ign") or 0) + v), 4)
+    elif k == "hiz":
+        n["cd"] = max(2, n["cd"] - v)
+    elif k == "kal":
+        n["shield"]["p"] = round(n["shield"]["p"] * (1 + v), 4)
+        n["shield"]["cap"] = round((n["shield"].get("cap") or 0.30) * (1 + v / 2), 4)
+    elif k == "sif":
+        n["heal"]["p"] = round(n["heal"]["p"] * (1 + v), 4)
+    elif k == "uzat":
+        for f in MH_DUR:
+            if isinstance(n.get(f), dict):
+                if "t" in n[f]:
+                    n[f]["t"] += v
+                if tier >= 2 and "p" in n[f]:
+                    n[f]["p"] = round(n[f]["p"] * (1.10 if tier == 2 else 1.18), 4)
+    elif k == "cag":
+        if n.get("mn"):
+            for f in ("atk", "hp", "mag"):
+                if n["mn"].get(f):
+                    n["mn"][f] = round(n["mn"][f] * (1 + v), 4)
+        if n.get("summon"):
+            n["summon"]["mul"] = round(n["summon"]["mul"] * (1 + v), 4)
+    return n
+
+
+def mh_tier(x):
+    try:
+        t = int(x)
+    except Exception:
+        return 0
+    return t if 1 <= t <= 3 else 0
+
+
+def mh_apply(skl, mh):
+    """Kuşanılan yeteneklere takılı mühürleri uygular: mühürlü yetenek 'id~kademe' anahtarıyla SK'ye eklenir."""
+    if not isinstance(mh, dict) or not mh:
+        return skl
+    out = []
+    for sid, lv in skl:
+        t = mh_tier(mh.get(sid))
+        if t and sid in SK:
+            nid = "%s~%d" % (sid, t)
+            if nid not in SK:
+                SK[nid] = mh_patch(SK[sid], t)
+            if mh_kind(SK[sid]) == "yuk":
+                lv = min(MH_MAXLV, lv + MH_V["yuk"][t - 1])
+            out.append((nid, lv))
+        else:
+            out.append((sid, lv))
+    return out
+
+
 def new_unit(p):
     u = {**p}
     u.update(cur=u["hp"], sh=0, shT=0, dr=0.0, drT=0, bfA=0.0, bfC=0.0, bfT=0, th=0.0, thT=0, hb=0.0, hbT=0, stun=0, sumT=0, sumM=0.0,
              dots=[], cds=[0, 0, 0], dealt=0, tank=0, healed=0, alive=True, hid=0, sure=0, mn=[], noatk=(u.get("c") == "ruhban"))
     if p.get("cur0") is not None:
         u["cur"] = max(1, min(u["hp"], int(p["cur0"])))
-    u["skl"] = norm_loadout(u)
+    u["skl"] = mh_apply(norm_loadout(u), p.get("mh"))
     # Yetenekler bekleme ile başlar: ilk iki turda hiçbir yetenek kullanılamaz.
     u["cds"] = start_cds(u["skl"])
     return u
@@ -517,7 +641,7 @@ def choose_skill(u, allies, enemies, tgt):
             if not ok:
                 continue
         else:
-            if "dot" in d and not d.get("aoe") and tgt is not None and _has_dot(tgt, d["dot"]["kind"]):
+            if "dot" in d and not d.get("mhd") and not d.get("aoe") and tgt is not None and _has_dot(tgt, d["dot"]["kind"]):
                 continue
             if "stun" in d and not d.get("aoe") and tgt is not None and (tgt["stun"] > 0 or tgt.get("stun_im", 0) > 0):
                 continue
@@ -626,7 +750,7 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
                 else:
                     ae.append([e["id"], 0, e["cur"]])
                 continue
-            for _ in range(d.get("hits", 1)):
+            for _ in range(d.get("hits", 1) + (1 if d.get("ech") and e is prim and rng.random() * 100 < d["ech"] else 0)):
                 x = _hit(rng, atk * d["mul"] * pot * frac, _pen(u, e["def"]) * (1 - d.get("ign", 0)), d.get("ign", 0) >= 1)
                 k = 0
                 if rng.random() * 100 < crit_ch - (e.get("critRes", 0) or 0):
@@ -661,11 +785,12 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
             if d.get("dot") and e["cur"] > 0:
                 _add_dot(e, max(1, round(atk * d["dot"]["k"] * pot)), d["dot"]["t"], d["dot"]["kind"])
                 act.setdefault("dk", d["dot"]["kind"])
-            if d.get("stun") and e["cur"] > 0:
+            st_ = d.get("stun") or (1 if d.get("stc") and rng.random() * 100 < d["stc"] else 0)
+            if st_ and e["cur"] > 0:
                 if e.get("stun_im", 0) <= 0 and not rng.random() * 100 < (e.get("ccres", 0) or 0):
-                    e["stun"] = max(e["stun"], d["stun"])
+                    e["stun"] = max(e["stun"], st_)
                     if e.get("boss"):
-                        e["stun_im"] = d["stun"] + 3
+                        e["stun_im"] = st_ + 3
                     act.setdefault("st", []).append(e["id"])
         if d.get("splash") and not d.get("aoe"):
             for e in enemies:
@@ -1066,13 +1191,63 @@ def pet_act(rng, A, B, t):
         B["cur"] = max(0, B["cur"] - round(hitf(A["atk"] * (0.1 + 0.004 * (L - 1)) * pp, B["def"])))
 
 
+# Periler (istemcideki peri.js ile aynı): k, m (toplam çarpan), x (vuruş), h (% iyileştirme), s (% kalkan), st (% sersemletme), dot
+PERI = {
+    "ciy": {"k": "heal", "h": 8}, "orman": {"k": "dmg", "m": 0.8, "st": 15}, "bozkir": {"k": "dmg", "m": 1.0},
+    "diken": {"k": "dot", "m": 0.6, "dot": ("bleed", 0.08, 3)}, "demir": {"k": "dmg", "m": 0.8, "s": 5},
+    "kalkan": {"k": "shield", "s": 12}, "gul": {"k": "dmg", "m": 0.9, "h": 5}, "balta": {"k": "dmg", "m": 1.4, "x": 2}, "kum": {"k": "dmg", "m": 1.0, "st": 20},
+    "yel": {"k": "dmg", "m": 1.5, "x": 3}, "ayaz": {"k": "dmg", "m": 1.2, "st": 35}, "kristal": {"k": "pierce", "m": 1.4}, "kam": {"k": "drain", "m": 1.3},
+    "kor": {"k": "dot", "m": 1.6, "dot": ("burn", 0.12, 3)}, "firtina": {"k": "dmg", "m": 2.4, "x": 4}, "su": {"k": "dmg", "m": 1.6, "h": 10},
+    "simsek": {"k": "dmg", "m": 2.6, "st": 50}, "yildiz": {"k": "dmg", "m": 3.6, "x": 6},
+    "gun": {"k": "pierce", "m": 3.2, "s": 15}, "alkim": {"k": "dmg", "m": 2.4, "h": 25, "s": 15},
+}
+
+
+def peri_of(pr):
+    if not isinstance(pr, list) or len(pr) < 2 or pr[0] not in PERI:
+        return None
+    p, L = PERI[pr[0]], max(1, min(50, int(pr[1] or 1)))
+    fm, fh = 1 + (L - 1) * 0.015, 1 + (L - 1) * 0.01
+    return {"k": p["k"], "m": p.get("m", 0) * fm, "x": p.get("x", 1), "h": p.get("h", 0) * fh, "s": p.get("s", 0) * fh,
+            "st": min(75, p["st"] + (L - 1) * 0.4) if p.get("st") else 0, "dot": (p["dot"][0], p["dot"][1] * fm, p["dot"][2]) if p.get("dot") else None}
+
+
+def peri_act(rng, A, B, t):
+    """A'nın perisi: 2. turda gelir, yeteneğini kullanır, kaybolur; 3 tur bekler (2, 6, 10... turlar)."""
+    v = A.get("peri")
+    if not v or t < 2 or (t - 2) % 4 or A["cur"] <= 0 or B["cur"] <= 0:
+        return
+    dealt = 0
+    if v["m"]:
+        for _ in range(v["x"]):
+            c = rng.random() * 100 < (A.get("crit") or 0)
+            d = round(A["atk"] * v["m"] / v["x"] * ((A.get("critD") or 150) / 100 if c else 1) * rng.uniform(0.9, 1.1) * (200 / (200 + (0 if v["k"] == "pierce" else B["def"]))))
+            if B.get("sh", 0) > 0:
+                ab = min(B["sh"], d)
+                B["sh"] -= ab
+                d -= ab
+            B["cur"] = max(0, B["cur"] - d)
+            dealt += d
+    if v["dot"] and B["cur"] > 0:
+        B["dots"].append({"d": round(A["atk"] * v["dot"][1]), "left": v["dot"][2], "kind": v["dot"][0]})
+    if v["k"] == "drain" and dealt:
+        A["cur"] = min(A["hp"], A["cur"] + round(dealt * 0.5))
+    if v["h"]:
+        A["cur"] = min(A["hp"], A["cur"] + round(A["hp"] * v["h"] / 100))
+    if v["s"]:
+        A["sh"], A["shT"] = max(A.get("sh", 0), round(A["hp"] * v["s"] / 100)), max(A.get("shT", 0), 2)
+    if v["st"] and B["cur"] > 0 and rng.random() * 100 < v["st"]:
+        B["stun"] = max(B.get("stun", 0), 1)
+
+
 def duel(a, b, seed=None, max_turns=30):
     """İki oyuncu arasında 1v1 düello. a kazanırsa win=True."""
     rng = random.Random(repr(seed))
     X = new_unit(a)
     Y = new_unit(b)
-    for U, src in ((X, a), (Y, b)):   # petler (iki taraf da)
+    for U, src in ((X, a), (Y, b)):   # petler ve periler (iki taraf da)
         U["pet"] = pet_of(src.get("pb"))
+        U["peri"] = peri_of(src.get("pr"))
     for U in (X, Y):  # PvP sınıf dengesi
         cb = cls_bal(U.get("c"), U.get("l", 80))
         if cb:
@@ -1130,6 +1305,7 @@ def duel(a, b, seed=None, max_turns=30):
             if lost > 0 and Q["thT"] > 0 and Q["th"] > 0:
                 P["cur"] = max(0, P["cur"] - round(lost * Q["th"]))
             pet_act(rng, P, Q, t)
+            peri_act(rng, P, Q, t)
         if X["cur"] <= 0 or Y["cur"] <= 0:
             break
     fa, fb = X["cur"] / X["hp"], Y["cur"] / Y["hp"]
@@ -1543,6 +1719,8 @@ def player_from_meta(m):
            "pb": m.get("pb") if isinstance(m.get("pb"), list) else None, "petP": min(60.0, float(m.get("pp", 0) or 0)), "petS": min(60.0, float(m.get("ps", 0) or 0))}
     if m.get("sk3"):
         out["skl"] = m["sk3"]
+    if isinstance(m.get("mh"), dict):
+        out["mh"] = m["mh"]
     return out
 
 

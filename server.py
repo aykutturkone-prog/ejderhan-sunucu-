@@ -307,6 +307,8 @@ def grant_add(uid, rew):
     for k in ("sus", "toz"):   # bu ikisi postada üst düzeyde gelir, istemcide mats içine yazılır
         if rew.get(k):
             g.setdefault("mats", {})[k] = g.get("mats", {}).get(k, 0) + int(rew.get(k) or 0)
+    for k, v in (rew.get("mh") or {}).items():   # Ejder Mührü: {"1": adet, "2": adet, "3": adet}
+        g.setdefault("mh", {})[str(k)] = g.get("mh", {}).get(str(k), 0) + int(v or 0)
     n = len(rew.get("items") or []) + len(rew.get("xitems") or []) + (1 if rew.get("item") else 0)
     if n:
         g["items"] = g.get("items", 0) + n
@@ -342,8 +344,12 @@ def grant_use(uid, old, new, old_ts):
         oid = {str(x.get("id")) for x in list(old.get("bag") or []) + list((old.get("eq") or {}).values()) if isinstance(x, dict)}
         nn = sum(1 for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict) and str(x.get("id")) not in oid)
         g["items"] = max(0, g["items"] - max(0, nn - (60 + hrs * 400)))
+    if g.get("mh"):
+        o_, n_ = mh_counts(old), mh_counts(new)
+        g["mh"] = {k: v - max(0, n_[int(k)] - o_[int(k)]) for k, v in g["mh"].items() if k in ("1", "2", "3")}
+        g["mh"] = {k: v for k, v in g["mh"].items() if v > 0}
     g["mats"] = {k: v for k, v in (g.get("mats") or {}).items() if v > 0}
-    left = any(g.get(k) for k in ("gold", "gems", "exp", "items")) or g["mats"]
+    left = any(g.get(k) for k in ("gold", "gems", "exp", "items")) or g["mats"] or g.get("mh")
     kv_set("grant:%d" % uid, json.dumps(g) if left else "{}")
     if not left:
         kv_set("mclaim:%d" % uid, "[]")
@@ -415,7 +421,10 @@ def guard_save(uid, old, new, old_ts):
         inc = (v or 0) - (om.get(k) or 0)
         if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
             return "malzeme artışı: %s +%d" % (k, inc)
-    why = evk_guard(old, new, om, nm, gm, L) or as_guard(old, new, om, nm, gm, L)
+    why = mh_guard(old, new, g)
+    if why:
+        return why
+    why = evk_guard(old, new, om, nm, gm, L) or as_guard(old, new, om, nm, gm, L) or peri_guard(old, new, om, nm, gm, old.get("gems"), new.get("gems"), g.get("gems", 0), L)
     if why:
         return why
     # Yetenek seviyeleri yalnızca Yetenek Kitabı harcanarak artar: artan seviye sayısı harcanan kitaptan fazla olamaz
@@ -741,6 +750,47 @@ def evk_cost(k):
     return kp, e - 1
 
 
+PERI_R = {"ciy": 0, "orman": 0, "bozkir": 0, "diken": 0, "demir": 0, "kalkan": 1, "gul": 1, "balta": 1, "kum": 1,
+          "yel": 2, "ayaz": 2, "kristal": 2, "kam": 2, "kor": 3, "firtina": 3, "su": 3, "simsek": 4, "yildiz": 4, "gun": 5, "alkim": 5}
+PERI_RMUL = (1, 1.15, 1.3, 1.5, 1.75, 2)
+
+
+def peri_guard(old, new, om, nm, gm, ogems, ngems, ggems, L):
+    """Periler: yeni peri ya da kopya (+1 seviye) elmasla çağrılır; diğer seviyeler Peri Tozu ile ödenir."""
+    np_, op = new.get("peri"), old.get("peri")
+    if np_ is None:
+        return None
+    if not isinstance(np_, dict) or not isinstance(np_.get("own") or {}, dict):
+        return "peri"
+    no = np_.get("own") or {}
+    oo = (op.get("own") or {}) if isinstance(op, dict) and isinstance(op.get("own"), dict) else {}
+    news, steps = 0, []
+    for k, v in no.items():
+        if k not in PERI_R or not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 50:
+            return "peri"
+        o = oo.get(k) if isinstance(oo.get(k), int) else 0
+        if v <= o:
+            continue
+        if o == 0:
+            news += 1
+            o = 1
+        steps += [math.ceil(5 * 1.07 ** (lv - 1) * PERI_RMUL[PERI_R[k]]) for lv in range(o, v)]
+    if not news and not steps:
+        return None
+    if L < 20:
+        return "peri seviyesi"
+    summons = max(0, (ogems or 0) + ggems + 100 - (ngems or 0)) // 270   # aynı kayıtta kazanılan az miktar elmas için pay
+    free = summons - news
+    if free < 0:
+        return "peri çağırma"
+    steps.sort(reverse=True)
+    need = sum(steps[free:])
+    spent = (om.get("ptoz") or 0) + gm.get("ptoz", 0) - (nm.get("ptoz") or 0)
+    if need > max(0, spent):
+        return "peri yükseltmesi"
+    return None
+
+
 def as_cost(i, j):
     return math.ceil(4 * 1.2 ** i * (1 + 0.5 * j / (20 + 2 * i)))
 
@@ -772,6 +822,48 @@ def as_guard(old, new, om, nm, gm, L):
         spent = (om.get("ys") or 0) + gm.get("ys", 0) - (nm.get("ys") or 0)
         if inc > max(0, spent):
             return "astroloji yükseltmesi"
+    return None
+
+
+def mh_counts(st):
+    """Kayıttaki Ejder Mühürleri kademe başına: envanter + yeteneklere takılı olanlar."""
+    out = [0, 0, 0, 0]
+    m = st.get("mh") if isinstance(st, dict) else None
+    if not isinstance(m, dict):
+        return out
+    inv = m.get("inv") if isinstance(m.get("inv"), list) else []
+    for t in (1, 2, 3):
+        try:
+            out[t] += max(0, int(inv[t - 1] if len(inv) >= t else 0))
+        except Exception:
+            out[t] += 10 ** 6
+    for v in ((m.get("on") or {}).values() if isinstance(m.get("on"), dict) else ()):
+        t = sim.mh_tier(v)
+        out[t if t else 1] += 1 if t else 10 ** 6
+    return out
+
+
+def mh_guard(old, new, g):
+    """Ejder Mührü yalnızca sunucudan (arena sandığı) gelir. Birleştirme: 3 düşük kademe = 1 üst kademe.
+    Takma/sökme sayıyı değiştirmez. Değer = I:1, II:3, III:9; toplam değer artışı sunucu izninden fazla olamaz,
+    hiçbir kademe izin + birleştirmeyle açıklanamayacak kadar artamaz."""
+    if new.get("mh") is None:
+        return None
+    if not isinstance(new.get("mh"), dict):
+        return "mühür"
+    on = new["mh"].get("on") or {}
+    if not isinstance(on, dict) or len(on) > 140 or any(k not in sim.SK or "~" in k or not sim.mh_tier(v) for k, v in on.items()):
+        return "mühür"
+    o, n = mh_counts(old), mh_counts(new)
+    gm = g.get("mh") or {}
+    gv = [0] + [int(gm.get(str(t)) or 0) for t in (1, 2, 3)]
+    val = lambda c: c[1] + 3 * c[2] + 9 * c[3]
+    if val(n) - val(o) > val(gv):
+        return "mühür artışı"
+    if n[3] - o[3] > gv[3] + (o[2] + gv[2] + (o[1] + gv[1]) // 3) // 3:
+        return "mühür artışı"
+    if n[2] - o[2] > gv[2] + (o[1] + gv[1]) // 3:
+        return "mühür artışı"
     return None
 
 
@@ -822,8 +914,11 @@ def _clean_meta(m: dict, username: str) -> dict:
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
         "kn": str(m.get("kn") or "") if kn_ok(str(m.get("kn") or "")) else "",
         # savaşan pet [kimlik, seviye] ve pet bonusları (PvP'de iki tarafın peti de savaşır)
-        "pb": [m["pb"][0], max(1, min(30, int(m["pb"][1] or 1)))] if isinstance(m.get("pb"), list) and len(m["pb"]) >= 2 and m["pb"][0] in sim.PET_SK and isinstance(m["pb"][1], (int, float)) else None,
+        "pb": [m["pb"][0], max(1, min(30, int(m["pb"][1] or 1)))] if isinstance(m.get("pb", "pr"), list) and len(m["pb"]) >= 2 and m["pb"][0] in sim.PET_SK and isinstance(m["pb"][1], (int, float)) else None,
         "pp": mfnum(m, "pp", 60), "ps": mfnum(m, "ps", 60),
+        # savaşan peri [kimlik, seviye] (20. seviyeden itibaren; PvP'de iki tarafın perisi de gelir)
+        "mh": {k: sim.mh_tier(v) for k, v in list(m["mh"].items())[:12] if isinstance(k, str) and k in sim.SK and "~" not in k and sim.mh_tier(v)} if isinstance(m.get("mh"), dict) else None,
+        "pr": [m["pr"][0], max(1, min(50, int(m["pr"][1] or 1)))] if isinstance(m.get("pr"), list) and len(m["pr"]) >= 2 and m["pr"][0] in sim.PERI and isinstance(m["pr"][1], (int, float)) and num("l", 1, 80) >= 20 else None,
     }
 
 
@@ -868,6 +963,8 @@ def save(s, authorization):
     cm = clean_meta(meta, u["username"])
     own = ((s.state.get("sk") or {}).get("lv") or {}) if isinstance(s.state.get("sk"), dict) else {}
     cm["sk3"] = [[i, max(1, min(lv, int(own.get(i) or 1) if isinstance(own.get(i), (int, float)) else 1))] for i, lv in cm.get("sk3") or []]
+    mon = ((s.state.get("mh") or {}).get("on") or {}) if isinstance(s.state.get("mh"), dict) else {}
+    cm["mh"] = {k: v for k, v in (cm.get("mh") or {}).items() if isinstance(mon, dict) and sim.mh_tier(mon.get(k)) == v} or None
     q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(cm), u["id"]), commit=True)
     return {"rev": rev, "t": time.time()}
 
@@ -1013,7 +1110,7 @@ def town(qs, authorization):
             m = json.loads(r["meta"] or "{}")
             bz = TOWN_BZ.get(uid)
             players.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "sk": m.get("sk", ""), "pt": m.get("pt", ""),
-                            "mt": m.get("mt", "") if area in OPEN_AREAS else "", "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "pas": (1 if area == "orman" and orman_en(uid, now)[0] < 1 else 0), "fr": m.get("fr", ""), "tt": m.get("tt", ""), "kn": m.get("kn", "")})
+                            "mt": m.get("mt", "") if area in OPEN_AREAS else "", "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "g": m.get("g", ""), "bz": bz[0] if bz else 0, "pas": (1 if area == "orman" and orman_en(uid, now)[0] < 1 else 0), "sf": (1 if area == "orman" and orman_safe(uid, now) else 0), "fr": m.get("fr", ""), "tt": m.get("tt", ""), "kn": m.get("kn", "")})
         if area != "kasaba":
             players = players[:30]
         inside = {"taverna": sum(1 for v in here.values() if v[0] == "taverna"), "lonca": sum(1 for k, v in here.items() if v[0] == "lonca" and my_gid and gids.get(k) == my_gid)}
@@ -1078,6 +1175,8 @@ def orman_mob_loot(L, boss):
         rw["mats"]["toz"] = random.randint(1, 8 if boss else 4)
     if random.random() < 0.15 * m:
         rw["stones"] = {random.choice(OR_STONES) + "1": 1}
+    if boss or random.random() < 0.40:   # Peri Tozu: yalnızca Karanlık Orman yaratıklarından
+        rw["mats"]["ptoz"] = random.randint(8, 15) if boss else random.randint(1, 3)
     if random.random() < (1.0 if boss else 0.30):
         r = random.random()
         rw["items"] = [{"t": tier_of(L), "r": 4 if r < 0.04 else 3 if r < 0.18 else 2 if r < 0.5 else 1, "p": 0}]
@@ -1478,7 +1577,7 @@ def orman_saldir(b, authorization):
                 send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. +{OR_ONUR_W} onur kazandın.", rew)
         out = orman_view(u["id"], now)
     sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi ve {OR_ONUR_W} onur kazandı!")
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pp", "ps", "pt", "kn")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
@@ -1501,7 +1600,7 @@ def dostluk(b, authorization):
         raise HTTPException(409, "Bu oyuncu henüz düelloya hazır değil")
     ma["n"], mb["n"] = u["username"], t["username"]
     res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(u["id"], t["id"], time.time()))
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "cr", "kn", "pt", "pb", "pp", "ps")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "cr", "kn", "pt", "pb", "pr", "mh", "pp", "ps")}
     return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb),
             "me": {"n": u["username"]}, "foe": {"n": t["username"]}}
 
@@ -1761,6 +1860,246 @@ def arena(authorization):
     m = secrets.SystemRandom().choice(cands)
     return {"opp": m, "opps": [m]}
 
+
+
+# ======================= Haftalık Arena Sıralaması ve Arena Sandığı =======================
+# Hafta Pazartesi 00:00 (İstanbul) başlar. Haftalık arena puanı sunucuda tutulur (kv 'apuan:uid'); her hafta 0'dan başlar, oyuncu
+# kayıtlarına dokunulmaz. Arena savaşları sunucuda yapılır; saldırılan oyuncuya rapor yazılır (kv 'arap:uid').
+# Hafta bitince ilk 100'e Arena Sandığı verilir (sunucuda tutulur: kv 'asand:uid').
+AH_ODUL = ((1, 10), (2, 8), (3, 6), (10, 4), (20, 3), (50, 2), (100, 1))
+AH_CACHE = {"t": 0, "rows": None}
+
+
+def ah_week(now):
+    return (int((now + 10800) // 86400) + 3) // 7
+
+
+def ah_end(w):
+    return ((w + 1) * 7 - 3) * 86400 - 10800
+
+
+def ah_chests_for(rank):
+    for lim, n in AH_ODUL:
+        if rank <= lim:
+            return n
+    return 0
+
+
+AP_ATK_W, AP_ATK_L, AP_DEF_W, AP_DEF_L = 30, -15, 10, -15   # saldıran kazanır +30 / kaybeder −15 · savunan kazanır +10 / kaybeder −15
+AB_MAX, AB_SN = 5, 1800                                        # arena hakkı: en fazla 5, 30 dakikada 1 dolar (sunucuda)
+
+
+def ap_get(uid, w):
+    v = kv_get("apuan:%d" % uid) or {}
+    return int(v.get("p") or 0) if v.get("w") == w else 0
+
+
+def ap_add(uid, w, d):
+    p_ = max(0, ap_get(uid, w) + d)
+    kv_set("apuan:%d" % uid, {"w": w, "p": p_})
+    return p_
+
+
+def ah_rows(w):
+    pts = {}
+    for r in q("SELECT k, v FROM kv WHERE k LIKE 'apuan:%'"):
+        try:
+            v = json.loads(r["v"])
+            if v.get("w") == w and int(v.get("p") or 0) > 0:
+                pts[int(r["k"].split(":")[1])] = int(v["p"])
+        except Exception:
+            pass
+    if not pts:
+        return []
+    out = []
+    ids = list(pts)
+    for k in range(0, len(ids), 400):
+        part = ids[k:k + 400]
+        for r in q("SELECT id, username, login, meta FROM users WHERE id IN (%s)" % ",".join("?" * len(part)), tuple(part)):
+            if is_gm_user(r):
+                continue
+            m = json.loads(r["meta"] or "{}")
+            out.append({"id": r["id"], "n": r["username"], "c": m.get("c"), "l": m.get("l", 1), "g": pts[r["id"]]})
+    out.sort(key=lambda x: (-x["g"], x["id"]))
+    return out
+
+
+def arena_hafta_tick(now):
+    if now - AH_CACHE.get("tick", 0) < 60:
+        return
+    AH_CACHE["tick"] = now
+    w = ah_week(now)
+    st = kv_get("ahafta")
+    if not st:
+        kv_set("ahafta", {"w": w})
+        return
+    if st.get("w", w) >= w:
+        return
+    rows = ah_rows(st.get("w"))[:100]
+    son = []
+    with LOCK:
+        for i, x in enumerate(rows, 1):
+            n = ah_chests_for(i)
+            if n < 1:
+                continue
+            kv_set("asand:%d" % x["id"], int(kv_get("asand:%d" % x["id"]) or 0) + n)
+            send_mail(x["id"], "turnuva", "Haftalık Arena Ödülü",
+                      "Geçen haftanın arena sıralamasında %d. oldun (%d puan). %d Arena Sandığı kazandın! Sandıklarını Arena > Haftalık bölümünden açabilirsin." % (i, x["g"], n))
+            son.append({"r": i, "n": x["n"], "c": x["c"], "g": x["g"], "s": n})
+        kv_set("ahafta_son", {"w": st.get("w"), "top": son[:10]})
+        kv_set("ahafta", {"w": w})
+    AH_CACHE["t"] = 0
+
+
+def ab_tickets(uid, now, use=0):
+    v = kv_get("abilet:%d" % uid) or {"n": AB_MAX, "t": now}
+    n, t0 = int(v.get("n", AB_MAX)), float(v.get("t", now))
+    if n < AB_MAX:
+        add = int((now - t0) // AB_SN)
+        if add:
+            n, t0 = min(AB_MAX, n + add), t0 + add * AB_SN
+    else:
+        t0 = now
+    if use:
+        if n < use:
+            return None
+        if n >= AB_MAX:
+            t0 = now
+        n -= use
+    kv_set("abilet:%d" % uid, {"n": n, "t": t0})
+    return n, t0
+
+
+AR_PUB = ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")
+
+
+def arena_fight(aid, bid, now, onur=True):
+    """Arena savaşı (sunucuda): iki tarafın haftalık puanı güncellenir, iki tarafa da rapor yazılır. Botlar da aynı yoldan savaşır."""
+    ra = q("SELECT username, meta FROM users WHERE id = ?", (aid,), one=True)
+    rb = q("SELECT username, meta FROM users WHERE id = ?", (bid,), one=True)
+    if not ra or not rb:
+        return None
+    ma, mb = json.loads(ra["meta"] or "{}"), json.loads(rb["meta"] or "{}")
+    ma["n"], mb["n"] = ra["username"], rb["username"]
+    res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(aid, bid, now))
+    win = bool(res["win"])
+    w = ah_week(now)
+    da, db_ = (AP_ATK_W, AP_DEF_L) if win else (AP_ATK_L, AP_DEF_W)
+    with LOCK:
+        pa, pb = ap_add(aid, w, da), ap_add(bid, w, db_)
+        rid = store_report("arena", {"an": ra["username"], "bn": rb["username"], "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "win": win})
+        for uid, kind, other, om, won, d in ((aid, "atk", rb["username"], mb, win, da), (bid, "def", ra["username"], ma, not win, db_)):
+            lst = (kv_get("arap:%d" % uid) or [])[-39:]
+            lst.append({"t": now, "k": kind, "n": other, "c": om.get("c"), "l": om.get("l", 1), "w": 1 if won else 0, "d": d, "id": rid})
+            kv_set("arap:%d" % uid, lst)
+    AH_CACHE["t"] = 0
+    onur_ = random.randint(24, 38) if win and onur else 0
+    return {"win": win, "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "an": ra["username"], "bn": rb["username"],
+            "d": da, "p": pa, "fd": db_, "fp": pb, "onur": onur_, "rid": rid}
+
+
+def arena_saldir(b, authorization):
+    """Oyuncunun arena saldırısı: rastgele rakip (oyuncu ya da bot), 1 arena hakkı harcanır."""
+    u = auth(authorization)
+    now = time.time()
+    me = json.loads(u["meta"] or "{}")
+    if not (me.get("hp", 0) > 10 and me.get("atk", 0) > 1):
+        raise HTTPException(409, "Kahraman bilgilerin henüz kaydedilmedi, biraz sonra tekrar dene")
+    with LOCK:
+        if ab_tickets(u["id"], now, use=1) is None:
+            raise HTTPException(409, "Arena hakkın yok (30 dakikada 1 dolar)")
+    rows = q("SELECT id, username, login, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
+    cands = [r for r in rows if not is_gm_user(r)]
+    cands = [r for r in cands if (lambda m: m.get("hp", 0) > 10 and m.get("atk", 0) > 1)(json.loads(r["meta"] or "{}"))]
+    if not cands:
+        with LOCK:
+            v = ab_tickets(u["id"], now)
+            kv_set("abilet:%d" % u["id"], {"n": min(AB_MAX, v[0] + 1), "t": v[1]})
+        raise HTTPException(404, "Şu an arenada rakip yok")
+    t = secrets.SystemRandom().choice(cands)
+    out = arena_fight(u["id"], t["id"], now)
+    if out["onur"]:
+        grant_add(u["id"], {"mats": {"onur": out["onur"]}})
+    n, t0 = ab_tickets(u["id"], now)
+    out.update({"bilet": n, "biletT": t0 + AB_SN if n < AB_MAX else 0})
+    if out["win"]:
+        sys_chat("savas", f"{u['username']} arenada {t['username']} oyuncusunu yendi.")
+    return out
+
+
+def arena_rapor(authorization):
+    u = auth(authorization)
+    lst = list(reversed(kv_get("arap:%d" % u["id"]) or []))
+    w = ah_week(time.time())
+    return {"list": lst, "p": ap_get(u["id"], w)}
+
+
+def arena_rapor_one(rid, authorization):
+    u = auth(authorization)
+    if not any(x.get("id") == rid for x in (kv_get("arap:%d" % u["id"]) or [])):
+        raise HTTPException(404, "Savaş kaydı bulunamadı")
+    r = q("SELECT * FROM reports WHERE id = ?", (rid,), one=True)
+    if not r:
+        raise HTTPException(404, "Savaş kaydı silinmiş")
+    return {"id": r["id"], "kind": r["kind"], "ts": r["ts"], "data": json.loads(r["data"])}
+
+
+def arena_hafta(authorization):
+    u = auth(authorization)
+    now = time.time()
+    w = ah_week(now)
+    if now - AH_CACHE["t"] > 20 or AH_CACHE["rows"] is None or AH_CACHE.get("w") != w:
+        AH_CACHE["rows"] = ah_rows(w)
+        AH_CACHE["t"], AH_CACHE["w"] = now, w
+    rows = AH_CACHE["rows"]
+    me = next((i for i, x in enumerate(rows, 1) if x["id"] == u["id"]), 0)
+    n, t0 = ab_tickets(u["id"], now)
+    return {"end": ah_end(w), "top": [{"r": i, "n": x["n"], "c": x["c"], "l": x["l"], "g": x["g"], "s": ah_chests_for(i)} for i, x in enumerate(rows[:100], 1)],
+            "me": {"r": me, "g": ap_get(u["id"], w), "s": ah_chests_for(me) if me else 0}, "bilet": n, "biletT": t0 + AB_SN if n < AB_MAX else 0,
+            "odul": AH_ODUL, "sandik": int(kv_get("asand:%d" % u["id"]) or 0), "son": kv_get("ahafta_son"),
+            "kural": [AP_ATK_W, AP_ATK_L, AP_DEF_W, AP_DEF_L]}
+
+
+def ah_roll(L):
+    """Bir Arena Sandığı: altın her zaman; güçlendirme taşı; çok düşük şansla 50–100 elmas, Taş V ve Ejder Mührü."""
+    R = secrets.SystemRandom()
+    rw = {"gold": int((3000 + L * 1200) * R.uniform(0.8, 1.2)), "mats": {}}
+    for i in range(2):
+        if i and R.random() >= 0.5:
+            break
+        x = R.random() * 100
+        lv = 5 if x < 0.8 else 4 if x < 6 else 3 if x < 22 else 2 if x < 52 else 1
+        rw["mats"]["gt%d" % lv] = rw["mats"].get("gt%d" % lv, 0) + {1: R.randint(3, 8), 2: R.randint(2, 5), 3: R.randint(1, 3), 4: 1, 5: 1}[lv]
+    if R.random() < 0.03:
+        rw["gems"] = R.randint(50, 100)
+    if R.random() < 0.03:
+        y = R.random() * 100
+        rw["mh"] = {"3" if y < 3 else "2" if y < 20 else "1": 1}
+    return rw
+
+
+def arena_sandik(b, authorization):
+    u = auth(authorization)
+    L = int(json.loads(u["meta"] or "{}").get("l") or 1)
+    with LOCK:
+        have = int(kv_get("asand:%d" % u["id"]) or 0)
+        n = max(1, min(10, int(b.get("n") or 1)))
+        if have < 1:
+            raise HTTPException(409, "Açılacak Arena Sandığın yok")
+        n = min(n, have)
+        kv_set("asand:%d" % u["id"], have - n)
+    lst = [ah_roll(L) for _ in range(n)]
+    tot = {"gold": 0, "gems": 0, "mats": {}, "mh": {}}
+    for r in lst:
+        tot["gold"] += r.get("gold", 0)
+        tot["gems"] += r.get("gems", 0)
+        for k, v in r.get("mats", {}).items():
+            tot["mats"][k] = tot["mats"].get(k, 0) + v
+        for k, v in (r.get("mh") or {}).items():
+            tot["mh"][k] = tot["mh"].get(k, 0) + v
+    tot = {k: v for k, v in tot.items() if v}
+    grant_add(u["id"], tot)
+    return {"ok": True, "rew": tot, "list": lst, "left": have - n}
 
 
 # ======================= ortak yardımcılar =======================
@@ -2866,7 +3205,7 @@ MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kal
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası", "ptoz": "Peri Tozu",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
@@ -3331,7 +3670,7 @@ def tourn_resolve_round(rec, now):
             wa = res["win"]
             m["s"] = f"{res['t']} tur · kalan can %{res['pa'] if wa else res['pb']}"
             try:
-                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "kn", "sp", "tt", "dg", "pn", "rd", "md", "pd", "mc", "hl", "pt", "pb", "pp", "ps")
+                keep = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "kn", "sp", "tt", "dg", "pn", "rd", "md", "pd", "mc", "hl", "pt", "pb", "pr", "mh", "pp", "ps")
                 m["rep"] = store_report("pvp", {"kind": "pvp", "title": f"Turnuva · {rd['name']}", "an": m["an"], "bn": m["bn"],
                                                 "a": {k: ma.get(k) for k in keep}, "b": {k: mb.get(k) for k in keep}, "win": bool(wa), "t": res["t"], "s": m["s"]})
             except Exception:
@@ -3447,9 +3786,10 @@ def scheduler():
             war_tick(now)
             kw_tick(now)
             denetim_tick(now)
+            arena_hafta_tick(now)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ?", (now,)):
                 raid_run(r)
-            q("DELETE FROM reports WHERE ts < ? AND id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL)", (now - 86400,), commit=True)
+            q("DELETE FROM reports WHERE ts < ? AND id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL) AND NOT (kind = 'arena' AND ts > ?)", (now - 86400, now - 8 * 86400), commit=True)
         except Exception as e:  # noqa
             print("SCHED ERR", repr(e), flush=True)
         time.sleep(2)
@@ -3668,7 +4008,7 @@ def profile(name, authorization):
                         pass
         except Exception:
             pass
-    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt", "kn", "pb", "pp", "ps")},
+    return {"n": r["username"], "m": {k: m.get(k) for k in ("c", "kd", "l", "p", "a", "k", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "g", "tt", "fr", "pt", "dg", "pn", "rd", "md", "mc", "hl", "sk3", "wp", "au", "sp", "mt", "kn", "pb", "pr", "mh", "pp", "ps")},
             "eq": eq, "slp": slp, "on": r["last_seen"] > time.time() - ONLINE_SEC, "gm": is_gm(r["username"]), "ruler": (kv_get("ruler") or {}).get("n") == r["username"], "seen": r["last_seen"]}
 
 
@@ -3912,7 +4252,7 @@ def war_attack(authorization):
         db.commit()
     gn = w["nb"] if w["ga"] == m["guild_id"] else w["na"]
     sys_chat(f"lonca:{m['guild_id']}", f"{u['username']}, {f['username']} ({gn}) karşısında " + (f"kazandı: +{pts} puan." if pts else "kaybetti."))
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pp", "ps", "pt", "kn")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     return {"ok": True, "win": res["win"], "pts": pts, "left": WAR_ATT - me["att"] - 1, "t": res["t"], "pa": res["pa"], "pb": res["pb"], "bg": random.choice(WAR_BGS),
             "a": pub(ma), "b": pub(mb),
             "foe": {"n": f["username"], "c": mb.get("c"), "l": mb.get("l", 1), "p": mb.get("p", 0), "g": gn},
@@ -4148,7 +4488,7 @@ def kw_garrison(ref, n, f):
     return out
 
 
-KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p", "pb", "pp", "ps")
+KEEP = ("c", "sk", "l", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk3", "wp", "au", "sp", "tt", "dg", "pn", "rd", "md", "mc", "hl", "pt", "p", "pb", "pr", "mh", "pp", "ps")
 
 
 def kw_fight(A, B, seed):
@@ -4431,6 +4771,11 @@ ROUTES = {
     ("POST", "/api/chat"): lambda b, a, qs: chat_post(Obj(b, ch="", text="", sys=False), a),
     ("GET", "/api/players"): lambda b, a, qs: players(a),
     ("GET", "/api/arena"): lambda b, a, qs: arena(a),
+    ("GET", "/api/arena/hafta"): lambda b, a, qs: arena_hafta(a),
+    ("POST", "/api/arena/saldir"): lambda b, a, qs: arena_saldir(b or {}, a),
+    ("GET", "/api/arena/rapor"): lambda b, a, qs: arena_rapor(a),
+    ("GET", "/api/arena/rapor1"): lambda b, a, qs: arena_rapor_one(int((qs.get("id") or ["0"])[0] or 0), a),
+    ("POST", "/api/arena/sandik"): lambda b, a, qs: arena_sandik(b or {}, a),
     ("GET", "/api/mail"): lambda b, a, qs: mail_list(a),
     ("POST", "/api/mail/read"): lambda b, a, qs: mail_read(Obj(b, id=0), a),
     ("POST", "/api/mail/readall"): lambda b, a, qs: mail_readall(Obj(b, kinds=[]), a),
@@ -4506,7 +4851,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
