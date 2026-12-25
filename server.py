@@ -173,7 +173,7 @@ def check_state(st):
     ok = ok and num(st.get("gold")) and num(st.get("gems"), 10**9) and num(st.get("level"), 80) and all(num(v, 10**8) for v in mats.values())
     for it in (bag + list(eq.values())) if ok else []:
         if it is not None:
-            ok = ok and isinstance(it, dict) and num(it.get("plus"), 20) and num(it.get("tier"), 8) and num(it.get("rar"), 5)
+            ok = ok and isinstance(it, dict) and num(it.get("plus"), 20) and num(it.get("tier"), 8) and num(it.get("rar"), 6)
     al2 = st.get("alloc2") or {}
     ok = ok and isinstance(al2, dict) and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in al2.values())
     ok = ok and sum(al2.values() if isinstance(al2, dict) else [0]) <= 5 * max(0, int(st.get("level") or 1) - 1)
@@ -234,6 +234,19 @@ def kitap_roll(kind, mats=None):
     if R.random() < KITAP_SANS.get(kind, 0):
         k = R.choice(KITAPLAR)
         mats[k] = mats.get(k, 0) + 1
+    return mats
+
+
+# Kanat evrimi malzemeleri: Kanat Parçası (kp) ve evrim için Kanat Ruhu (kr). Dünya bossu ve lonca raidinden düşer.
+KANAT_DROP = {"wb_top": ((18, 30), 0.02), "wb": ((8, 15), 0.004), "raid": ((25, 40), 0.03), "raid_kayip": ((4, 8), 0.0)}
+
+
+def kanat_roll(kind, mats=None):
+    mats = dict(mats or {})
+    (lo, hi), kr = KANAT_DROP[kind]
+    mats["kp"] = mats.get("kp", 0) + R.randint(lo, hi)
+    if R.random() < kr:
+        mats["kr"] = mats.get("kr", 0) + 1
     return mats
 
 
@@ -335,7 +348,7 @@ def item_ok(it, L):
     if not isinstance(it, dict):
         return "eşya biçimi"
     tier, rar, plus = int(it.get("tier") or 0), int(it.get("rar") or 0), int(it.get("plus") or 0)
-    if not (0 <= tier <= 8 and 0 <= rar <= 5 and 0 <= plus <= 15):
+    if not (0 <= tier <= 8 and 0 <= rar <= 6 and 0 <= plus <= 15) or (rar == 6 and tier != 8):
         return "eşya değeri"
     efs = it.get("efs") or []
     if not isinstance(efs, list) or len(efs) > 6:
@@ -348,9 +361,10 @@ def item_ok(it, L):
         if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0 or v > EFS_MAX[e["k"]] * scale * 1.05 + 1:
             return "efsun değeri"
     so = it.get("sockets")
-    if so is not None and (not isinstance(so, (int, float)) or so > 3):
+    smax = 4 if rar == 6 else 3     # İlahi: 1 ekstra taş yuvası
+    if so is not None and (not isinstance(so, (int, float)) or so > smax):
         return "yuva sayısı"
-    if len(it.get("stones") or []) > 3:
+    if len(it.get("stones") or []) > smax:
         return "yuva taşı"
     return None
 
@@ -395,6 +409,9 @@ def guard_save(uid, old, new, old_ts):
         inc = (v or 0) - (om.get(k) or 0)
         if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
             return "malzeme artışı: %s +%d" % (k, inc)
+    why = evk_guard(old, new, om, nm, gm, L)
+    if why:
+        return why
     # Yetenek seviyeleri yalnızca Yetenek Kitabı harcanarak artar: artan seviye sayısı harcanan kitaptan fazla olamaz
     try:
         olv = ((old.get("sk") or {}).get("lv") or {}) if isinstance(old.get("sk"), dict) else {}
@@ -698,6 +715,47 @@ KANAT_IDS = (
     "kafes", "ayna", "katedral", "kokdal", "bosluk", "orak", "kukla", "fener", "kasap", "mezar", "dikis", "tutulma",
     "altinmelek", "ankaalev", "aurora", "altinyaprak", "gokcark", "kilicmelek",
 )
+# Evrimleşen kanat (10. seviyede seçilir): ev_<tür>_<evrim>
+EVK_TYPES = ("melek", "iblis", "seytan", "kutsal", "ejder")
+EVK_RE = re.compile(r"ev_(%s)_(10|[1-9])" % "|".join(EVK_TYPES))
+
+
+def kn_ok(x):
+    """Eski mağaza kanatları kaldırıldı: yalnızca evrimleşen kanat görünür."""
+    return bool(EVK_RE.fullmatch(str(x or "")))
+
+
+def evk_cost(k):
+    """Kanadın bu evrim/seviyeye gelene kadar harcanan toplam (Kanat Parçası, Kanat Ruhu)."""
+    if not k:
+        return 0, 0
+    e, l = int(k.get("e") or 1), int(k.get("l") or 1)
+    kp = sum(math.ceil((3 + j) * i ** 1.4) for i in range(1, e) for j in range(1, 10)) + sum(math.ceil(60 * i ** 1.4) for i in range(1, e))
+    kp += sum(math.ceil((3 + j) * e ** 1.4) for j in range(1, l))
+    return kp, e - 1
+
+
+def evk_guard(old, new, om, nm, gm, L):
+    ne, oe = new.get("evk"), old.get("evk")
+    if ne is None:
+        return None
+    if not isinstance(ne, dict) or ne.get("t") not in EVK_TYPES:
+        return "kanat"
+    for f in ("e", "l"):
+        v = ne.get(f)
+        if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 10:
+            return "kanat seviyesi"
+    if isinstance(oe, dict) and oe.get("t") in EVK_TYPES and oe.get("t") != ne.get("t"):
+        return "kanat türü"
+    if not isinstance(oe, dict) and L < 10:
+        return "kanat seviyesi"
+    okp, okr = evk_cost(oe if isinstance(oe, dict) and oe.get("t") in EVK_TYPES else None)
+    nkp, nkr = evk_cost(ne)
+    spent_kp = (om.get("kp") or 0) + gm.get("kp", 0) - (nm.get("kp") or 0)
+    spent_kr = (om.get("kr") or 0) + gm.get("kr", 0) - (nm.get("kr") or 0)
+    if nkp - okp > max(0, spent_kp) or nkr - okr > max(0, spent_kr):
+        return "kanat yükseltmesi"
+    return None
 
 
 def _clean_meta(m: dict, username: str) -> dict:
@@ -722,7 +780,7 @@ def _clean_meta(m: dict, username: str) -> dict:
         "skr": clean_sk3(m.get("skr"), c_cls, num("l", 1, 80)) if m.get("skr") else [],   # lonca raidi ve dünya boss'u dizilimi
         "fr": str(m.get("fr") or "") if str(m.get("fr") or "") in ("ejder", "buz", "alev", "tac", "golge", "noel") else "",
         "mt": str(m.get("mt") or "") if str(m.get("mt") or "") in MOUNT_IDS else "",
-        "kn": str(m.get("kn") or "") if str(m.get("kn") or "") in KANAT_IDS else "",
+        "kn": str(m.get("kn") or "") if kn_ok(str(m.get("kn") or "")) else "",
         # savaşan pet [kimlik, seviye] ve pet bonusları (PvP'de iki tarafın peti de savaşır)
         "pb": [m["pb"][0], max(1, min(30, int(m["pb"][1] or 1)))] if isinstance(m.get("pb"), list) and len(m["pb"]) >= 2 and m["pb"][0] in sim.PET_SK and isinstance(m["pb"][1], (int, float)) else None,
         "pp": mfnum(m, "pp", 60), "ps": mfnum(m, "ps", 60),
@@ -1832,6 +1890,40 @@ def kostum_iade():
     return n
 
 
+def kanat_iade():
+    """Tek seferlik: mağazadaki 30 eski kanat kaldırıldı (yerine evrimleşen kanat geldi). Satın alınmış her kanadın
+    bedeli (2000 elmas) postayla iade edilir. Oyuncu kayıtları yalnızca OKUNUR, hiçbir kayıt değiştirilmez."""
+    key = "iade:kanat_2026_12"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        rows = db.execute("SELECT user_id, state FROM saves").fetchall()
+        now, n = time.time(), 0
+        try:
+            for r in rows:
+                try:
+                    st = json.loads(r["state"])
+                    owned = {x for x in (((st.get("wings") or {}).get("owned")) or []) if isinstance(x, str) and x in KANAT_IDS}
+                except Exception:
+                    continue
+                if not owned:
+                    continue
+                rew = {"gems": 2000 * len(owned)}
+                db.execute("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, 'guncelleme', ?, ?, ?, NULL)",
+                           (r["user_id"], now, "Kanat iadesi",
+                            "Mağazadaki eski kanatlar kaldırıldı; yerine 10. seviyede açılan, yükseltilip evrimleştirilen yeni kanat sistemi geldi (Karakter > Kanat). "
+                            "Satın aldığın %d kanadın bedeli (%d elmas) ekte iade edildi." % (len(owned), rew["gems"]),
+                            json.dumps(rew)))
+                n += 1
+            db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": n})))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    print("[iade] %d oyuncuya kaldırılan kanatların bedeli iade edildi" % n, flush=True)
+    return n
+
+
 ESKI_KANATLAR = ("buz", "anka", "golge", "ejder", "kutsal", "peri")
 
 
@@ -1867,7 +1959,7 @@ def eski_kanat_kaldir():
                     meta = json.loads(r["meta"]) if r["meta"] else None
                 except Exception:
                     continue
-                if isinstance(meta, dict) and meta.get("kn") and meta.get("kn") not in KANAT_IDS:
+                if isinstance(meta, dict) and meta.get("kn") and not kn_ok(meta.get("kn")):
                     meta["kn"] = ""
                     db.execute("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(meta, ensure_ascii=False), r["id"]))
             db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "n": n})))
@@ -2026,6 +2118,19 @@ exp_unit = lambda L: 14 + L * 8
 gold_unit = lambda L: 8 + L * 6
 tier_of = lambda L: max(0, min(MAX_TIER, L // 10))
 R = random.SystemRandom()
+
+
+def ilahi_ok(L, t):
+    """İlahi (6) yalnızca 80. seviyedeki oyuncuya, 80. seviye (Tengri) ödülünde düşer."""
+    return int(L or 0) >= 80 and int(t or 0) >= MAX_TIER
+
+
+def ilahi_duyur(name, where):
+    try:
+        if name:
+            sys_chat("dunya", f"{name} {where} ödülünden İlahi ekipman kazandı!")
+    except Exception:
+        pass
 
 
 def roll_rar(w):
@@ -2271,9 +2376,12 @@ def wb_run(gen, wb=None):
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if wins[team_of[i]] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
             rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})
+        if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
+            rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
+            ilahi_duyur(p.get("n"), "Dünya Bossu")
         if R.random() < (0.6 if rank <= 3 else 0.3):
             rew["mats"] = {"kagit": 1}
-        rew["mats"] = kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats")))
+        rew["mats"] = kanat_roll("wb_top" if rank <= 3 else "wb", kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))))
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
@@ -2406,7 +2514,10 @@ def dg_run(d, uids, bots=False):
                    "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
-                rew["items"].append({"r": roll_rar([0, 0, 30, 45, 20, 5]), "t": t, "p": 0})
+                rr = roll_rar([0, 0, 30, 45, 20, 5, 0.2 if ilahi_ok(p["l"], t) else 0])
+                rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
+                if rr == 6:
+                    ilahi_duyur(p.get("n"), d["name"])
             if R.random() < 0.3:
                 rew["mats"] = {"kagit": 1}
             rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
@@ -2659,13 +2770,16 @@ def raid_run(r):
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
             if R.random() < 0.10:
                 rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": 0})
-            rew["mats"] = kitap_roll("raid", gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2}))
+            if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004:
+                rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
+                ilahi_duyur(p.get("n"), rd["name"])
+            rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})))
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
             body = f"{len(ps)} lonca üyesi 10 aşamayı geçip {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Garanti Efsanevi ekipmanın ektedir."
         else:
-            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": 1, "items": []}
+            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": 1, "items": [], "mats": kanat_roll("raid_kayip")}
             title = f"Lonca Raidi · {rd['name']} · Yenilgi"
             body = f"{len(ps)} lonca üyesi {rd['name']} raidinde {res.get('reached', 1)}/{len(res.get('stages') or [1] * 10)}. aşamada düştü. Hasarın: {fnum(dealt)}. Daha fazla üyeyle tekrar deneyin. Teselli ödülün ektedir."
         send_mail(p["uid"], "raid", title, body, rew, rid)
@@ -2680,7 +2794,7 @@ MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kal
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"ms_ruh", "ms_ay", "ms_deri", "ms_yun", "ms_demir", "ms_celik", "iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
@@ -2701,20 +2815,20 @@ def clean_item(it):
     if slot not in MK_SLOT_CAT:
         raise HTTPException(400, "Geçersiz eşya")
     tier, rar, plus = int(it.get("tier", 0)), int(it.get("rar", 0)), int(it.get("plus", 0))
-    if not (0 <= tier <= MAX_TIER and 0 <= rar <= 5 and 0 <= plus <= 20):
+    if not (0 <= tier <= MAX_TIER and 0 <= rar <= 6 and 0 <= plus <= 20) or (rar == 6 and tier != MAX_TIER):
         raise HTTPException(400, "Geçersiz eşya")
     efs = []
-    for e in (it.get("efs") or [])[: (5 if rar == 5 else 4)]:
+    for e in (it.get("efs") or [])[: (6 if rar == 6 else 5 if rar == 5 else 4)]:
         if isinstance(e, dict) and KEY_RE.match(str(e.get("k", ""))):
             efs.append({"k": str(e["k"]), "v": max(0, min(999, int(e.get("v", 0))))})
     stones = []
-    for st in (it.get("stones") or [])[:3]:
+    for st in (it.get("stones") or [])[:(4 if rar == 6 else 3)]:
         if isinstance(st, dict) and KEY_RE.match(str(st.get("t", ""))):
             stones.append({"t": str(st["t"]), "l": max(1, min(10, int(st.get("l", 1))))})
         else:
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
-           "efs": efs, "sockets": max(1, min(3, int(it.get("sockets", 1)))), "stones": stones}
+           "efs": efs, "sockets": max(1, min(4 if rar == 6 else 3, int(it.get("sockets", 1)))), "stones": stones}
     if str(it.get("set") or "") in SET_INFO and SET_INFO[str(it["set"])][0] == tier:
         out["set"] = str(it["set"])
     try:
@@ -2769,12 +2883,12 @@ def market_mine(authorization):
     return {"now": now, "list": [mk_row(r, u["id"]) for r in rows], "max": MK_MAX, "fee": MK_FEE, "days": MK_DAYS}
 
 
-MK_ILVL, MK_RMULT = [1, 10, 20, 30, 40, 50, 60, 70, 80], [0.75, 1.0, 1.5, 2.0, 2.5, 3.0]
+MK_ILVL, MK_RMULT = [1, 10, 20, 30, 40, 50, 60, 70, 80], [0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
 
 
 def mk_floor(it):
     """Sistemin eşyaya verdiği satış fiyatı (nadirlik + seviye + güçlendirme): pazarda bunun altına ilan verilemez."""
-    t, r, p = max(0, min(8, int(it.get("tier", 0)))), max(0, min(5, int(it.get("rar", 0)))), int(it.get("plus") or 0)
+    t, r, p = max(0, min(8, int(it.get("tier", 0)))), max(0, min(6, int(it.get("rar", 0)))), int(it.get("plus") or 0)
     return max(1, round((40 + MK_ILVL[t] * 25) * MK_RMULT[r] * (1 + 0.18 * p + 0.008 * p * p) * (1 + p * 0.3)))
 
 
@@ -4408,6 +4522,7 @@ if __name__ == "__main__":
     duyuru_postala()
     hediye_onar()
     kostum_iade()
+    kanat_iade()
     threading.Thread(target=scheduler, daemon=True).start()
     botlar.start(sys.modules[__name__])
 

@@ -882,7 +882,7 @@ def refresh_bot(uid, b, now, st=None):
         tt = pick_title(b, owned, now)
         st["titles"] = {"owned": owned, "on": tt or None}
         _kh = zlib.crc32(("kanat:" + b["n"]).encode())
-        kn = S.KANAT_IDS[_kh % len(S.KANAT_IDS)] if S.KANAT_IDS and L >= 20 and _kh % 4 == 0 else ""
+        kn = "ev_%s_%d" % (S.EVK_TYPES[_kh % len(S.EVK_TYPES)], max(1, min(10, 1 + (L - 10) // 8 + (_kh // 7) % 2))) if L >= 10 and _kh % 3 else ""   # evrimleşen kanat
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
@@ -908,7 +908,7 @@ def give(b, st, it):
     st["bag"] = st["bag"][-24:]
 
 
-# ---------- gerçek oyun kuralları: enerji, macera, tecrübe, kamp, günlük görevler, kule ----------
+# ---------- gerçek oyun kuralları: enerji, macera, tecrübe, günlük görevler, kule ----------
 EXP_MULT = 0.25                      # oyundaki gibi (game.js EXP_MULT)
 MAX_EN, EN_SEC = 100, 180            # en fazla 100 dayanıklılık, 3 dakikada 1 dolar
 FIGHT_SEC = 25                       # bir macera savaşının ortalama süresi (sn)
@@ -917,7 +917,7 @@ GT_DROP_BOSS = [0.35, 0.12, 0.025, 0.002, 0]
 ZONE_LV = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 60), (60, 70), (70, 80)]
 BOSS_DAY = 3
 QUEST_DEF = [("kill", 30, {"gems": 10}), ("boss", 1, {"toz": 1}), ("arena", 3, {"gems": 8}), ("upg", 3, {"gold": 3000}),
-             ("tower", 2, {"gems": 6}), ("wb", 1, {"toz": 1}), ("camp", 1, {"gold": 1500})]
+             ("tower", 2, {"gems": 6}), ("wb", 1, {"toz": 1})]
 QUEST_BONUS = 50
 
 
@@ -979,20 +979,6 @@ def quests_check(b, st):
     if not qd["bonus"] and len(qd["done"]) >= len(QUEST_DEF):
         qd["bonus"] = True
         b["gems"] = int(b.get("gems", 0)) + QUEST_BONUS
-
-
-def camp_claim(b, st, mins):
-    """Kamp ödülü (oyundaki campRate, kamp seviyesi 1, en fazla 8 saat)."""
-    mins = int(min(480, mins))
-    if mins < 1:
-        return
-    L = int(b["lv"])
-    add_exp(b, (14 + L * 8) * 0.2333 * mins)
-    st["gold"] = int(st.get("gold", 0)) + int((8 + L * 6) * 0.45 * mins)
-    g = int(0.004 * mins + random.random())
-    if g:
-        st.setdefault("mats", {})["gt1"] = st["mats"].get("gt1", 0) + g
-    quest(b, "camp")
 
 
 def drop_mats(mats, tbl, rng):
@@ -1161,7 +1147,6 @@ def act_online(uid, b, now, online_ids):
     S.q("UPDATE users SET last_seen = ? WHERE id = ?", (now, uid), commit=True)
     if b.get("ttd") != S.ist_day():
         b["dirty"] = True                     # günde bir kez ünvanını gözden geçirir (takar, değiştirir ya da çıkarır)
-    # kamp: çevrimdışıyken biriken kamp ganimetini (en fazla 8 saat) girişte toplar
     seen = b.get("seen")
     b["seen"] = now
     with S.LOCK:
@@ -1170,8 +1155,6 @@ def act_online(uid, b, now, online_ids):
             refresh_bot(uid, b, now)
             st = load_state(uid)
         mats = st.setdefault("mats", {})
-        if seen and now - seen > 15 * 60:
-            camp_claim(b, st, (now - seen) / 60)
         # macera: enerjisi oldukça kendi seviyesine uygun bölgede savaşır (gerçek oyunun kuralları)
         fought = adventure(uid, b, st, now, rng) if play_mode(b, now, rng) == "savas" else False
         quests_check(b, st)
@@ -1546,7 +1529,7 @@ def mat_shop_try(uid, b, now):
 
 
 def fair_price(it):
-    return round((40 + [1, 10, 20, 30, 40, 50, 60, 70, 80][it["tier"]] * 25) * [0.75, 1.0, 1.5, 2.0, 2.5, 3.0][it["rar"]])
+    return round((40 + [1, 10, 20, 30, 40, 50, 60, 70, 80][it["tier"]] * 25) * [0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0][min(6, it["rar"])])
 
 
 def useful(b, st, it):
@@ -2011,7 +1994,7 @@ def donate_try(uid, b, now):
 #  - onaylanan sipariş teklifleri (en güçlü sinyal), oyuncudan oyuncuya pazar satışları, oyuncuların verdiği teklifler (zayıf sinyal).
 # Öğrenilen fiyat kv "piyasa" içinde tutulur: her eşya türü (yuva · kademe · nadirlik) için hareketli ortalama, önceki değer (yükseliş/düşüş) ve gözlem sayısı.
 PZ_TIER = [0.01, 0.03, 0.08, 0.18, 0.40, 1.0, 2.0, 3.5, 6.0]     # Lv 1, 10, 20 … 80 (Lv 50 = 1)
-PZ_RAR = [0.15, 0.25, 0.50, 1.0, 2.2, 4.5]                       # Sıradan, Sağlam, Nadir, Destansı (=1), Efsanevi, Mitik
+PZ_RAR = [0.15, 0.25, 0.50, 1.0, 2.2, 4.5, 12.0]                     # Sıradan, Sağlam, Nadir, Destansı (=1), Efsanevi, Mitik, İlahi
 PZ_BASE, PZ_WEAPON, PZ_SET = 85_000, 2.6, 1.25
 PZ_W = {"kabul": 0.5, "satis": 0.35, "teklif": 0.12}            # öğrenme ağırlıkları
 
@@ -2022,7 +2005,7 @@ def pz_key(it, cat=False):
 
 
 def pz_model(it):
-    t, r = max(0, min(8, int(it.get("tier", 0)))), max(0, min(5, int(it.get("rar", 0))))
+    t, r = max(0, min(8, int(it.get("tier", 0)))), max(0, min(6, int(it.get("rar", 0))))
     v = PZ_BASE * PZ_TIER[t] * PZ_RAR[r]
     if it["slot"] == "silah":
         v *= PZ_WEAPON

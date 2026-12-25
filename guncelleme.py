@@ -683,4 +683,42 @@ DUYURULAR = [
             "İyi oyunlar!"
         ),
     },
+    {
+        "id": "2026-12-kanat-evrimi",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Yeni Kanat Sistemi: Yükselt ve Evrimleştir",
+        "body": (
+            "Kanatlar baştan yenilendi! Artık kanadını satın almıyorsun; onu sen büyütüyorsun. Alt menüde Kamp'ın yerinde artık yeni \"Kanat\" sekmesi var.\n"
+            "\n"
+            "KANADINI SEÇ (10. SEVİYE)\n"
+            "• 10. seviyeye ulaşınca 5 kanattan birini seçersin. Seçim kalıcıdır:\n"
+            "• Beyaz Melek Kanadı: Can, iyileştirme ve savunma ağırlıklı\n"
+            "• Kırmızı İblis Kanadı: Hasar, kritik hasarı ve can çalma\n"
+            "• Siyah Şeytan Kanadı: Hasar, zırh delme ve kritik\n"
+            "• Sarı Kutsal Kanat: Hasar, can, savunma ve hasar azaltma\n"
+            "• Mavi Ejder Kanadı: Hasar, can, kritik ve blok\n"
+            "• Kanadın küçük ve sade başlar. Seçmeden önce her kanadın son evrimdeki halini görebilirsin.\n"
+            "\n"
+            "YÜKSELTME VE EVRİM\n"
+            "• Kanatlar 10 evrimden geçer: Tüy, Filiz, Uyanış, Yükseliş, Parıltı, Görkem, Efsane, Destan, Yüce, Ölümsüz.\n"
+            "• Her evrim 10 seviyedir. Seviye atlamak yalnızca Kanat Parçası ister ve her seviye stat verir.\n"
+            "• 10. seviyede kanadın evrimleşir: 1 Kanat Ruhu ve bol Kanat Parçası gerekir. Her evrimde kanat büyür, daha görkemli bir görünüme kavuşur ve çok daha büyük bir stat artışı alır.\n"
+            "• Yüksek evrimlerde kanatlar parlamaya başlar: 5. evrimden sonra ışıltı, 7.'den sonra hale ve nabız gibi atan parıltı, 9. ve 10. evrimde ışık yansımaları ve şimşek çakmaları.\n"
+            "• Son evrimde kanadın yaklaşık %28 hasar ve %28 can verir; üstüne kanadının türüne göre ek statlar gelir (örneğin İblis'te %50'nin üzerinde kritik hasarı).\n"
+            "• Kanat sekmesinde evrim düğmeleriyle ileriki evrimlerin görünümüne önceden bakabilir, istersen kanadını gizleyebilirsin.\n"
+            "• Kanadın savaşta, kasabada, zindanda ve haritalarda herkes tarafından görülür.\n"
+            "\n"
+            "KANAT PARÇASI VE KANAT RUHU NEREDEN DÜŞER?\n"
+            "• Dünya Bossu: her katılımda 8-15 Kanat Parçası, ilk 3'e girersen 18-30\n"
+            "• Lonca Raidi: zaferde 25-40, yenilgide 4-8 Kanat Parçası\n"
+            "• Macera: canavarlardan ve bosslardan düşük şansla\n"
+            "• Kanat Ruhu çok nadirdir; yalnızca Dünya Bossu ve Lonca Raidi zaferinden çok düşük şansla düşer.\n"
+            "• Kanat Parçası ve Kanat Ruhu pazarda satılamaz; kanadını kendi emeğinle büyütürsün.\n"
+            "\n"
+            "ESKİ KANATLAR\n"
+            "• Mağazadaki eski kanatlar kaldırıldı. Satın aldığın her eski kanadın bedeli (kanat başına 2000 elmas) ayrı bir postayla sana iade edildi.\n"
+            "\n"
+            "İyi oyunlar ve iyi evrimler!"
+        ),
+    },
 ]
