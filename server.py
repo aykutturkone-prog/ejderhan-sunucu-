@@ -1848,6 +1848,25 @@ def players(authorization):
     return {"players": out[:100], "total": len(out), "online": sum(1 for x in out if x["on"])}
 
 
+HEYKEL = {"t": 0, "top": []}
+
+
+def heykel(authorization):
+    """Kasabadaki heykeller: güç sıralamasındaki ilk 3 oyuncu (görünümleriyle). 60 sn önbellek."""
+    auth(authorization)
+    now = time.time()
+    if now - HEYKEL["t"] > 60:
+        out = []
+        for r in q("SELECT username, login, meta FROM users WHERE meta != '{}'"):
+            if is_gm_user(r):
+                continue
+            m = json.loads(r["meta"] or "{}")
+            out.append({"n": r["username"], "c": m.get("c"), "l": m.get("l", 1), "p": m.get("p", 0), "sk": m.get("sk", ""), "kn": m.get("kn", ""), "kd": m.get("kd"), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "tt": m.get("tt", "")})
+        out.sort(key=lambda x: -(x["p"] or 0))
+        HEYKEL.update(t=now, top=out[:3])
+    return {"top": HEYKEL["top"]}
+
+
 def arena(authorization):
     u = auth(authorization)
     me = json.loads(u["meta"] or "{}")
@@ -4771,6 +4790,7 @@ ROUTES = {
     ("POST", "/api/chat"): lambda b, a, qs: chat_post(Obj(b, ch="", text="", sys=False), a),
     ("GET", "/api/players"): lambda b, a, qs: players(a),
     ("GET", "/api/arena"): lambda b, a, qs: arena(a),
+    ("GET", "/api/heykel"): lambda b, a, qs: heykel(a),
     ("GET", "/api/arena/hafta"): lambda b, a, qs: arena_hafta(a),
     ("POST", "/api/arena/saldir"): lambda b, a, qs: arena_saldir(b or {}, a),
     ("GET", "/api/arena/rapor"): lambda b, a, qs: arena_rapor(a),
