@@ -859,4 +859,45 @@ DUYURULAR = [
             "Zindanların derinliklerine in, sikkeleri topla ve goblinin tezgâhını boşalt!"
         ),
     },
+    {
+        "id": "2026-12-yarik",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Kasabada Yarık Açıldı!",
+        "body": (
+            "Bir gece bozkırın göğü kızıla boyandı. Bulutları yaran kanlı bir ışık, gökten kasabanın üç yolunun birleştiği yere çarptı; toprak inledi, yer yarıldı. Çatlakların derinliklerinden kızıl bir parıltı ve adı konmamış yaratıkların hırıltısı yükseliyor.\n"
+            "\n"
+            "Yaşlılar bu yarığın her hafta yeniden açılacağını, içinde 100 kat derinliğe inen bir zindan yattığını söylüyor. Her katta yol ikiye ayrılıyor; birinin sonunda şifa, ötekinin sonunda lanet bekliyor olabilir. Hiçbir şeyin yeri sabit değil, hiçbir yol iki kez aynı çıkmıyor.\n"
+            "\n"
+            "NE ZAMAN AÇIK?\n"
+            "• Yarık her CUMARTESİ 00:00'da açılır ve 3 gün açık kalır (Salı 00:00'da kapanır).\n"
+            "• Yarık açıkken kasabada, üç patikanın birleştiği yerde kızıl ışığı görürsün. Ona dokunarak ya da Grup Zindanları ekranındaki Yarık kartından içeri girebilirsin.\n"
+            "• Her hafta yalnızca 1 koşu hakkın vardır.\n"
+            "\n"
+            "NASIL OYNANIR?\n"
+            "• Yarıkta 100 aşama vardır. Her aşamada karşına rastgele bir yaratık çıkar; her 10. aşamada ise o bölgenin bossu seni bekler.\n"
+            "• Yaratıklar senin gücüne göre şekillenir ve derine indikçe güçlenir. Yarık kolay değildir!\n"
+            "• Canın bir aşamadan ötekine taşınır ve zaferden sonra kendiliğinden dolmaz. Yarıkta iyileştirme iksiri kullanılamaz.\n"
+            "• Her zaferden sonra yol ikiye ayrılır: Sol Yol ya da Sağ Yol. Yolların sonunda ne olduğu gizlidir; şifalı bir pınar, unutulmuş bir sandık, bir tuzak ya da ağır bir lanet çıkabilir. Yalnızca küçük bir ipucu duyarsın.\n"
+            "• Bazen yolunu kurnaz bir goblin ya da bir ork şaman keser ve sana bir pazarlık teklif eder. Kabul edebilir ya da reddedebilirsin; ama her teklifin bir bedeli vardır.\n"
+            "• Kazandığın etkiler bir sonraki savaşa ya da koşunun sonuna kadar seninle gelir.\n"
+            "• Koşuna Yarık kapanana kadar istediğin zaman kaldığın yerden devam edebilirsin.\n"
+            "• Bir savaşta yenilirsen koşun biter; o aşamaya kadar kazandığın her şey senin kalır.\n"
+            "\n"
+            "YARIĞIN BÖLGELERİ\n"
+            "Kızıl Mağara, Kızıl Kristal Geçidi, Kemik Mahzeni, Ruh Kuyusu, Kemik Kral'ın Tahtı, Lav Uçurumu, Cehennem Demirhanesi, Obsidyen Köprü, Boşluğun Kalbi ve en dipte Yarığın Çekirdeği. Kızıl Bekçi, Kemik Kral, Lav Titanı, Boşluk Ana ve Yarığın Kalbi derinliklerde seni bekliyor.\n"
+            "\n"
+            "ÖDÜLLER\n"
+            "• Geçtiğin her aşama altın, tecrübe puanı ve elmas verir; güçlendirme taşı düşme ihtimali de vardır.\n"
+            "• Her 10. aşamadaki bossu devirdiğinde ek elmas kazanır ve güçlendirme taşı bulma şansın artar.\n"
+            "• 100. aşamayı geçen kahraman seviyesine uygun 2 MİTİK ekipman kazanır!\n"
+            "\n"
+            "AYRICA BU GÜNCELLEMEDE\n"
+            "• Yarık savaşlarını canlı izlersin; istersen \"Geç\" ile sonuca atlayabilirsin.\n"
+            "• Peri çağırma ile pet ve binek yumurtası açma artık anında kaydedilir; çağırdığın periler ve yumurtadan çıkan yoldaşlar hiçbir zaman kaybolmaz.\n"
+            "• İnternet bağlantın koparsa oyun, bağlantı geri gelene kadar durur ve kaldığın yerden devam eder; ilerlemen korunur.\n"
+            "• Ejderhan artık yalnızca hesabınla oynanır; misafir girişi kaldırıldı."
+            "\n"
+            "Kızıl ışık yanıyor, yarık seni çağırıyor. Ne kadar derine inebileceksin?"
+        ),
+    },
 ]

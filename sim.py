@@ -1240,8 +1240,9 @@ def peri_act(rng, A, B, t):
         B["stun"] = max(B.get("stun", 0), 1)
 
 
-def duel(a, b, seed=None, max_turns=30):
-    """İki oyuncu arasında 1v1 düello. a kazanırsa win=True."""
+def duel(a, b, seed=None, max_turns=30, pre=None):
+    """İki oyuncu arasında 1v1 düello. a kazanırsa win=True.
+    pre(X, Y): savaş başlamadan birimleri değiştirmek için (Yarık: kalan can, lanetler, kutsamalar)."""
     rng = random.Random(repr(seed))
     X = new_unit(a)
     Y = new_unit(b)
@@ -1255,6 +1256,8 @@ def duel(a, b, seed=None, max_turns=30):
             U["cdt"] = cb[1]
     X["i"], Y["i"] = 0, 1
     X["id"], Y["id"] = "q", "q"
+    if pre:
+        pre(X, Y)
     order = [X, Y] if rng.random() < 0.5 else [Y, X]
     t = 0
     for t in range(1, max_turns + 1):
