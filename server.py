@@ -2413,7 +2413,7 @@ def yr_bg(stg):
 
 
 YR_DAYS = 3
-YR_VER = 4   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı sıfırlanır
+YR_VER = 5   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı sıfırlanır
 
 # ---- Yarık 2.0: her katta 3 gizli kapı (biri güç, biri lanet, biri düşman), haritada nesneler, kilitli kapılar,
 # ---- her kat sonunda iki yönlü kalıcı güçlendirme seçimi. Düşman gücü 1. katta oyuncunun gücüne eşit başlar ve her katta artar.
@@ -2733,7 +2733,7 @@ def yr_obj_out(u, st, room, o, idx):
     rng = R
     if room.get("keyAt") == "obj:%d" % idx:
         st.setdefault("keys", []).append(room["n"] + 1)
-        return {"t": "key", "txt": "Altın Anahtarı buldun! Bir üst kattaki kilitli kapıları açar."}
+        return {"t": "key", "txt": "Bir üst kattaki kilitli kapıları açar."}
     kind = rng.choices([x[0] for x in YR_OBJ[o["k"]][1]], weights=[x[1] for x in YR_OBJ[o["k"]][1]])[0]
     gm = 1 + float(st["b"].get("gold", 0))
     if kind == "gold":
@@ -2747,9 +2747,13 @@ def yr_obj_out(u, st, room, o, idx):
         yr_give(u, st, rew)
         return {"t": "gem", "txt": "%d elmas buldun." % g, "rew": rew}
     if kind == "trap":
+        if rng.random() < 0.35:   # zehirli diken: bir sonraki savaşta kanama
+            n = rng.randint(3, 5)
+            st["nx"]["bleed"] = max(int(st["nx"].get("bleed", 0)), n)
+            return {"t": "trap", "txt": "Zehirli bir diken battı: bir sonraki savaşta %d tur kanama alacaksın." % n}
         d = round(rng.uniform(0.05, 0.12), 3)
         st["hp"] = max(0.01, st["hp"] - d)
-        return {"t": "trap", "txt": "Bir tuzaktı! Canından %%%d gitti." % round(d * 100)}
+        return {"t": "trap", "txt": "Canından %%%d gitti." % round(d * 100)}
     if kind == "blood":
         st["hp"] = max(0.01, st["hp"] - 0.10)
         v = round(rng.uniform(0.02, 0.03), 3)
