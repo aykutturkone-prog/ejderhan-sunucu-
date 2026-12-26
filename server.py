@@ -387,10 +387,12 @@ def guard_save(uid, old, new, old_ts):
     L = int(new.get("level") or 1)
     # yalnızca yeni ya da değişmiş eşyalar denetlenir (eski kayıtlardaki eşyalar olduğu gibi kabul edilir)
     seen = {}
-    for x in (list(old.get("bag") or []) + list((old.get("eq") or {}).values())) if old else []:
+    for x in (list(old.get("bag") or []) + list((old.get("eq") or {}).values()) + list(old.get("store") or [])) if old else []:
         if isinstance(x, dict):
             seen[str(x.get("id"))] = json.dumps([x.get("tier"), x.get("rar"), x.get("plus"), x.get("efs"), x.get("sockets")], sort_keys=True)
-    for it in list(new.get("bag") or []) + list((new.get("eq") or {}).values()):
+    if isinstance(new.get("store"), list) and len(new["store"]) > 20:   # Sandık Deposu: en çok 20 eşya
+        return "depo"
+    for it in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) + list(new.get("store") or []):
         if it is None:
             continue
         if isinstance(it, dict) and seen.get(str(it.get("id"))) == json.dumps([it.get("tier"), it.get("rar"), it.get("plus"), it.get("efs"), it.get("sockets")], sort_keys=True):
@@ -421,6 +423,18 @@ def guard_save(uid, old, new, old_ts):
         inc = (v or 0) - (om.get(k) or 0)
         if inc > HARD_MAT.get(k, HARD_LIM["mat"]) + gm.get(k, 0):
             return "malzeme artışı: %s +%d" % (k, inc)
+    # Kardeşlik: Kan Bağı öğesi (500 elmas, bağ kurulunca harcanır) ve Kardeşlik Muskası (1000 elmas, yalnızca bağ varken alınır)
+    if old:
+        spent = (old.get("gems") or 0) + g.get("gems", 0) - (new.get("gems") or 0)
+        nkb = int(new.get("kanbag") or 0) if isinstance(new.get("kanbag"), (int, float)) else 0
+        okb = int(old.get("kanbag") or 0) if isinstance(old.get("kanbag"), (int, float)) else 0
+        need = max(0, nkb - okb) * KANBAG_FIYAT
+        if new.get("muska") and not old.get("muska"):
+            if not kb_of(uid):
+                return "muska"
+            need += MUSKA_FIYAT
+        if need and spent < need - 1:
+            return "kardeşlik"
     why = mh_guard(old, new, g)
     if why:
         return why
@@ -439,7 +453,7 @@ def guard_save(uid, old, new, old_ts):
     except Exception:
         pass
     oid = set(seen)
-    nid = [x for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) if isinstance(x, dict)]
+    nid = [x for x in list(new.get("bag") or []) + list((new.get("eq") or {}).values()) + list(new.get("store") or []) if isinstance(x, dict)]
     if sum(1 for x in nid if str(x.get("id")) not in oid) > HARD_LIM["items"] + g.get("items", 0):
         return "eşya artışı"
     oslp, nslp = old.get("slp") or {}, new.get("slp") or {}
@@ -917,6 +931,8 @@ def _clean_meta(m: dict, username: str) -> dict:
         "pb": [m["pb"][0], max(1, min(30, int(m["pb"][1] or 1)))] if isinstance(m.get("pb", "pr"), list) and len(m["pb"]) >= 2 and m["pb"][0] in sim.PET_SK and isinstance(m["pb"][1], (int, float)) else None,
         "pp": mfnum(m, "pp", 60), "ps": mfnum(m, "ps", 60),
         # savaşan peri [kimlik, seviye] (20. seviyeden itibaren; PvP'de iki tarafın perisi de gelir)
+        "mk": 1 if m.get("mk") else 0,
+        "kbg": max(0, min(99, int(m.get("kbg") or 0))),
         "mh": {k: sim.mh_tier(v) for k, v in list(m["mh"].items())[:12] if isinstance(k, str) and k in sim.SK and "~" not in k and sim.mh_tier(v)} if isinstance(m.get("mh"), dict) else None,
         "pr": [m["pr"][0], max(1, min(50, int(m["pr"][1] or 1)))] if isinstance(m.get("pr"), list) and len(m["pr"]) >= 2 and m["pr"][0] in sim.PERI and isinstance(m["pr"][1], (int, float)) and num("l", 1, 80) >= 20 else None,
     }
@@ -963,6 +979,8 @@ def save(s, authorization):
     cm = clean_meta(meta, u["username"])
     own = ((s.state.get("sk") or {}).get("lv") or {}) if isinstance(s.state.get("sk"), dict) else {}
     cm["sk3"] = [[i, max(1, min(lv, int(own.get(i) or 1) if isinstance(own.get(i), (int, float)) else 1))] for i, lv in cm.get("sk3") or []]
+    cm["mk"] = 1 if s.state.get("muska") else 0
+    cm["kbg"] = max(0, min(99, int(s.state.get("kanbag") or 0))) if isinstance(s.state.get("kanbag"), (int, float)) else 0
     mon = ((s.state.get("mh") or {}).get("on") or {}) if isinstance(s.state.get("mh"), dict) else {}
     cm["mh"] = {k: v for k, v in (cm.get("mh") or {}).items() if isinstance(mon, dict) and sim.mh_tier(mon.get(k)) == v} or None
     q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(cm), u["id"]), commit=True)
@@ -1219,6 +1237,7 @@ def orman_kes(b, authorization):
         orman_en(u["id"], now, use=1)
         kv_set("okes:%d" % u["id"], str(now))
         cid = orman_chest_add(u["id"], orman_mob_loot(orman_level(u), boss), "boss" if boss else "mob", now)
+        kb_ilerle(u["id"], "orman", 1)
         out = orman_view(u["id"], now)
     out["sandik"] = cid
     return out
@@ -1576,6 +1595,7 @@ def orman_saldir(b, authorization):
             else:
                 send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. +{OR_ONUR_W} onur kazandın.", rew)
         out = orman_view(u["id"], now)
+    kb_ilerle(wid, "pk", 1)   # PK zaferi kardeşlerin ortak görevine sayılır
     sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi ve {OR_ONUR_W} onur kazandı!")
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
@@ -2037,6 +2057,7 @@ def arena_saldir(b, authorization):
         raise HTTPException(404, "Şu an arenada rakip yok")
     t = secrets.SystemRandom().choice(cands)
     out = arena_fight(u["id"], t["id"], now)
+    kb_ilerle(u["id"], "arena", 1)
     if out["onur"]:
         grant_add(u["id"], {"mats": {"onur": out["onur"]}})
     n, t0 = ab_tickets(u["id"], now)
@@ -2119,6 +2140,446 @@ def arena_sandik(b, authorization):
     tot = {k: v for k, v in tot.items() if v}
     grant_add(u["id"], tot)
     return {"ok": True, "rew": tot, "list": lst, "left": have - n}
+
+
+# ======================= Bildirim durumu (bina ünlemleri) =======================
+def durum(authorization):
+    """Kasaba binalarındaki turuncu ünlemler ve alt menü bildirimleri için tek seferde durum: savaşa katılabileceği yerler."""
+    u = auth(authorization)
+    now = time.time()
+    m = json.loads(u["meta"] or "{}")
+    L = int(m.get("l") or 1)
+    out = {}
+    def safe(k, fn):
+        try:
+            out[k] = bool(fn())
+        except Exception:
+            out[k] = False
+    safe("arena", lambda: ab_tickets(u["id"], now)[0] > 0)
+    safe("zindan", lambda: dg_used(u["id"]) < DG_LIMIT and not q("SELECT 1 FROM dg_queue WHERE user_id = ?", (u["id"],), one=True))
+    def wb_ok():
+        c = kv_get("wb_cyc")
+        if not c or wb_state(c, now) != "kayit":
+            return False
+        return not q("SELECT 1 FROM wb_reg WHERE gen = ? AND user_id = ?", (c["gen"], u["id"]), one=True)
+    safe("dunyaboss", wb_ok)
+    def raid_ok():
+        gm = q("SELECT guild_id FROM gmembers WHERE user_id = ?", (u["id"],), one=True)
+        if not gm:
+            return False
+        r = q("SELECT id FROM raids WHERE guild_id = ? AND status = 'kayit' AND end_ts > ? ORDER BY id DESC LIMIT 1", (gm["guild_id"], now), one=True)
+        return bool(r) and not q("SELECT 1 FROM raid_regs WHERE raid_id = ? AND user_id = ?", (r["id"], u["id"]), one=True)
+    safe("lonca", raid_ok)
+    def tn_ok():
+        if L < 10:
+            return False
+        T, N = tourn_starts(now)
+        if N - now > 6 * 3600:   # kayıt hep açık; ünlem yalnızca turnuvaya 6 saatten az kalınca
+            return False
+        return not q("SELECT 1 FROM tourn_reg WHERE start = ? AND user_id = ?", (N, u["id"]), one=True)
+    safe("turnuva", tn_ok)
+    safe("maden_full", lambda: maden_hak(u["id"], now)[0] >= MADEN_HAK)
+    try:
+        out["ark_teklif"] = len(kv_get("arkt:%d" % u["id"]) or [])   # gelen arkadaşlık istekleri (Arkadaşlar sekmesinde kırmızı nokta)
+    except Exception:
+        out["ark_teklif"] = 0
+    return out
+
+
+# ======================= Arkadaşlar =======================
+# Karşılıklı arkadaşlık: kv 'ark:uid' = [arkadaş id]. İstekler: kv 'arkt:uid' = [{f, t}].
+# Kalp: arkadaşa günde 1 kez +5 dayanıklılık gönderilir; bir oyuncu günde en çok 50 dayanıklılık hediye alabilir.
+# Gelen hediye havuzda bekler (kv 'aen:uid' = {d, got, pool}); oyuncu girince dolu olmayan kısmı alır.
+ARK_MAX, ARK_KALP, ARK_GUN_MAX = 60, 5, 50
+
+
+def ark_list(uid):
+    v = kv_get("ark:%d" % uid)
+    return [int(x) for x in v] if isinstance(v, list) else []
+
+
+def ark_is(a, b):
+    return b in ark_list(a)
+
+
+def ark_en(uid):
+    day = ist_day()
+    v = kv_get("aen:%d" % uid) or {}
+    if v.get("d") != day:
+        v = {"d": day, "got": 0, "pool": int(v.get("pool", 0) or 0)}
+    return v
+
+
+def arkadas_state(authorization):
+    u = auth(authorization)
+    now = time.time()
+    day = ist_day()
+    sent = set(kv_get("akalp:%d:%s" % (u["id"], day)) or [])
+    k = kb_of(u["id"])
+    out = []
+    ids = ark_list(u["id"])
+    if ids:
+        for r in q("SELECT id, username, meta, last_seen FROM users WHERE id IN (%s)" % ",".join("?" * len(ids)), tuple(ids)):
+            m = json.loads(r["meta"] or "{}")
+            out.append({"n": r["username"], "c": m.get("c"), "l": m.get("l", 1), "p": m.get("p", 0), "kd": m.get("kd"), "sk": m.get("sk", ""),
+                        "on": (r["last_seen"] or 0) > now - ONLINE_SEC, "ls": r["last_seen"] or 0, "kalp": r["id"] in sent, "kb": bool(k and k["p"] == r["id"]),
+                        "full": ark_en(r["id"])["got"] >= ARK_GUN_MAX})
+    out.sort(key=lambda x: (not x["kb"], not x["on"], -x["ls"]))
+    inc = []
+    for x in (kv_get("arkt:%d" % u["id"]) or []):
+        r = q("SELECT username, meta FROM users WHERE id = ?", (x.get("f"),), one=True)
+        if r:
+            m = json.loads(r["meta"] or "{}")
+            inc.append({"n": r["username"], "c": m.get("c"), "l": m.get("l", 1), "t": x.get("t")})
+    e = ark_en(u["id"])
+    return {"list": out, "teklif": inc, "max": ARK_MAX, "en": {"got": e["got"], "max": ARK_GUN_MAX, "pool": e["pool"], "kalp": ARK_KALP}}
+
+
+def ark_target(b, u):
+    t = q("SELECT id, username FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
+    if not t or t["id"] == u["id"]:
+        raise HTTPException(404, "Oyuncu bulunamadı")
+    return t
+
+
+def arkadas_ekle(b, authorization):
+    u = auth(authorization)
+    t = ark_target(b, u)
+    with LOCK:
+        if ark_is(u["id"], t["id"]):
+            raise HTTPException(409, "Zaten arkadaşsınız")
+        if len(ark_list(u["id"])) >= ARK_MAX:
+            raise HTTPException(409, "Arkadaş listen dolu (en çok %d)" % ARK_MAX)
+        mine = kv_get("arkt:%d" % u["id"]) or []
+        if any(x.get("f") == t["id"] for x in mine):   # o da bana istek atmışsa doğrudan arkadaş olunur
+            return arkadas_kabul({"n": t["username"]}, authorization)
+        lst = [x for x in (kv_get("arkt:%d" % t["id"]) or []) if x.get("f") != u["id"]][-29:]
+        lst.append({"f": u["id"], "t": time.time()})
+        kv_set("arkt:%d" % t["id"], lst)
+    return {"ok": True, "msg": "Arkadaşlık isteği gönderildi"}
+
+
+def arkadas_kabul(b, authorization):
+    u = auth(authorization)
+    t = ark_target(b, u)
+    with LOCK:
+        mine = kv_get("arkt:%d" % u["id"]) or []
+        if not any(x.get("f") == t["id"] for x in mine):
+            raise HTTPException(404, "Bu istek bulunamadı")
+        if len(ark_list(u["id"])) >= ARK_MAX or len(ark_list(t["id"])) >= ARK_MAX:
+            raise HTTPException(409, "Arkadaş listesi dolu")
+        kv_set("arkt:%d" % u["id"], [x for x in mine if x.get("f") != t["id"]])
+        kv_set("arkt:%d" % t["id"], [x for x in (kv_get("arkt:%d" % t["id"]) or []) if x.get("f") != u["id"]])
+        a, c = ark_list(u["id"]), ark_list(t["id"])
+        if t["id"] not in a:
+            a.append(t["id"])
+        if u["id"] not in c:
+            c.append(u["id"])
+        kv_set("ark:%d" % u["id"], a)
+        kv_set("ark:%d" % t["id"], c)
+    return arkadas_state(authorization)
+
+
+def arkadas_red(b, authorization):
+    u = auth(authorization)
+    t = ark_target(b, u)
+    with LOCK:
+        kv_set("arkt:%d" % u["id"], [x for x in (kv_get("arkt:%d" % u["id"]) or []) if x.get("f") != t["id"]])
+    return arkadas_state(authorization)
+
+
+def arkadas_sil(b, authorization):
+    u = auth(authorization)
+    t = ark_target(b, u)
+    k = kb_of(u["id"])
+    if k and k["p"] == t["id"]:
+        raise HTTPException(409, "Kan kardeşini arkadaş listenden çıkaramazsın; önce kan bağını bozmalısın")
+    with LOCK:
+        kv_set("ark:%d" % u["id"], [x for x in ark_list(u["id"]) if x != t["id"]])
+        kv_set("ark:%d" % t["id"], [x for x in ark_list(t["id"]) if x != u["id"]])
+    return arkadas_state(authorization)
+
+
+def arkadas_kalp(b, authorization):
+    """Arkadaşa +5 dayanıklılık: her arkadaşa günde 1 kez; alıcı günde en çok 50 alabilir."""
+    u = auth(authorization)
+    t = ark_target(b, u)
+    if not ark_is(u["id"], t["id"]):
+        raise HTTPException(409, "Bu oyuncu arkadaşın değil")
+    day = ist_day()
+    key = "akalp:%d:%s" % (u["id"], day)
+    with LOCK:
+        sent = kv_get(key) or []
+        if t["id"] in sent:
+            raise HTTPException(409, "Bu arkadaşına bugün zaten kalp gönderdin")
+        e = ark_en(t["id"])
+        if e["got"] >= ARK_GUN_MAX:
+            raise HTTPException(409, "%s bugün alabileceği en fazla hediyeyi aldı" % t["username"])
+        n = min(ARK_KALP, ARK_GUN_MAX - e["got"])
+        e["got"] += n
+        e["pool"] = min(500, int(e.get("pool", 0)) + n)
+        kv_set("aen:%d" % t["id"], e)
+        sent.append(t["id"])
+        kv_set(key, sent)
+    return {"ok": True, "n": n}
+
+
+def arkadas_enerji(b, authorization):
+    """Bekleyen hediye dayanıklılığından istenen kadarı alınır (dolu olmayan kısım)."""
+    u = auth(authorization)
+    want = max(0, min(500, int(b.get("n") or 0)))
+    with LOCK:
+        e = ark_en(u["id"])
+        n = min(want, int(e.get("pool", 0)))
+        e["pool"] = int(e.get("pool", 0)) - n
+        kv_set("aen:%d" % u["id"], e)
+    return {"n": n, "pool": e["pool"]}
+
+
+# ======================= Kan Kardeşliği =======================
+# 20. seviyede açılır. İki oyuncu da mağazadan Kardeşlik Muskası almış olmalıdır (kayıtta S.muska). Kardeşler aynı grup zindanında,
+# aynı dünya bossunda ya da aynı lonca raidinde birlikte savaştıkça kan bağı EXP'si kazanır; bağ (ve muska) en çok 30. seviyeye çıkar.
+# Bağ sunucuda tutulur: kv 'kardes:uid' = {p: kardeş id, t}, kv 'kbag:a_b' = {lv, exp, t}. Bağı bozan 7 gün yeni bağ kuramaz.
+KB_OPEN, KB_MAX, KB_BOZ_CD = 20, 30, 7 * 86400
+MUSKA_FIYAT, KANBAG_FIYAT = 1000, 500   # Elmas Mağazası › Kardeşlik (istemcideki fiyatlarla aynı)
+KB_EXP = {"zindan": 2, "wb": 1, "raid": 3}   # birlikte katılınan etkinlikler çok az bağ EXP'si verir; asıl EXP günlük ortak görevlerden gelir
+# Günlük ortak görevler: her gün (İstanbul) kardeş çiftine 5 görev; iki kardeşin yaptıkları toplanır. Görev bitince bağ EXP'si gelir.
+KB_GOREV = {   # id: (tür, hedef, bağ EXP, metin)
+    "kill": ("kill", 100, 50, "Birlikte 100 yaratık öldürün"),
+    "boss": ("boss", 10, 50, "Birlikte 10 boss kesin"),
+    "orman": ("orman", 30, 50, "Karanlık Orman'da 30 yaratık kesin"),
+    "arena": ("arena", 10, 40, "Arenada 10 savaş yapın"),
+    "pk": ("pk", 3, 60, "Karanlık Orman'da 3 PK zaferi kazanın"),
+    "dg": ("dg", 3, 50, "3 grup zindanı tamamlayın"),
+    "wb": ("wb", 2, 40, "2 dünya bossuna katılın"),
+}
+KB_GUN_BONUS = 60          # 5 görevin hepsi bitince ek bağ EXP'si
+KB_RAPOR_MAX = {"kill": 400, "boss": 60}   # istemcinin bildirdiği öldürmeler: oyuncu başına günlük üst sınır
+KB_TEKLIF_SN = 3 * 86400
+
+
+def kb_need(lv):
+    return int(round(120 * 1.09 ** (lv - 1)))
+
+
+def kb_add_exp(key, n):
+    with LOCK:
+        b = kv_get(key) or {"lv": 1, "exp": 0, "t": time.time()}
+        if b.get("lv", 1) >= KB_MAX:
+            return b
+        b["exp"] = int(b.get("exp", 0)) + int(n)
+        while b["lv"] < KB_MAX and b["exp"] >= kb_need(b["lv"]):
+            b["exp"] -= kb_need(b["lv"])
+            b["lv"] += 1
+        if b["lv"] >= KB_MAX:
+            b["exp"] = 0
+        kv_set(key, b)
+        return b
+
+
+def kb_gun(key):
+    """Bugünün ortak görevleri (gün değişince yenilenir): 'kill' her gün vardır, kalan 4'ü rastgele seçilir."""
+    day = ist_day()
+    g = kv_get("kbgun:" + key)
+    if not isinstance(g, dict) or g.get("d") != day:
+        R = random.Random(key + day)
+        rest = [k for k in KB_GOREV if k != "kill"]
+        R.shuffle(rest)
+        g = {"d": day, "q": ["kill"] + rest[:4], "p": {}, "done": [], "bonus": 0}
+        kv_set("kbgun:" + key, g)
+    return g
+
+
+def kb_ilerle(uid, kind, n=1):
+    """Kardeşlerden biri görev türünde ilerleme yaptı: ortak sayaç artar, görev bitince bağ EXP'si verilir."""
+    try:
+        k = kb_of(uid)
+        if not k or n <= 0:
+            return
+        key = kb_key(uid, k["p"])
+        with LOCK:
+            g = kb_gun(key)
+            gain = 0
+            for qid in g["q"]:
+                t, need, ex, _ = KB_GOREV[qid]
+                if t != kind or qid in g["done"]:
+                    continue
+                g["p"][qid] = min(need, int(g["p"].get(qid, 0)) + int(n))
+                if g["p"][qid] >= need:
+                    g["done"].append(qid)
+                    gain += ex
+            if gain and len(g["done"]) >= len(g["q"]) and not g.get("bonus"):
+                g["bonus"] = 1
+                gain += KB_GUN_BONUS
+            kv_set("kbgun:" + key, g)
+        if gain:
+            kb_add_exp(key, gain)
+    except Exception as e:  # noqa
+        print("KARDES GOREV ERR", repr(e), flush=True)
+
+
+def kardes_ilerle(b, authorization):
+    """İstemcinin bildirdiği öldürmeler (macera, kule, orman yaratıkları): oyuncu başına günlük üst sınırla."""
+    u = auth(authorization)
+    kind = str(b.get("k") or "")
+    if kind not in KB_RAPOR_MAX:
+        raise HTTPException(400, "Geçersiz")
+    n = max(0, min(50, int(b.get("n") or 0)))
+    day = ist_day()
+    key = "kbrap:%d:%s" % (u["id"], day)
+    with LOCK:
+        r = kv_get(key) or {}
+        left = KB_RAPOR_MAX[kind] - int(r.get(kind, 0))
+        n = max(0, min(n, left))
+        r[kind] = int(r.get(kind, 0)) + n
+        kv_set(key, r)
+    if n:
+        kb_ilerle(u["id"], kind, n)
+    return {"ok": True}
+
+
+def kb_key(a, b):
+    return "kbag:%d_%d" % (min(a, b), max(a, b))
+
+
+def kb_of(uid):
+    k = kv_get("kardes:%d" % uid)
+    return k if isinstance(k, dict) and k.get("p") else None
+
+
+def kardes_ortak(uids, kind):
+    """Aynı etkinlikte birlikte savaşan kan kardeşleri çok az bağ EXP'si kazanır; her katılım günlük ortak göreve de sayılır."""
+    try:
+        S_ = set(int(x) for x in uids if x)
+        seen = set()
+        for uid in S_:
+            k = kb_of(uid)
+            if not k:
+                continue
+            kb_ilerle(uid, {"zindan": "dg", "wb": "wb", "raid": "raid"}.get(kind, kind), 1)
+            if k["p"] not in S_:
+                continue
+            key = kb_key(uid, k["p"])
+            if key not in seen:
+                seen.add(key)
+                kb_add_exp(key, KB_EXP.get(kind, 1))
+    except Exception as e:  # noqa
+        print("KARDES ERR", repr(e), flush=True)
+
+
+def kb_user(uid):
+    r = q("SELECT id, username, meta FROM users WHERE id = ?", (uid,), one=True)
+    if not r:
+        return None
+    m = json.loads(r["meta"] or "{}")
+    return {"id": r["id"], "n": r["username"], "c": m.get("c"), "l": int(m.get("l") or 1), "mk": 1 if m.get("mk") else 0, "kbg": int(m.get("kbg") or 0),
+            "sk": m.get("sk", ""), "kn": m.get("kn", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "tt": m.get("tt", "")}
+
+
+def ist_day_end(t=None):
+    t = t or time.time()
+    return (int((t + 10800) // 86400) + 1) * 86400 - 10800
+
+
+def kardes_state(authorization):
+    u = auth(authorization)
+    now = time.time()
+    me = kb_user(u["id"])
+    k = kb_of(u["id"])
+    bag = None
+    if k:
+        o = kb_user(k["p"])
+        b = kv_get(kb_key(u["id"], k["p"])) or {"lv": 1, "exp": 0}
+        if o:
+            g = kb_gun(kb_key(u["id"], k["p"]))
+            bag = {"n": o["n"], "c": o["c"], "l": o["l"], "lv": b["lv"], "exp": b["exp"], "need": kb_need(b["lv"]) if b["lv"] < KB_MAX else 0, "t": k.get("t"),
+                   "o": {kk: o.get(kk) for kk in ("sk", "kn", "wp", "au", "tt")},
+                   "gun": {"q": [{"id": qid, "txt": KB_GOREV[qid][3], "need": KB_GOREV[qid][1], "exp": KB_GOREV[qid][2], "cur": int(g["p"].get(qid, 0)), "done": qid in g["done"]} for qid in g["q"]],
+                           "bonus": KB_GUN_BONUS, "bonusOk": bool(g.get("bonus")), "end": ist_day_end()}}
+    tk = [x for x in (kv_get("kteklif:%d" % u["id"]) or []) if now - x.get("t", 0) < KB_TEKLIF_SN]
+    out_t = []
+    for x in tk:
+        o = kb_user(x["f"])
+        if o:
+            out_t.append({"n": o["n"], "c": o["c"], "l": o["l"], "t": x["t"]})
+    return {"open": KB_OPEN, "max": KB_MAX, "me": {"l": me["l"], "mk": me["mk"], "kbg": me["kbg"]}, "bag": bag, "teklif": out_t, "cd": float(kv_get("kbozcd:%d" % u["id"]) or 0), "now": now}
+
+
+def kb_ready(x, who):
+    if x["l"] < KB_OPEN:
+        raise HTTPException(409, "%s 20. seviyeye ulaşmamış" % who)
+    if x["kbg"] < 1:
+        raise HTTPException(409, "%s Kan Bağı öğesine sahip değil (Mağaza › Kardeşlik)" % who)
+    if kb_of(x["id"]):
+        raise HTTPException(409, "%s zaten bir kan kardeşine sahip" % who)
+    if float(kv_get("kbozcd:%d" % x["id"]) or 0) > time.time():
+        raise HTTPException(409, "%s yakın zamanda kan bağını bozdu, şimdilik yeni bağ kuramaz" % who)
+
+
+def kardes_teklif(b, authorization):
+    u = auth(authorization)
+    now = time.time()
+    t = q("SELECT id FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
+    if not t or t["id"] == u["id"]:
+        raise HTTPException(404, "Oyuncu bulunamadı")
+    me, o = kb_user(u["id"]), kb_user(t["id"])
+    if not ark_is(me["id"], o["id"]):
+        raise HTTPException(409, "Kan kardeşliği için önce arkadaş olmalısınız")
+    kb_ready(me, "Sen")
+    kb_ready(o, o["n"])
+    with LOCK:
+        lst = [x for x in (kv_get("kteklif:%d" % o["id"]) or []) if now - x.get("t", 0) < KB_TEKLIF_SN and x.get("f") != u["id"]][-9:]
+        lst.append({"f": u["id"], "t": now})
+        kv_set("kteklif:%d" % o["id"], lst)
+    send_mail(o["id"], "kardes", "Kan Kardeşliği Teklifi", "%s sana kan kardeşliği teklif etti. Kabul etmek için Karakter > Ekipman bölümündeki Kardeşlik Muskası yuvasına dokun." % me["n"])
+    return {"ok": True}
+
+
+def kardes_kabul(b, authorization):
+    u = auth(authorization)
+    now = time.time()
+    t = q("SELECT id FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
+    if not t:
+        raise HTTPException(404, "Oyuncu bulunamadı")
+    with LOCK:
+        lst = [x for x in (kv_get("kteklif:%d" % u["id"]) or []) if now - x.get("t", 0) < KB_TEKLIF_SN]
+        if not any(x.get("f") == t["id"] for x in lst):
+            raise HTTPException(404, "Bu teklif bulunamadı ya da süresi doldu")
+        me, o = kb_user(u["id"]), kb_user(t["id"])
+        if not ark_is(me["id"], o["id"]):
+            raise HTTPException(409, "Kan kardeşliği için önce arkadaş olmalısınız")
+        kb_ready(me, "Sen")
+        kb_ready(o, o["n"])
+        kv_set("kardes:%d" % me["id"], {"p": o["id"], "t": now})
+        kv_set("kardes:%d" % o["id"], {"p": me["id"], "t": now})
+        kv_set(kb_key(me["id"], o["id"]), {"lv": 1, "exp": 0, "t": now})
+        kv_set("kteklif:%d" % me["id"], [])
+        kv_set("kteklif:%d" % o["id"], [x for x in (kv_get("kteklif:%d" % o["id"]) or []) if x.get("f") != me["id"]])
+    send_mail(o["id"], "kardes", "Kan Kardeşliği Kuruldu", "%s teklifini kabul etti. Artık kan kardeşisiniz! Birlikte savaştıkça kan bağınız güçlenecek." % me["n"])
+    sys_chat("dunya", f"{me['n']} ve {o['n']} kan kardeşi oldu!")
+    return kardes_state(authorization)
+
+
+def kardes_red(b, authorization):
+    u = auth(authorization)
+    t = q("SELECT id FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
+    with LOCK:
+        kv_set("kteklif:%d" % u["id"], [x for x in (kv_get("kteklif:%d" % u["id"]) or []) if not t or x.get("f") != t["id"]])
+    return kardes_state(authorization)
+
+
+def kardes_boz(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        k = kb_of(u["id"])
+        if not k:
+            raise HTTPException(409, "Kan kardeşin yok")
+        q("DELETE FROM kv WHERE k IN (?, ?, ?)", ("kardes:%d" % u["id"], "kardes:%d" % k["p"], kb_key(u["id"], k["p"])), commit=True)
+        kv_set("kbozcd:%d" % u["id"], now + KB_BOZ_CD)
+    me = kb_user(u["id"])
+    send_mail(k["p"], "kardes", "Kan Bağı Bozuldu", "%s kan kardeşliği yeminini bozdu. Kardeşlik Muskan seninle kalır; yeni bir kan kardeşi edinebilirsin." % (me["n"] if me else "Kardeşin"))
+    return kardes_state(authorization)
 
 
 # ======================= ortak yardımcılar =======================
@@ -2778,6 +3239,7 @@ def wb_run(gen, wb=None):
     ps = fight_players(uids, "raid")
     if not ps:
         return
+    kardes_ortak(uids, "wb")
     n = len(ps)
     k = max(1, -(-n // WB_TEAM))
     teams = [list(range(i, n, k)) for i in range(k)]          # dengeli ekipler (16 kişi → 8 + 8)
@@ -2922,6 +3384,7 @@ def dg_run(d, uids, bots=False):
     ps = fight_players(uids, "zindan")
     if not ps:
         return
+    kardes_ortak(uids, "zindan")
     nb = 3 - len(ps) if bots else 0
     if nb > 0:
         ps = ps + make_bots(ps, nb)
@@ -3178,6 +3641,8 @@ def raid_run(r):
     rd = sim.RAID[r["tier"]]
     uids = [x["user_id"] for x in q("SELECT rr.user_id FROM raid_regs rr JOIN gmembers gm ON gm.user_id = rr.user_id AND gm.guild_id = ? WHERE rr.raid_id = ? ORDER BY rr.ts", (r["guild_id"], r["id"]))]
     ps = fight_players(uids, "raid")
+    if ps:
+        kardes_ortak(uids, "raid")
     if not ps:
         q("UPDATE raids SET status = 'bitti', win = 0 WHERE id = ?", (r["id"],), commit=True)
         return
@@ -4791,6 +5256,20 @@ ROUTES = {
     ("GET", "/api/players"): lambda b, a, qs: players(a),
     ("GET", "/api/arena"): lambda b, a, qs: arena(a),
     ("GET", "/api/heykel"): lambda b, a, qs: heykel(a),
+    ("GET", "/api/kardes"): lambda b, a, qs: kardes_state(a),
+    ("GET", "/api/durum"): lambda b, a, qs: durum(a),
+    ("GET", "/api/arkadas"): lambda b, a, qs: arkadas_state(a),
+    ("POST", "/api/arkadas/ekle"): lambda b, a, qs: arkadas_ekle(b or {}, a),
+    ("POST", "/api/arkadas/kabul"): lambda b, a, qs: arkadas_kabul(b or {}, a),
+    ("POST", "/api/arkadas/red"): lambda b, a, qs: arkadas_red(b or {}, a),
+    ("POST", "/api/arkadas/sil"): lambda b, a, qs: arkadas_sil(b or {}, a),
+    ("POST", "/api/arkadas/kalp"): lambda b, a, qs: arkadas_kalp(b or {}, a),
+    ("POST", "/api/arkadas/enerji"): lambda b, a, qs: arkadas_enerji(b or {}, a),
+    ("POST", "/api/kardes/teklif"): lambda b, a, qs: kardes_teklif(b or {}, a),
+    ("POST", "/api/kardes/kabul"): lambda b, a, qs: kardes_kabul(b or {}, a),
+    ("POST", "/api/kardes/red"): lambda b, a, qs: kardes_red(b or {}, a),
+    ("POST", "/api/kardes/boz"): lambda b, a, qs: kardes_boz(a),
+    ("POST", "/api/kardes/ilerle"): lambda b, a, qs: kardes_ilerle(b or {}, a),
     ("GET", "/api/arena/hafta"): lambda b, a, qs: arena_hafta(a),
     ("POST", "/api/arena/saldir"): lambda b, a, qs: arena_saldir(b or {}, a),
     ("GET", "/api/arena/rapor"): lambda b, a, qs: arena_rapor(a),
@@ -4871,7 +5350,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
