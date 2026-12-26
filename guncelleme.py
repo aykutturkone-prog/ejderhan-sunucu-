@@ -821,4 +821,42 @@ DUYURULAR = [
             "Kanla kurulan bağ kılıçla kırılmaz. Kardeşinle omuz omuza, bozkır sizindir!"
         ),
     },
+    {
+        "id": "2026-12-goblin-tuccar",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Kasabaya Goblin Tüccar Geldi!",
+        "body": (
+            "Bozkırın en karanlık zindanlarının derinliklerinde, goblinlerin kendi aralarında fısıltıyla andığı bir servet saklıdır: Goblin Cash. Ne hanların hazinesinde bulunur ne de pazar tezgâhlarında; yalnızca zindan bossunu devirip derinliklerden sağ dönebilenlerin heybesine düşer.\n"
+            "\n"
+            "Gözlükleri burnunun ucunda, şapkasında rengârenk tüylerle kurnaz bir goblin tüccar, gıcırdayan arabasıyla kasabaya geldi. Bu paranın kokusunu fersah fersah öteden alır, ama zindanlara inecek yüreği yoktur. \"Sen in, ben beklerim,\" diyor sırıtarak. \"Getirdiğin her sikkeyi tek tek tartarım.\"\n"
+            "\n"
+            "Goblinler cimridir, bunu bozkırda bilmeyen yoktur. Ama bu goblin bir kez pazarlığa oturdu mu sözünden dönmez: arabasındaki hazineler Goblin Cash getirenindir.\n"
+            "\n"
+            "NASIL KATILIRIM?\n"
+            "• Goblin Tüccar arabasıyla kasabada, Kahramanlar Anıtı'nın yanında duruyor. Ona dokunduğunda etkinlik penceresi açılır.\n"
+            "• Goblin Cash yalnızca BAŞARIYLA tamamlanan grup zindanlarından düşer. Her zaferde 5 ile 10 arası Goblin Cash kazanırsın; kazandığın miktar zindan postasında yazar.\n"
+            "• Başarısız biten zindanlar Goblin Cash vermez.\n"
+            "• Tüccarın tezgâhında takas edilebilecek bir ürün olduğunda, kasabadaki \"Goblin Tüccar\" yazısının yanında turuncu ünlem (!) görünür.\n"
+            "\n"
+            "TÜCCARIN TEZGÂHI\n"
+            "• Kanat Parçası ×20: 8 Goblin Cash (5 adet)\n"
+            "• Peri Tozu ×10: 8 Goblin Cash (5 adet)\n"
+            "• Yıldız Parçası ×5: 8 Goblin Cash (5 adet)\n"
+            "• 500 Elmas: 50 Goblin Cash (1 adet)\n"
+            "Stoklar her oyuncu için ayrıdır. Neyi alacağını iyi seç; cimri goblin hepsini birden vermez!\n"
+            "\n"
+            "SÜRE\n"
+            "• Etkinlik 4 gün sürer. Kalan süreyi tüccarın penceresinde görebilirsin.\n"
+            "• Süre bittiğinde Goblin Tüccar arabasıyla kasabadan ayrılır ve heybende kalan Goblin Cash de onunla birlikte kaybolur.\n"
+            "• Tüccardan aldığın kanat parçaları, peri tozları, yıldız parçaları ve elmaslar kalıcıdır.\n"
+            "\n"
+            "AYRICA BU GÜNCELLEMEDE\n"
+            "• Sohbet penceresi yenilendi: bronz çerçeve ve Dünya, Krallık, Lonca, Savaş, Özel kanal simgeleri.\n"
+            "• Kervan haberleri, boss zaferleri ve dünya bossu sonuçları artık Genel sohbet yerine Savaş sekmesinde görünür.\n"
+            "• Karanlık Orman'da bir oyuncu öldürüldüğünde haber hem Genel sohbette hem Savaş sekmesinde kırmızı olarak duyurulur.\n"
+            "• Oyun daha hızlı açılıyor: sesler, yetenek ikonları ve oyun kodu birleştirildi, ilk yüklemede çok daha az dosya indiriliyor.\n"
+            "\n"
+            "Zindanların derinliklerine in, sikkeleri topla ve goblinin tezgâhını boşalt!"
+        ),
+    },
 ]

@@ -1596,7 +1596,9 @@ def orman_saldir(b, authorization):
                 send_mail(wid, "orman", "Karanlık Orman: saldırıyı püskürttün", f"{ln} sana Karanlık Orman'da saldırdı ve kaybetti. +{OR_ONUR_W} onur kazandın.", rew)
         out = orman_view(u["id"], now)
     kb_ilerle(wid, "pk", 1)   # PK zaferi kardeşlerin ortak görevine sayılır
-    sys_chat("dunya", f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu yendi ve {OR_ONUR_W} onur kazandı!")
+    pk_txt = f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu öldürdü ve {OR_ONUR_W} onur kazandı!"
+    sys_chat("dunya", pk_txt, red=True)   # PK öldürmeleri genel sohbette ve savaş sekmesinde kırmızı görünür
+    sys_chat("savas", pk_txt, red=True)
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
@@ -1816,7 +1818,7 @@ def chat(since, authorization):
     else:
         rows = q(f"SELECT * FROM messages WHERE id > ? AND ch IN ({','.join('?' * len(chs))}) ORDER BY id LIMIT 200", (since, *chs))
     last = q("SELECT MAX(id) m FROM messages", one=True)["m"] or 0
-    msgs = [{"id": r["id"], "ch": r["ch"] if r["ch"] in ("dunya", "savas") else "lonca" if r["ch"].startswith("lonca:") else "krallik", "who": r["user"], "kd": r["kingdom"], "msg": r["text"], "sys": bool(r["sys"]), "t": r["ts"]} for r in rows]
+    msgs = [{"id": r["id"], "ch": r["ch"] if r["ch"] in ("dunya", "savas") else "lonca" if r["ch"].startswith("lonca:") else "krallik", "who": r["user"], "kd": r["kingdom"], "msg": r["text"], "sys": bool(r["sys"]), "red": r["sys"] == 2, "t": r["ts"]} for r in rows]
     mail_n = q("SELECT COUNT(*) n FROM mail WHERE user_id = ? AND (read = 0 OR (rew IS NOT NULL AND claimed = 0))", (u["id"],), one=True)["n"]
     return {"msgs": msgs, "last": max(last, since), "online": online_list(), "mail": mail_n, "now": time.time(), "ann": kv_get("ann"), "ruler": (kv_get("ruler") or {}).get("n"), "gms": gm_names(), "dm": dm_unread(u["id"]),
             "hans": han_names(), "kwown": (kv_get("kw") or {}).get("own")}
@@ -2142,6 +2144,91 @@ def arena_sandik(b, authorization):
     return {"ok": True, "rew": tot, "list": lst, "left": have - n}
 
 
+# ======================= Goblin Tüccar (süreli etkinlik) =======================
+# Tüccar kasabaya gelir; Goblin Cash yalnızca başarıyla tamamlanan grup zindanlarından düşer (5-10).
+# Etkinlik bitince tüccar ve kalan Goblin Cash kaybolur (bakiye etkinlik kimliğine bağlıdır); alınan ürünler kalıcıdır.
+GOBLIN_ID = "2026-12-g1"     # yeni bir etkinlik için kimliği değiştirmek yeterli
+GOB_DAYS = 3                 # ilk gece 00:00'dan sonra kaç gün daha kalır (başladığı günle birlikte 4 gün)
+GOB_ITEMS = [
+    {"id": "kanat", "n": "Kanat Parçası ×20", "rew": {"mats": {"kp": 20}}, "p": 8, "s": 5, "ic": "kp"},
+    {"id": "peri", "n": "Peri Tozu ×10", "rew": {"mats": {"ptoz": 10}}, "p": 8, "s": 5, "ic": "ptoz"},
+    {"id": "yildiz", "n": "Yıldız Parçası ×5", "rew": {"mats": {"ys": 5}}, "p": 8, "s": 5, "ic": "ys"},
+    {"id": "elmas", "n": "500 Elmas", "rew": {"gems": 500}, "p": 50, "s": 1, "ic": "gem"},
+]
+
+
+def gob_ev(now=None):
+    now = now or time.time()
+    ev = kv_get("goblin")
+    if not ev or ev.get("id") != GOBLIN_ID:
+        mid = (int((now + IST_OFS) // 86400) + 1) * 86400 - IST_OFS   # bir sonraki gece 00:00 (Türkiye)
+        ev = {"id": GOBLIN_ID, "start": now, "end": mid + GOB_DAYS * 86400}
+        kv_set("goblin", ev)
+    return ev
+
+
+def gob_on(now=None):
+    now = now or time.time()
+    ev = gob_ev(now)
+    return ev["start"] <= now < ev["end"]
+
+
+def gob_st(uid):
+    return kv_get("gob:%s:%d" % (GOBLIN_ID, uid)) or {"c": 0, "b": {}}
+
+
+def gob_cash_win(uid):
+    try:
+        if not gob_on():
+            return 0
+        n = R.randint(5, 10)
+        with LOCK:
+            st = gob_st(uid)
+            st["c"] = int(st.get("c", 0)) + n
+            kv_set("gob:%s:%d" % (GOBLIN_ID, uid), st)
+        return n
+    except Exception:
+        return 0
+
+
+def gob_view(uid, now=None):
+    now = now or time.time()
+    ev, on = gob_ev(now), gob_on(now)
+    st = gob_st(uid) if on else {"c": 0, "b": {}}
+    items = [{"id": it["id"], "n": it["n"], "p": it["p"], "s": it["s"], "left": it["s"] - int(st["b"].get(it["id"], 0)), "ic": it["ic"], "rew": it["rew"]} for it in GOB_ITEMS]
+    return {"on": on, "start": ev["start"], "end": ev["end"], "now": now, "cash": int(st.get("c", 0)), "items": items}
+
+
+def goblin(authorization):
+    u = auth(authorization)
+    return gob_view(u["id"])
+
+
+def goblin_al(b, authorization):
+    u = auth(authorization)
+    now = time.time()
+    if not gob_on(now):
+        raise HTTPException(409, "Goblin Tüccar kasabadan ayrıldı")
+    it = next((x for x in GOB_ITEMS if x["id"] == str(b.get("id"))), None)
+    if not it:
+        raise HTTPException(400, "Böyle bir ürün yok")
+    with LOCK:
+        k = "gob:%s:%d" % (GOBLIN_ID, u["id"])
+        st = gob_st(u["id"])
+        got = int(st["b"].get(it["id"], 0))
+        if got >= it["s"]:
+            raise HTTPException(409, "Bu ürünün stoğu bitti")
+        if int(st.get("c", 0)) < it["p"]:
+            raise HTTPException(409, f"Yeterli Goblin Cash yok ({it['p']} gerekli)")
+        st["c"] = int(st["c"]) - it["p"]
+        st["b"][it["id"]] = got + 1
+        kv_set(k, st)
+        grant_add(u["id"], it["rew"])   # istemci yanıttaki rew'i uygular, sonraki kayıtta artış payı sayılır
+    out = gob_view(u["id"], now)
+    out["rew"] = it["rew"]
+    return out
+
+
 # ======================= Bildirim durumu (bina ünlemleri) =======================
 def durum(authorization):
     """Kasaba binalarındaki turuncu ünlemler ve alt menü bildirimleri için tek seferde durum: savaşa katılabileceği yerler."""
@@ -2179,6 +2266,12 @@ def durum(authorization):
         return not q("SELECT 1 FROM tourn_reg WHERE start = ? AND user_id = ?", (N, u["id"]), one=True)
     safe("turnuva", tn_ok)
     safe("maden_full", lambda: maden_hak(u["id"], now)[0] >= MADEN_HAK)
+    try:
+        if gob_on(now):
+            gv = gob_view(u["id"], now)
+            out["goblin"] = 1 + any(x["left"] > 0 and gv["cash"] >= x["p"] for x in gv["items"])   # 1: tüccar kasabada, 2: alınabilecek ürün var
+    except Exception:
+        pass
     try:
         out["ark_teklif"] = len(kv_get("arkt:%d" % u["id"]) or [])   # gelen arkadaşlık istekleri (Arkadaşlar sekmesinde kırmızı nokta)
     except Exception:
@@ -2996,8 +3089,9 @@ def duyuru_postala():
     return toplam
 
 
-def sys_chat(ch, text):
-    q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, 'Sistem', NULL, ?, 1, ?)", (ch, text, time.time()), commit=True)
+def sys_chat(ch, text, red=False):
+    """red=True: sohbette kırmızı gösterilir (PK öldürme)."""
+    q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, 'Sistem', NULL, ?, ?, ?)", (ch, text, 2 if red else 1, time.time()), commit=True)
 
 
 def noel_on():
@@ -3283,7 +3377,7 @@ def wb_run(gen, wb=None):
     top = [[rp_of[i]["n"], kt[i], rp_of[i]["c"], rp_of[i]["dealt"], rp_of[i].get("tank", 0), rp_of[i].get("heal", 0)] for i in order[:10]]
     kv_set("wb_last", {"gen": gen, "ts": time.time(), "boss": wb["name"], "key": wb["key"], "n": n, "teams": k, "turns": turns, "win": any(wins), "top": top,
                        "pct": round(100 * dmg_tot / max(1, hp_tot), 1)})
-    sys_chat("dunya", f"{wb['name']} savaşı bitti: {n} kahraman" + (f" ({k} ekip)" if k > 1 else "") + f" katıldı. En çok katkı: {top[0][0]} (%{top[0][1]}). Ödüller postaya gönderildi.")
+    sys_chat("savas", f"{wb['name']} savaşı bitti: {n} kahraman" + (f" ({k} ekip)" if k > 1 else "") + f" katıldı. En çok katkı: {top[0][0]} (%{top[0][1]}). Ödüller postaya gönderildi.")
 
 
 # ======================= grup zindanları =======================
@@ -3416,7 +3510,9 @@ def dg_run(d, uids, bots=False):
             rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
-            title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Ödüllerin ektedir."
+            gc = gob_cash_win(p["uid"])   # Goblin Tüccar etkinliği: başarılı zindan 5-10 Goblin Cash
+            gc_note = f" Goblin Tüccar etkinliği: +{gc} Goblin Cash kazandın." if gc else ""
+            title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note}{gc_note} Ödüllerin ektedir."
         else:
             rew = {"exp": round(exp_unit(Ld) * 9), "gold": round(gold_unit(Ld) * 15), "items": [], "mats": gt_roll(GT_DG_LOSE)}
             if R.random() < 0.25:
@@ -5258,6 +5354,8 @@ ROUTES = {
     ("GET", "/api/heykel"): lambda b, a, qs: heykel(a),
     ("GET", "/api/kardes"): lambda b, a, qs: kardes_state(a),
     ("GET", "/api/durum"): lambda b, a, qs: durum(a),
+    ("GET", "/api/goblin"): lambda b, a, qs: goblin(a),
+    ("POST", "/api/goblin/al"): lambda b, a, qs: goblin_al(b or {}, a),
     ("GET", "/api/arkadas"): lambda b, a, qs: arkadas_state(a),
     ("POST", "/api/arkadas/ekle"): lambda b, a, qs: arkadas_ekle(b or {}, a),
     ("POST", "/api/arkadas/kabul"): lambda b, a, qs: arkadas_kabul(b or {}, a),
@@ -5350,7 +5448,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
