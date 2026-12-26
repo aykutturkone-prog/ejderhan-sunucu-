@@ -204,11 +204,11 @@ def check_state(st):
 
 
 # Güçlendirme Taşı (gt1..gt5) düşme tablosu: her seviye için (şans, en az, en çok)
-GT_WB_TOP = [(1.0, 2, 4), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]     # dünya bossu ilk 3
-GT_WB = [(1.0, 1, 3), (0.5, 1, 1), (0.12, 1, 1), (0.02, 1, 1), (0.004, 1, 1)]        # dünya bossu diğerleri
-GT_DG_WIN = [(1.0, 1, 2), (0.35, 1, 1), (0.08, 1, 1), (0.015, 1, 1), (0.003, 1, 1)]  # grup zindanı zafer
-GT_DG_LOSE = [(0.5, 1, 1), (0.05, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]            # grup zindanı yenilgi
-GT_RAID = [(1.0, 2, 3), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]       # lonca raidi zafer
+GT_WB_TOP = [(0.5, 2, 4), (0.5, 1, 2), (0.125, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]     # dünya bossu ilk 3 (%50)
+GT_WB = [(0.5, 1, 3), (0.25, 1, 1), (0.06, 1, 1), (0.01, 1, 1), (0.002, 1, 1)]          # dünya bossu diğerleri (%50)
+GT_DG_WIN = [(0.5, 1, 2), (0.175, 1, 1), (0.04, 1, 1), (0.0075, 1, 1), (0.0015, 1, 1)]  # grup zindanı zafer (%50)
+GT_DG_LOSE = [(0.25, 1, 1), (0.025, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]             # grup zindanı yenilgi (%50)
+GT_RAID = [(0.5, 2, 3), (0.5, 1, 2), (0.125, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]       # lonca raidi zafer (%50)
 
 # Yetenek Kitapları: her sınıfın yeteneklerini yükseltmek için kendi kitabı (kt_<sınıf>). Herkes için tüm sınıfların kitabı eşit şansla düşer.
 KITAP_SINIF = ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")
@@ -1279,12 +1279,10 @@ def orman_mob_loot(L, boss):
     rw = {"gold": int((400 + L * 140) * random.uniform(0.8, 1.2) * m), "mats": {}}
     if random.random() < 0.15 * m:
         rw["gems"] = random.randint(1, 8 if boss else 3)
-    if random.random() < 0.60 * min(1.6, m):
+    if random.random() < 0.30 * min(1.6, m):
         x = random.random() * 100
         lv = 5 if x < (4 if boss else 1.2) else 4 if x < 8 else 3 if x < 24 else 2 if x < 52 else 1
         rw["mats"]["gt%d" % lv] = 1 if lv >= 4 else random.randint(1, 6 if boss else 3)
-    if random.random() < 0.12 * m:
-        rw["mats"]["kagit"] = 1
     if random.random() < 0.10 * m:
         rw["mats"]["muhur"] = 1
     if random.random() < 0.35 * m:
@@ -2452,8 +2450,8 @@ def goblin_al(b, authorization):
 YR_MAX = 100
 YR_K0, YR_K1 = 0.40, 1.50   # düşman gücü: aşama 1'de oyuncunun %40'ı, aşama 100'de %150'si
 YR_REGEN = 0.0              # zaferden sonra can yenilenmez
-YR_GT = [(0.12, 1, 1), (0.04, 1, 1), (0.008, 1, 1), (0.0015, 1, 1), (0.0003, 1, 1)]        # her aşama
-YR_GT10 = [(1.0, 1, 2), (0.45, 1, 1), (0.12, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]         # her 10. aşama
+YR_GT = [(0.06, 1, 1), (0.02, 1, 1), (0.004, 1, 1), (0.00075, 1, 1), (0.00015, 1, 1)]     # her aşama (%50)
+YR_GT10 = [(0.5, 1, 2), (0.225, 1, 1), (0.06, 1, 1), (0.0125, 1, 1), (0.0025, 1, 1)]       # her 10. aşama (%50)
 YR_CLS = ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici")
 # Yarık yaratıkları (görsel anahtarı, ad, savaş tarzı). Her koşuda rastgele karşına çıkarlar.
 YR_MOB = [("kurt", "Yarık Kurdu", "fedai"), ("orumcek", "Dev Örümcek", "fedai"), ("golem", "Kristal Golem", "muhafiz"), ("gulyabani", "Gulyabani", "binici"),
@@ -4185,8 +4183,6 @@ def wb_run(gen, wb=None):
         if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
             rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
             ilahi_duyur(p.get("n"), "Dünya Bossu")
-        if R.random() < (0.6 if rank <= 3 else 0.3):
-            rew["mats"] = {"kagit": 1}
         rew["mats"] = kanat_roll("wb_top" if rank <= 3 else "wb", kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))))
         if noel_on():
             rew["sus"] = R.randint(20, 40)
@@ -4325,8 +4321,6 @@ def dg_run(d, uids, bots=False):
                 rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
                 if rr == 6:
                     ilahi_duyur(p.get("n"), d["name"])
-            if R.random() < 0.3:
-                rew["mats"] = {"kagit": 1}
             rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
@@ -4584,7 +4578,7 @@ def raid_run(r):
             if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004:
                 rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
                 ilahi_duyur(p.get("n"), rd["name"])
-            rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})))
+            rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID)))
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
@@ -6160,6 +6154,123 @@ def han_login_hook(uid, username, meta):
     sys_chat("dunya", txt)
 
 
+
+# ======================= 30 günlük giriş takvimi =======================
+GR_GOLD = [20000, 23000, 27000, 32000, 38000, 44000, 52000, 61000, 71000, 84000,
+           98000, 115000, 135000, 160000, 185000, 215000, 255000, 295000, 350000, 410000,
+           480000, 560000, 660000, 770000, 900000, 1060000, 1240000, 1460000, 1710000, 2000000]
+GR_EXTRA = [
+    ("mats", "iksir", 3), ("gems", 50), ("mats", "gt3", 2), ("tas", 3, 1), ("gems", 60),
+    ("mats", "gt3", 2), ("mount",), ("gems", 80), ("tas", 3, 1), ("mats", "gt4", 1),
+    ("mats", "gt3", 2), ("gems", 100), ("tas", 3, 1), ("mats", "gt4", 1), ("pet",),
+    ("gems", 110), ("mats", "gt3", 2), ("tas", 3, 1), ("mats", "gt4", 1), ("gems", 130),
+    ("mats", "gt5", 1), ("mats", "gt3", 2), ("mats", "gt4", 1), ("gems", 150), ("tas", 3, 1),
+    ("mats", "gt4", 1), ("gems", 160), ("mats", "gt5", 1), ("gems", 160), ("kostum",),
+]
+
+
+def _giris_rec(uid):
+    raw = kv_get("giris:%d" % uid)
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except Exception:
+            raw = None
+    if not isinstance(raw, dict):
+        return {"n": 0, "c": 0, "d": ""}
+    return {"n": int(raw.get("n") or 0), "c": int(raw.get("c") or 0), "d": str(raw.get("d") or "")}
+
+
+def _next_ist_midnight(now):
+    day_idx = int((now + IST_OFS) // 86400)
+    return (day_idx + 1) * 86400 - IST_OFS
+
+
+def giris_info(authorization):
+    u = auth(authorization)
+    now = time.time()
+    rec = _giris_rec(u["id"])
+    can = rec["d"] != ist_day()
+    return {"n": rec["n"], "c": rec["c"], "can": can, "now": now, "next": _next_ist_midnight(now)}
+
+
+def giris_al(authorization):
+    u = auth(authorization)
+    today = ist_day()
+    with LOCK:
+        rec = _giris_rec(u["id"])
+        if rec["d"] == today:
+            raise HTTPException(409, "Bugünün giriş ödülünü zaten aldın")
+        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+        if not cur:
+            raise HTTPException(404, "Kayıt bulunamadı")
+        st = json.loads(cur["state"])
+        idx = 0 if rec["n"] >= 30 else rec["n"]
+        day_num = idx + 1
+        gold = GR_GOLD[idx]
+        st["gold"] = int(st.get("gold") or 0) + gold
+        parts = [{"k": "gold", "v": gold}]
+        extra = GR_EXTRA[idx]
+        if extra[0] == "gems":
+            st["gems"] = int(st.get("gems") or 0) + extra[1]
+            parts.append({"k": "gems", "v": extra[1]})
+        elif extra[0] == "mats":
+            mats = st.setdefault("mats", {})
+            mats[extra[1]] = int(mats.get(extra[1]) or 0) + extra[2]
+            parts.append({"k": "mats", "m": extra[1], "v": extra[2]})
+        elif extra[0] == "tas":
+            stones = st.setdefault("stones", {})
+            ids = []
+            for _ in range(extra[2]):
+                sid = R.choice(OR_STONES) + str(extra[1])
+                stones[sid] = int(stones.get(sid) or 0) + 1
+                ids.append(sid)
+            parts.append({"k": "tas", "ids": ids})
+        elif extra[0] in ("mount", "pet"):
+            kind = extra[0]
+            pets = st.get("pets") if isinstance(st.get("pets"), dict) else {}
+            owned = [x for x in (pets.get("owned") or []) if isinstance(x, str)]
+            pool = [p for p in EGG_POOL[kind][4] if p not in owned]
+            if pool:
+                pid = R.choice(pool)
+                owned.append(pid)
+                if not pets.get(kind):
+                    pets[kind] = pid
+                pets["owned"] = owned
+                st["pets"] = pets
+                parts.append({"k": kind, "id": pid})
+            else:
+                ref = 800 if kind == "mount" else 400
+                st["gems"] = int(st.get("gems") or 0) + ref
+                parts.append({"k": kind, "ref": ref})
+        elif extra[0] == "kostum":
+            cos = st.get("costumes") if isinstance(st.get("costumes"), dict) else {}
+            owned = [x for x in (cos.get("owned") or []) if isinstance(x, str)]
+            cls = str(st.get("cls") or "muhafiz")
+            anka_all = [c + "_anka" for c in KITAP_SINIF]
+            my_id = (cls + "_anka") if cls in KITAP_SINIF else "muhafiz_anka"
+            if my_id in owned:
+                ref = 1000
+                st["gems"] = int(st.get("gems") or 0) + ref
+                parts.append({"k": "kostum", "ref": ref})
+            else:
+                for cid in anka_all:
+                    if cid not in owned:
+                        owned.append(cid)
+                cos["owned"] = owned
+                cos.setdefault("on", {})
+                st["costumes"] = cos
+                parts.append({"k": "kostum", "id": my_id})
+
+        new_n = day_num
+        new_c = rec["c"] + (1 if new_n >= 30 else 0)
+        kv_set("giris:%d" % u["id"], json.dumps({"n": new_n, "c": new_c, "d": today}))
+        rev = int(cur["rev"]) + 1
+        q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?",
+          (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), u["id"]), commit=True)
+    return {"ok": True, "state": st, "rev": rev, "n": new_n, "c": new_c, "got": {"day": day_num, "parts": parts}}
+
+
 ROUTES = {
     ("GET", "/api/admin/incele"): lambda b, a, qs: admin_incele(qs),
     ("GET", "/api/health"): lambda b, a, qs: health(),
@@ -6262,6 +6373,8 @@ ROUTES = {
     ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
     ("POST", "/api/peri/cagir"): lambda b, a, qs: peri_cagir(b, a),
     ("POST", "/api/yumurta/ac"): lambda b, a, qs: yumurta_ac(b, a),
+    ("GET", "/api/giris"): lambda b, a, qs: giris_info(a),
+    ("POST", "/api/giris/al"): lambda b, a, qs: giris_al(a),
     ("POST", "/api/dostluk"): lambda b, a, qs: dostluk(b or {}, a),
     ("POST", "/api/maden/bitir"): lambda b, a, qs: maden_bitir(Obj(b, id=0), a),
     ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
@@ -6280,7 +6393,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
