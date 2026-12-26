@@ -867,6 +867,13 @@ def refresh_bot(uid, b, now, st=None):
         wp = pl.get("silah", 0) if pl.get("silah", 0) >= 5 else 0
         low = min((pl.get(s, 0) for s in eq), default=0)
         au = low if low >= 5 and len(eq) >= (10 if cls == "muhafiz" else 9) else 0
+        _rk = max(1, int(b.get("rk", 1) or 1))   # rütbe bonusu (gerçek oyuncudaki gibi: sırayla +%0,5 saldırı/can/savunma)
+        _rb = [0.0, 0.0, 0.0]
+        for _k in range(2, _rk + 1):
+            _rb[(_k - 2) % 3] += 0.5
+        atk *= 1 + _rb[0] / 100
+        hp *= 1 + _rb[1] / 100
+        df *= 1 + _rb[2] / 100
         power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + block * 10 + (cd - 60) * 1.5 + ls * 20
         sets = {}
         for it in eq.values():
@@ -884,7 +891,7 @@ def refresh_bot(uid, b, now, st=None):
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
                 "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
-                "sk": sk, "pt": pt, "pb": [b["pet"], max(1, min(30, int(L * 0.4)))] if b.get("pet") in S.sim.PET_SK else None, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "kn": kn,
+                "sk": sk, "pt": pt, "pb": [b["pet"], max(1, min(30, int(L * 0.4)))] if b.get("pet") in S.sim.PET_SK else None, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "rk": max(1, int(b.get("rk", 1) or 1)), "kn": kn,
                 "sk3": bot_skl(b, st)}
         m = S.clean_meta(meta, b["n"])
         store_state(uid, st, now)
@@ -1231,7 +1238,7 @@ def act_online(uid, b, now, online_ids):
             b["sess"] = min(b["sess"], now + rng.uniform(2, 15) * 60)
         elif rng.random() < TICK / 2400:
             b["off"] = now + rng.uniform(1, 4) * 3600
-    for fn in (wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, maden_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
+    for fn in (rutbe_try, wb_try, dg_try, guild_try, guild_events_try, tourn_try, market_try, kitap_try, maden_try, orman_try, order_try, kervan_try, mail_claim, shop_try, el_try, arena_try, mat_shop_try, tower_try, donate_try, leader_try):
         try:
             fn(uid, b, now)
         except Exception:
@@ -1293,6 +1300,31 @@ def guild_try(uid, b, now):
         STATE["chatq"].append((now + random.uniform(15, 60), uid, f"lonca:{g['id']}", random.choice(["hi guys", "hello", "thx", "hey all", "hi :)"])))
 
 
+def rutbe_try(uid, b, now):
+    """Bot da gerçek oyuncu gibi: yeterli savaş puanı ve onuru olunca rütbe atlar (onur harcar)."""
+    if "rk" not in b:   # ilk kez: Acemi rütbesi ve meta yenilemesi
+        b["rk"], b["dirty"] = 1, True
+        return
+    r = max(1, int(b.get("rk", 1) or 1))
+    if r >= S.RT_MAX or random.random() > 0.5:
+        b["rk"] = r
+        return
+    n = r + 1
+    if int(b.get("sp", 0)) >= S.RT_SP[n] and int(b.get("onur", 0)) >= S.RT_ONUR[n]:
+        b["onur"] = int(b.get("onur", 0)) - S.RT_ONUR[n]
+        b["rk"] = n
+        b["dirty"] = True   # meta yenilensin: rütbe ikonu herkese görünür
+        if n % 5 == 0 and random.random() < 0.6:
+            S.sys_chat("savas", f"{b['n']} {RT_NAMES[n - 1]} rütbesine yükseldi!")
+    else:
+        b["rk"] = r
+
+
+RT_NAMES = ['Acemi', 'Er', 'Kıdemli Er', 'Onbaşı', 'Çavuş', 'Alp', 'Alp Er', 'Bahadır', 'Kıdemli Bahadır', 'Alpagut',
+            'Yüzbaşı', 'Kıdemli Yüzbaşı', 'Binbaşı', 'Kıdemli Binbaşı', 'Tümenbaşı', 'Tarkan', 'Tudun', 'Bey', 'Ulu Bey', 'Beylerbeyi',
+            'Yabgu', 'Şad', 'Tegin', 'Ulu Tegin', 'Han', 'Kağan', 'Ulu Kağan', 'Gök Kağan', 'Ejder Kağan', "Tengri'nin Seçilmişi"]
+
+
 def guild_events_try(uid, b, now):
     """Loncadaki bot: açık raide (seviyesi yetiyorsa), savaş sürerken (tüm üyeler otomatik savaştadır) saldırı haklarını kullanır."""
     if random.random() > 0.06:
@@ -1311,7 +1343,9 @@ def guild_events_try(uid, b, now):
     if w and w["end_ts"] > now:
         me = S.q("SELECT att FROM gwp WHERE war_id = ? AND user_id = ?", (w["id"], uid), one=True)
         if (not me or me["att"] < S.WAR_ATT) and random.random() < 0.35:
-            api(uid, "POST", "/api/gwar/attack")
+            r = api(uid, "POST", "/api/gwar/attack")
+            if isinstance(r, dict) and r.get("sp"):
+                b["sp"] = int(b.get("sp", 0)) + int(r["sp"])
 
 
 def tourn_try(uid, b, now):
@@ -1497,6 +1531,7 @@ def arena_try(uid, b, now):
         if foe["n"] != "rakip" and random.random() < 0.35:     # her zaferi değil, bir kısmını Savaş kanalında duyurur (kanal dolup taşmasın)
             S.sys_chat("savas", f"{b['n']} arenada {foe['n']} oyuncusunu yendi.")
         b["onur"] = int(b.get("onur", 0)) + random.randint(24, 38)
+        b["sp"] = int(b.get("sp", 0)) + S.RT_SP_ARENA   # rütbe savaş puanı
         b["arena"] = int(b.get("arena", 1000)) + S.AP_ATK_W
     else:
         b["arena"] = max(0, int(b.get("arena", 1000)) + S.AP_ATK_L)
@@ -1929,7 +1964,9 @@ def orman_try(uid, b, now):
                     go, flee = x < 0.15, 0.15 <= x < 0.75
                 if go:
                     S.kv_set("obotpk:%d" % pid, str(now))
-                    api(uid, "POST", "/api/orman/saldir", {"n": t["username"]})
+                    r = api(uid, "POST", "/api/orman/saldir", {"n": t["username"]})
+                    if isinstance(r, dict) and r.get("win"):
+                        b["sp"] = int(b.get("sp", 0)) + S.RT_SP_PK
                     b["orK"] = now + rng.uniform(20, 45)
                     return
                 if flee:
@@ -2134,6 +2171,9 @@ def mail_claim(uid, b, now):
             st["gold"] = int(st.get("gold", 0)) + int(rew.get("gold", 0) or 0)
             b["gems"] = int(b.get("gems", 0)) + int(rew.get("gems", 0) or 0)
             for k, n in (rew.get("mats") or {}).items():
+                if k == "sp":   # savaş puanı botun rütbe sayacına
+                    b["sp"] = int(b.get("sp", 0)) + int(n)
+                    continue
                 st.setdefault("mats", {})[k] = st["mats"].get(k, 0) + int(n)
             for it in rew.get("xitems") or []:
                 give(b, st, it)

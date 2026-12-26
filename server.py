@@ -1063,6 +1063,30 @@ def _save(s, authorization):
 
 
 
+_RK_CACHE = {}
+
+
+def chat_ranks(names):
+    """Sohbet için oyuncuların rütbesi (60 sn önbellek)."""
+    now, out, need = time.time(), {}, []
+    for n in names:
+        c = _RK_CACHE.get(n)
+        if c and now - c[1] < 60:
+            out[n] = c[0]
+        else:
+            need.append(n)
+    for i in range(0, len(need), 200):
+        part = need[i:i + 200]
+        for r in q("SELECT username, meta FROM users WHERE username IN (%s)" % ",".join("?" * len(part)), tuple(part)):
+            try:
+                k = int((json.loads(r["meta"] or "{}") or {}).get("rk") or 0)
+            except Exception:
+                k = 0
+            _RK_CACHE[r["username"]] = (k, now)
+            out[r["username"]] = k
+    return out
+
+
 def visible_ch(meta, uid=None):
     chs = ["dunya", "savas", "krallik:" + meta.get("kd", "bozkir")]
     if uid:
@@ -2006,6 +2030,10 @@ def chat(since, authorization):
         rows = q(f"SELECT * FROM messages WHERE id > ? AND ch IN ({','.join('?' * len(chs))}) ORDER BY id LIMIT 200", (since, *chs))
     last = q("SELECT MAX(id) m FROM messages", one=True)["m"] or 0
     msgs = [{"id": r["id"], "ch": r["ch"] if r["ch"] in ("dunya", "savas") else "lonca" if r["ch"].startswith("lonca:") else "krallik", "who": r["user"], "kd": r["kingdom"], "msg": r["text"], "sys": bool(r["sys"]), "red": r["sys"] == 2, "t": r["ts"]} for r in rows]
+    rkm = chat_ranks({m["who"] for m in msgs if not m["sys"]})   # sohbette ismin başında küçük rütbe ikonu
+    for m in msgs:
+        if rkm.get(m["who"]):
+            m["rk"] = rkm[m["who"]]
     mail_n = q("SELECT COUNT(*) n FROM mail WHERE user_id = ? AND (read = 0 OR (rew IS NOT NULL AND claimed = 0))", (u["id"],), one=True)["n"]
     return {"msgs": msgs, "last": max(last, since), "online": online_list(), "mail": mail_n, "now": time.time(), "ann": kv_get("ann"), "ruler": (kv_get("ruler") or {}).get("n"), "gms": gm_names(), "dm": dm_unread(u["id"]),
             "hans": han_names(), "kwown": (kv_get("kw") or {}).get("own")}
