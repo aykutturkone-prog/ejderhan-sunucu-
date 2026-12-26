@@ -2557,9 +2557,9 @@ def yr_fight(u, st):
     X = hold.get("X")
     left = (X["cur"] / X["hp"]) if X and win else 0.0
     clean = lambda m: {k: v for k, v in m.items() if k not in ("fr", "mt", "g")}
-    rid = store_report("pvp", {"kind": "pvp", "title": "Yarık · %d. aşama" % stg, "an": u["username"], "bn": foe["n"], "a": clean(a), "b": foe,
-                               "win": win, "t": res["t"], "s": "", "bg": yr_bg(stg), "yr": {"st": stg, "hp": st["hp"]}})
-    return win, max(0.0, min(1.0, left)), foe, stg, rid
+    rep = {"kind": "pvp", "title": "Yarık · %d. aşama" % stg, "an": u["username"], "bn": foe["n"], "a": clean(a), "b": foe,
+           "win": win, "t": res["t"], "s": "", "bg": yr_bg(stg), "yr": {"st": stg, "hp": st["hp"]}}
+    return win, max(0.0, min(1.0, left)), foe, stg, rep   # savaş canlı oynatılır; tekrarı saklanmaz
 
 
 def yarik(authorization):
@@ -2590,9 +2590,9 @@ def yarik_savas(b, authorization):
             raise HTTPException(409, "Aktif bir Yarık koşun yok")
         if st.get("opts"):
             raise HTTPException(409, "Önce bir seçim yapmalısın")
-        win, left, foe, stg, rid = yr_fight(u, st)
+        win, left, foe, stg, rep = yr_fight(u, st)
         L = int(json.loads(u["meta"] or "{}").get("l") or 1)
-        last = {"st": stg, "win": win, "foe": foe["n"], "c": foe["c"], "mi": foe.get("mi"), "rid": rid, "boss": stg % 10 == 0}
+        last = {"st": stg, "win": win, "foe": foe["n"], "c": foe["c"], "mi": foe.get("mi"), "boss": stg % 10 == 0}
         st["ev"] = None
         rew = None
         st["nx"] = {}
@@ -2630,6 +2630,7 @@ def yarik_savas(b, authorization):
         kv_set(yr_key(u["id"]), st)
     out = yr_pub(st)
     out["rew"] = rew
+    out["rep"] = rep
     return out
 
 
