@@ -204,11 +204,11 @@ def check_state(st):
 
 
 # Güçlendirme Taşı (gt1..gt5) düşme tablosu: her seviye için (şans, en az, en çok)
-GT_WB_TOP = [(0.5, 2, 4), (0.5, 1, 2), (0.125, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]     # dünya bossu ilk 3 (%50)
-GT_WB = [(0.5, 1, 3), (0.25, 1, 1), (0.06, 1, 1), (0.01, 1, 1), (0.002, 1, 1)]          # dünya bossu diğerleri (%50)
-GT_DG_WIN = [(0.5, 1, 2), (0.175, 1, 1), (0.04, 1, 1), (0.0075, 1, 1), (0.0015, 1, 1)]  # grup zindanı zafer (%50)
-GT_DG_LOSE = [(0.25, 1, 1), (0.025, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]             # grup zindanı yenilgi (%50)
-GT_RAID = [(0.5, 2, 3), (0.5, 1, 2), (0.125, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]       # lonca raidi zafer (%50)
+GT_WB_TOP = [(1.0, 2, 4), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]     # dünya bossu ilk 3
+GT_WB = [(1.0, 1, 3), (0.5, 1, 1), (0.12, 1, 1), (0.02, 1, 1), (0.004, 1, 1)]        # dünya bossu diğerleri
+GT_DG_WIN = [(1.0, 1, 2), (0.35, 1, 1), (0.08, 1, 1), (0.015, 1, 1), (0.003, 1, 1)]  # grup zindanı zafer
+GT_DG_LOSE = [(0.5, 1, 1), (0.05, 1, 1), (0, 0, 0), (0, 0, 0), (0, 0, 0)]            # grup zindanı yenilgi
+GT_RAID = [(1.0, 2, 3), (1.0, 1, 2), (0.25, 1, 1), (0.05, 1, 1), (0.01, 1, 1)]       # lonca raidi zafer
 
 # Yetenek Kitapları: her sınıfın yeteneklerini yükseltmek için kendi kitabı (kt_<sınıf>). Herkes için tüm sınıfların kitabı eşit şansla düşer.
 KITAP_SINIF = ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")
@@ -471,6 +471,8 @@ def guard_save(uid, old, new, old_ts):
             need += MUSKA_FIYAT
         if need and spent < need - 1:
             return "kardeşlik"
+    if json.dumps(old.get("giris"), sort_keys=True) != json.dumps(new.get("giris"), sort_keys=True):   # giriş takvimi yalnızca sunucuda ilerler
+        return "giriş takvimi"
     why = mh_guard(old, new, g) or rt_guard(old, new, om, nm, gm)
     if why:
         return why
@@ -1279,10 +1281,12 @@ def orman_mob_loot(L, boss):
     rw = {"gold": int((400 + L * 140) * random.uniform(0.8, 1.2) * m), "mats": {}}
     if random.random() < 0.15 * m:
         rw["gems"] = random.randint(1, 8 if boss else 3)
-    if random.random() < 0.30 * min(1.6, m):
+    if random.random() < 0.60 * min(1.6, m):
         x = random.random() * 100
         lv = 5 if x < (4 if boss else 1.2) else 4 if x < 8 else 3 if x < 24 else 2 if x < 52 else 1
         rw["mats"]["gt%d" % lv] = 1 if lv >= 4 else random.randint(1, 6 if boss else 3)
+    if random.random() < 0.12 * m:
+        rw["mats"]["kagit"] = 1
     if random.random() < 0.10 * m:
         rw["mats"]["muhur"] = 1
     if random.random() < 0.35 * m:
@@ -1630,6 +1634,108 @@ EGG_POOL = {
     "mount": [["altindeve", "esek", "bozgergedan"], ["ayazkurdu", "magaraayisi", "gokkoc", "devakrep", "doruat"], ["golgepars", "kaplumbaga", "semender", "bozgrifon"],
               ["gergedan", "tulpar", "hayaletat", "kilicdis", "buzkaplan"], ["karaaslan", "karaat", "kerberos", "alevat", "simurg", "altinayi"], ["akgeyik", "mamut", "karaejder", "gecekaplan"]],
 }
+
+
+# ======================= Giriş Takvimi =======================
+# Her gün bir kez alınır (İstanbul günü); kaçırılan gün sıfırlamaz, sıradaki gün alınır. 30 günde bir döngü tamamlanır.
+# ("g": altın birimi × n) · ("gems", n) · ("mats", anahtar, n) · ("mount") · ("pet") · ("kostum")
+GR_GOLD = [20000, 23000, 27000, 32000, 38000, 44000, 52000, 61000, 71000, 84000, 98000, 115000, 135000, 160000, 185000,
+           215000, 255000, 295000, 350000, 410000, 480000, 560000, 660000, 770000, 900000, 1060000, 1240000, 1460000, 1710000, 2000000]
+# Her gün bir ödül. Toplam: 1000 elmas, 10 Taş III, 5 Taş IV, 2 Taş V, 5 adet III. seviye ekipman taşı
+GR_EXTRA = [("mats", "iksir", 3), ("gems", 50), ("mats", "gt3", 2), ("tas", 3, 1), ("gems", 60), ("mats", "gt3", 2), ("mount",),
+            ("gems", 80), ("tas", 3, 1), ("mats", "gt4", 1), ("mats", "gt3", 2), ("gems", 100), ("tas", 3, 1), ("mats", "gt4", 1),
+            ("pet",), ("gems", 110), ("mats", "gt3", 2), ("tas", 3, 1), ("mats", "gt4", 1), ("gems", 130), ("mats", "gt5", 1),
+            ("mats", "gt3", 2), ("mats", "gt4", 1), ("gems", 150), ("tas", 3, 1), ("mats", "gt4", 1), ("gems", 160), ("mats", "gt5", 1),
+            ("gems", 160), ("kostum",)]
+GR_DAYS = [[GR_EXTRA[i]] for i in range(30)]   # altın verilmez (GR_GOLD kullanılmıyor)
+GR_LEG = 4   # Efsanevi
+
+
+def gr_today():
+    return int((time.time() + IST_OFS) // 86400)
+
+
+def gr_of(st):
+    g = st.get("giris") if isinstance(st.get("giris"), dict) else {}
+    return {"n": int(g.get("n") or 0), "d": int(g.get("d") or 0), "c": int(g.get("c") or 0)}
+
+
+def giris(authorization):
+    u = auth(authorization)
+    cur = q("SELECT state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+    g = gr_of(json.loads(cur["state"]) if cur else {})
+    today = gr_today()
+    return {"n": g["n"], "c": g["c"], "can": g["d"] != today, "next": (today + 1) * 86400 - IST_OFS, "now": time.time()}
+
+
+def giris_al(b, authorization):
+    """Günün giriş ödülü sunucuda verilir ve hemen kayda yazılır (rev artar)."""
+    u = auth(authorization)
+    with LOCK:
+        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+        if not cur:
+            raise HTTPException(404, "Kayıt bulunamadı")
+        st = json.loads(cur["state"])
+        g, today = gr_of(st), gr_today()
+        if g["d"] == today:
+            raise HTTPException(409, "Bugünkü giriş ödülünü aldın. Yarın yeniden gel!")
+        n = g["n"] + 1
+        if n > len(GR_DAYS):
+            n, g["c"] = 1, g["c"] + 1
+        got = {"day": n, "parts": []}
+        mats = st.setdefault("mats", {})
+        for part in GR_DAYS[n - 1]:
+            k, o = part[0], {"k": part[0]}
+            if k == "gold":
+                st["gold"] = int(st.get("gold") or 0) + part[1]
+                o["v"] = part[1]
+            elif k == "gems":
+                st["gems"] = int(st.get("gems") or 0) + part[1]
+                o["v"] = part[1]
+            elif k == "mats":
+                mats[part[1]] = int(mats.get(part[1]) or 0) + part[2]
+                o.update(m=part[1], v=part[2])
+            elif k == "tas":   # rastgele ekipman taşı (yuva taşı) seviye part[1]
+                stn = st.get("stones") if isinstance(st.get("stones"), dict) else {}
+                for _ in range(part[2]):
+                    key = R.choice(OR_STONES) + str(part[1])
+                    stn[key] = int(stn.get(key) or 0) + 1
+                    o.setdefault("ids", []).append(key)
+                st["stones"] = stn
+            elif k in ("mount", "pet"):
+                pets = st.get("pets") if isinstance(st.get("pets"), dict) else {}
+                owned = [x for x in (pets.get("owned") or []) if isinstance(x, str)]
+                pool = [x for x in EGG_POOL[k][GR_LEG] if x not in owned]
+                if pool:
+                    pid = R.choice(pool)
+                    owned.append(pid)
+                    if not pets.get(k):
+                        pets[k] = pid
+                    o["id"] = pid
+                else:   # hepsi zaten varsa elmas
+                    o["ref"] = 1500 if k == "mount" else 800
+                    st["gems"] = int(st.get("gems") or 0) + o["ref"]
+                pets["owned"] = owned
+                st["pets"] = pets
+            elif k == "kostum":
+                cls = st.get("cls") or "muhafiz"
+                cid = "%s_giris" % cls
+                cs = st.get("costumes") if isinstance(st.get("costumes"), dict) else {"owned": [], "on": {}}
+                cs.setdefault("owned", [])
+                cs.setdefault("on", {})
+                if cid in cs["owned"]:
+                    o["ref"] = 1000
+                    st["gems"] = int(st.get("gems") or 0) + 1000
+                else:
+                    cs["owned"].append(cid)
+                    cs["on"][cls] = cid
+                    o["id"] = cid
+                st["costumes"] = cs
+            got["parts"].append(o)
+        st["giris"] = {"n": n, "d": today, "c": g["c"]}
+        rev = int(cur["rev"]) + 1
+        q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), u["id"]), commit=True)
+    return {"ok": True, "state": st, "rev": rev, "got": got, "n": n, "c": g["c"]}
 
 
 def yumurta_ac(b, authorization):
@@ -2450,8 +2556,8 @@ def goblin_al(b, authorization):
 YR_MAX = 100
 YR_K0, YR_K1 = 0.40, 1.50   # düşman gücü: aşama 1'de oyuncunun %40'ı, aşama 100'de %150'si
 YR_REGEN = 0.0              # zaferden sonra can yenilenmez
-YR_GT = [(0.06, 1, 1), (0.02, 1, 1), (0.004, 1, 1), (0.00075, 1, 1), (0.00015, 1, 1)]     # her aşama (%50)
-YR_GT10 = [(0.5, 1, 2), (0.225, 1, 1), (0.06, 1, 1), (0.0125, 1, 1), (0.0025, 1, 1)]       # her 10. aşama (%50)
+YR_GT = [(0.12, 1, 1), (0.04, 1, 1), (0.008, 1, 1), (0.0015, 1, 1), (0.0003, 1, 1)]        # her aşama
+YR_GT10 = [(1.0, 1, 2), (0.45, 1, 1), (0.12, 1, 1), (0.025, 1, 1), (0.005, 1, 1)]         # her 10. aşama
 YR_CLS = ("muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici")
 # Yarık yaratıkları (görsel anahtarı, ad, savaş tarzı). Her koşuda rastgele karşına çıkarlar.
 YR_MOB = [("kurt", "Yarık Kurdu", "fedai"), ("orumcek", "Dev Örümcek", "fedai"), ("golem", "Kristal Golem", "muhafiz"), ("gulyabani", "Gulyabani", "binici"),
@@ -2506,12 +2612,12 @@ YR_VER = 5   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı 
 
 # ---- Yarık 2.0: her katta 3 gizli kapı (biri güç, biri lanet, biri düşman), haritada nesneler, kilitli kapılar,
 # ---- her kat sonunda iki yönlü kalıcı güçlendirme seçimi. Düşman gücü 1. katta oyuncunun gücüne eşit başlar ve her katta artar.
-YR_E0 = 0.45         # 1. kat düşman gücü (oyuncunun Yarık öncesi gücüne göre; sınıf dengesiyle)
-YR_G = 0.015         # her katta düşman gücü artışı (1. kata göre doğrusal: 100. katta ~2,5 kat)
-YR_BOSSK = 1.10      # her 10. kattaki boss
+YR_E0 = 1.0          # 1. kat düşman gücü: oyuncunun Yarık öncesi gücüne denk
+YR_G = 0.01          # her katta düşman gücü artışı (1. kata göre doğrusal: 100. katta ~2 kat)
+YR_BOSSK = 1.12      # her 10. kattaki boss
 YR_FINALK = 1.25     # 100. kat: Yarığın Kalbi
 YR_LOCK_P = 0.14     # bir katın kapılarının kilitli gelme şansı
-YR_CLS_K = {"muhafiz": 0.92, "akinci": 1.0, "buyucu": 0.80, "mistik": 1.03, "fedai": 1.05, "ruhban": 1.10, "binici": 0.86}
+YR_CLS_K = {"muhafiz": 1.0, "akinci": 1.0, "buyucu": 1.0, "mistik": 1.0, "fedai": 1.0, "ruhban": 1.0, "binici": 1.0}   # yaratık oyuncunun kendi tarzını taklit eder: denk
 
 # Kalıcı iki yönlü güçlendirmeler: (id, ad, (artı alanı, en az, en çok), (eksi alanı, en az, en çok))
 # atk/hp/def/gold → oran (0.10 = %10) · crit/block/cd/ls/dg/rd → puan
@@ -2597,33 +2703,40 @@ def yr_rng(st, *k):
     return random.Random("%s:%s" % (st.get("sd", 0), ":".join(str(x) for x in k)))
 
 
+def yr_locks(st):
+    """Kilitli katlar: her 2-3 katta bir (koşu başında belirlenir)."""
+    if not isinstance(st.get("locks"), list):
+        rng, out, n = yr_rng(st, "kilit"), [], 3
+        while n < YR_MAX:
+            out.append(n)
+            n += rng.choice([2, 3])
+        st["locks"] = out
+    return st["locks"]
+
+
 def yr_room(st, n):
-    """n. katın odası (bir kez üretilir, kayıtta durur)."""
+    """n. katın odası (bir kez üretilir, kayıtta durur). Her kapının ardında bir yaratık vardır."""
     key = str(n)
     if key in st["rooms"]:
         return st["rooms"][key]
     rng = yr_rng(st, "oda", n)
-    if n >= YR_MAX:
-        doors = ["enemy"]
-    else:
-        doors = ["buff", "curse", "enemy"]
-        rng.shuffle(doors)
-    prev = st["rooms"].get(str(n - 1)) or {}
-    locked = bool(prev.get("lockNext"))
+    nd = 1 if n >= YR_MAX else 3
+    doors = ["enemy"] * nd
+    dk = [round(rng.uniform(0.94, 1.08), 3) for _ in range(nd)]   # kapıların ardındaki yaratıkların gücü biraz farklıdır (gizli)
+    locks = yr_locks(st)
     objs = []
     for _ in range(rng.choices([0, 1, 2], weights=[30, 45, 25])[0]):
         objs.append({"k": rng.choice(list(YR_OBJ)), "done": False})
-    room = {"n": n, "doors": doors, "opened": [False] * len(doors), "res": [None] * len(doors), "objs": objs, "lock": locked, "keyAt": None, "lockNext": False}
-    # bir sonraki kat kilitli olacaksa anahtarı bu odaya sakla: ya bir nesnede ya da düşman kapısındaki yaratıkta
-    if 3 <= n + 1 < YR_MAX and (n + 1) % 10 and rng.random() < YR_LOCK_P:
-        room["lockNext"] = True
-        if objs and rng.random() < 0.5:
+    room = {"n": n, "doors": doors, "dk": dk, "opened": [False] * nd, "res": [None] * nd, "objs": objs, "lock": n in locks, "keyAt": None, "lockNext": (n + 1) in locks}
+    # bir sonraki kat kilitliyse Altın Anahtar bu odada: ya bir eşyada ya da kapılardan birinin ardındaki yaratıkta
+    if room["lockNext"]:
+        if objs and rng.random() < 0.4:
             room["keyAt"] = "obj:%d" % rng.randrange(len(objs))
-        elif rng.random() < 0.5:
+        elif rng.random() < 0.35:
             objs.append({"k": rng.choice(["iskelet", "ceset", "sandik", "kese"]), "done": False})
             room["keyAt"] = "obj:%d" % (len(objs) - 1)
         else:
-            room["keyAt"] = "door"
+            room["keyAt"] = "door:%d" % rng.randrange(nd)
     st["rooms"][key] = room
     # yalnızca bu oda ile bir öncekini tut
     for k in list(st["rooms"]):
@@ -2751,9 +2864,12 @@ def yr_duel(a, foe, b, nx, hp, seed):
     return win, max(0.0, min(1.0, left)), res
 
 
-def yr_fight(u, st, stg):
+def yr_fight(u, st, stg, dk=1.0, di=0):
     me = yr_me(u)
-    foe = yr_foe(me, stg, st.get("sd", 0))
+    foe = yr_foe(me, stg, "%s:%s" % (st.get("sd", 0), di))
+    if dk != 1.0:
+        for x in ("hp", "atk", "def"):
+            foe[x] = max(1, round(foe[x] * dk))
     a = yr_build(me, st.get("b", {}))
     win, left, res = yr_duel(a, foe, st.get("b", {}), st.get("nx", {}), st["hp"], (u["id"], st["d"], stg, st.get("sd", 0)))
     clean = lambda m: {k: v for k, v in m.items() if k not in ("fr", "mt", "g")}
@@ -2777,7 +2893,7 @@ def yr_pub(st):
         if room["lock"] and not has_key and at == st["st"]:
             prev = st["rooms"].get(str(at - 1)) or {}
             out["room"]["keyHint"] = ("Anahtar bir önceki odada, kapılardan birinin ardındaki bir yaratığın boynunda parlıyordu."
-                                      if prev.get("keyAt") == "door" else "Anahtar bir önceki odada, yerdeki eşyaların arasında bir yerde.")
+                                      if str(prev.get("keyAt") or "").startswith("door") else "Anahtar bir önceki odada, yerdeki eşyaların arasında bir yerde.")
         out["canBack"] = bool(st["phase"] == "oda" and at == st["st"] and at > 1 and str(at - 1) in st["rooms"])
         out["low"] = at < st["st"]   # bir alt kattayız: kapılardan biri yeniden üst kata çıkarır
         out["hasKey"] = any(int(k) >= st["st"] for k in st.get("keys", []))
@@ -2811,7 +2927,7 @@ def yarik_basla(b, authorization):
         st = yr_fresh({"best": best}, st["w"])
         st.update(on=True, used=True, st=1, at=1, phase="oda", sd=R.randint(1, 10 ** 9), d=d, open=o_, end=e_, next=n_)
         yr_room(st, 1)
-        st["ev"] = {"txt": "Yarığa adım attın. Önünde üç kapı var; birinin ardında güç, birinde lanet, birinde düşman bekliyor."}
+        st["ev"] = {"txt": "Yarığa adım attın. Önünde üç kapı var ve her birinin ardında bir yaratık bekliyor. Hangisinin daha güçlü olduğu bilinmez."}
         kv_set(yr_key(u["id"]), st)
     return yr_pub(st)
 
@@ -2938,7 +3054,7 @@ def yarik_kapi(b, authorization):
         room["opened"][i] = True
         rng = yr_rng(st, "kapi", at, i, sum(room["opened"]))
         if t == "enemy":
-            win, left, foe, rep = yr_fight(u, st, at)
+            win, left, foe, rep = yr_fight(u, st, at, float((room.get("dk") or [1.0] * 3)[i]), i)
             st["nx"] = {}
             st["last"] = {"st": at, "win": win, "foe": foe["n"], "mi": foe.get("mi"), "boss": at % 10 == 0}
             if not win:
@@ -2955,7 +3071,7 @@ def yarik_kapi(b, authorization):
             yr_give(u, st, rew)
             room["res"][i] = "zafer"
             ev = {"t": "win", "txt": "%s yenildi!" % foe["n"], "rew": rew}
-            if room.get("keyAt") == "door" and (at + 1) not in st.get("keys", []):
+            if room.get("keyAt") in ("door", "door:%d" % i) and (at + 1) not in st.get("keys", []):
                 st.setdefault("keys", []).append(at + 1)
                 ev["txt"] += " Üzerinden Altın Anahtar düştü; bir üst kattaki kilitli kapıları açar."
             if at >= YR_MAX:
@@ -3006,7 +3122,7 @@ def yarik_sec(b, authorization):
         if room["lock"]:
             txt += (" Bu katın kapıları kilitli, ama anahtarın var." if room["n"] in st.get("keys", []) else " Bu katın kapıları kilitli! Anahtar bir önceki odada kaldı.")
         if st["st"] % 10 == 0:
-            txt += " Kapılardan birinin ardında bu bölgenin bossu bekliyor."
+            txt += " Bu katın kapılarının ardında bölgenin bossu bekliyor."
         if st["st"] >= YR_MAX:
             txt = "%s seçildi. Yarığın Kalbi'ne ulaştın: önünde tek bir kapı var." % o["ad"]
         st["ev"] = {"t": "pick", "txt": txt}
@@ -4183,6 +4299,8 @@ def wb_run(gen, wb=None):
         if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
             rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
             ilahi_duyur(p.get("n"), "Dünya Bossu")
+        if R.random() < (0.6 if rank <= 3 else 0.3):
+            rew["mats"] = {"kagit": 1}
         rew["mats"] = kanat_roll("wb_top" if rank <= 3 else "wb", kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))))
         if noel_on():
             rew["sus"] = R.randint(20, 40)
@@ -4321,6 +4439,8 @@ def dg_run(d, uids, bots=False):
                 rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
                 if rr == 6:
                     ilahi_duyur(p.get("n"), d["name"])
+            if R.random() < 0.3:
+                rew["mats"] = {"kagit": 1}
             rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
@@ -4578,7 +4698,7 @@ def raid_run(r):
             if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004:
                 rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
                 ilahi_duyur(p.get("n"), rd["name"])
-            rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID)))
+            rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID, {"kagit": 1 if R.random() < 0.6 else 2})))
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
@@ -6154,123 +6274,6 @@ def han_login_hook(uid, username, meta):
     sys_chat("dunya", txt)
 
 
-
-# ======================= 30 günlük giriş takvimi =======================
-GR_GOLD = [20000, 23000, 27000, 32000, 38000, 44000, 52000, 61000, 71000, 84000,
-           98000, 115000, 135000, 160000, 185000, 215000, 255000, 295000, 350000, 410000,
-           480000, 560000, 660000, 770000, 900000, 1060000, 1240000, 1460000, 1710000, 2000000]
-GR_EXTRA = [
-    ("mats", "iksir", 3), ("gems", 50), ("mats", "gt3", 2), ("tas", 3, 1), ("gems", 60),
-    ("mats", "gt3", 2), ("mount",), ("gems", 80), ("tas", 3, 1), ("mats", "gt4", 1),
-    ("mats", "gt3", 2), ("gems", 100), ("tas", 3, 1), ("mats", "gt4", 1), ("pet",),
-    ("gems", 110), ("mats", "gt3", 2), ("tas", 3, 1), ("mats", "gt4", 1), ("gems", 130),
-    ("mats", "gt5", 1), ("mats", "gt3", 2), ("mats", "gt4", 1), ("gems", 150), ("tas", 3, 1),
-    ("mats", "gt4", 1), ("gems", 160), ("mats", "gt5", 1), ("gems", 160), ("kostum",),
-]
-
-
-def _giris_rec(uid):
-    raw = kv_get("giris:%d" % uid)
-    if isinstance(raw, str):
-        try:
-            raw = json.loads(raw)
-        except Exception:
-            raw = None
-    if not isinstance(raw, dict):
-        return {"n": 0, "c": 0, "d": ""}
-    return {"n": int(raw.get("n") or 0), "c": int(raw.get("c") or 0), "d": str(raw.get("d") or "")}
-
-
-def _next_ist_midnight(now):
-    day_idx = int((now + IST_OFS) // 86400)
-    return (day_idx + 1) * 86400 - IST_OFS
-
-
-def giris_info(authorization):
-    u = auth(authorization)
-    now = time.time()
-    rec = _giris_rec(u["id"])
-    can = rec["d"] != ist_day()
-    return {"n": rec["n"], "c": rec["c"], "can": can, "now": now, "next": _next_ist_midnight(now)}
-
-
-def giris_al(authorization):
-    u = auth(authorization)
-    today = ist_day()
-    with LOCK:
-        rec = _giris_rec(u["id"])
-        if rec["d"] == today:
-            raise HTTPException(409, "Bugünün giriş ödülünü zaten aldın")
-        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
-        if not cur:
-            raise HTTPException(404, "Kayıt bulunamadı")
-        st = json.loads(cur["state"])
-        idx = 0 if rec["n"] >= 30 else rec["n"]
-        day_num = idx + 1
-        gold = GR_GOLD[idx]
-        st["gold"] = int(st.get("gold") or 0) + gold
-        parts = [{"k": "gold", "v": gold}]
-        extra = GR_EXTRA[idx]
-        if extra[0] == "gems":
-            st["gems"] = int(st.get("gems") or 0) + extra[1]
-            parts.append({"k": "gems", "v": extra[1]})
-        elif extra[0] == "mats":
-            mats = st.setdefault("mats", {})
-            mats[extra[1]] = int(mats.get(extra[1]) or 0) + extra[2]
-            parts.append({"k": "mats", "m": extra[1], "v": extra[2]})
-        elif extra[0] == "tas":
-            stones = st.setdefault("stones", {})
-            ids = []
-            for _ in range(extra[2]):
-                sid = R.choice(OR_STONES) + str(extra[1])
-                stones[sid] = int(stones.get(sid) or 0) + 1
-                ids.append(sid)
-            parts.append({"k": "tas", "ids": ids})
-        elif extra[0] in ("mount", "pet"):
-            kind = extra[0]
-            pets = st.get("pets") if isinstance(st.get("pets"), dict) else {}
-            owned = [x for x in (pets.get("owned") or []) if isinstance(x, str)]
-            pool = [p for p in EGG_POOL[kind][4] if p not in owned]
-            if pool:
-                pid = R.choice(pool)
-                owned.append(pid)
-                if not pets.get(kind):
-                    pets[kind] = pid
-                pets["owned"] = owned
-                st["pets"] = pets
-                parts.append({"k": kind, "id": pid})
-            else:
-                ref = 800 if kind == "mount" else 400
-                st["gems"] = int(st.get("gems") or 0) + ref
-                parts.append({"k": kind, "ref": ref})
-        elif extra[0] == "kostum":
-            cos = st.get("costumes") if isinstance(st.get("costumes"), dict) else {}
-            owned = [x for x in (cos.get("owned") or []) if isinstance(x, str)]
-            cls = str(st.get("cls") or "muhafiz")
-            anka_all = [c + "_anka" for c in KITAP_SINIF]
-            my_id = (cls + "_anka") if cls in KITAP_SINIF else "muhafiz_anka"
-            if my_id in owned:
-                ref = 1000
-                st["gems"] = int(st.get("gems") or 0) + ref
-                parts.append({"k": "kostum", "ref": ref})
-            else:
-                for cid in anka_all:
-                    if cid not in owned:
-                        owned.append(cid)
-                cos["owned"] = owned
-                cos.setdefault("on", {})
-                st["costumes"] = cos
-                parts.append({"k": "kostum", "id": my_id})
-
-        new_n = day_num
-        new_c = rec["c"] + (1 if new_n >= 30 else 0)
-        kv_set("giris:%d" % u["id"], json.dumps({"n": new_n, "c": new_c, "d": today}))
-        rev = int(cur["rev"]) + 1
-        q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?",
-          (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), u["id"]), commit=True)
-    return {"ok": True, "state": st, "rev": rev, "n": new_n, "c": new_c, "got": {"day": day_num, "parts": parts}}
-
-
 ROUTES = {
     ("GET", "/api/admin/incele"): lambda b, a, qs: admin_incele(qs),
     ("GET", "/api/health"): lambda b, a, qs: health(),
@@ -6290,6 +6293,8 @@ ROUTES = {
     ("GET", "/api/durum"): lambda b, a, qs: durum(a),
     ("GET", "/api/goblin"): lambda b, a, qs: goblin(a),
     ("GET", "/api/yarik"): lambda b, a, qs: yarik(a),
+    ("GET", "/api/giris"): lambda b, a, qs: giris(a),
+    ("POST", "/api/giris/al"): lambda b, a, qs: giris_al(b or {}, a),
     ("POST", "/api/yarik/basla"): lambda b, a, qs: yarik_basla(b or {}, a),
     ("POST", "/api/yarik/kapi"): lambda b, a, qs: yarik_kapi(b or {}, a),
     ("POST", "/api/yarik/nesne"): lambda b, a, qs: yarik_nesne(b or {}, a),
@@ -6373,8 +6378,6 @@ ROUTES = {
     ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
     ("POST", "/api/peri/cagir"): lambda b, a, qs: peri_cagir(b, a),
     ("POST", "/api/yumurta/ac"): lambda b, a, qs: yumurta_ac(b, a),
-    ("GET", "/api/giris"): lambda b, a, qs: giris_info(a),
-    ("POST", "/api/giris/al"): lambda b, a, qs: giris_al(a),
     ("POST", "/api/dostluk"): lambda b, a, qs: dostluk(b or {}, a),
     ("POST", "/api/maden/bitir"): lambda b, a, qs: maden_bitir(Obj(b, id=0), a),
     ("POST", "/api/town/st"): lambda b, a, qs: town_state(b, a),
