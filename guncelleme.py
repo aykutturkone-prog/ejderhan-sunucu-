@@ -866,6 +866,43 @@ DUYURULAR = [
         "body": (
             "Bir gece bozkırın göğü kızıla boyandı. Bulutları yaran kanlı bir ışık, gökten kasabanın üç yolunun birleştiği yere çarptı; toprak inledi, yer yarıldı. Çatlakların derinliklerinden kızıl bir parıltı ve adı konmamış yaratıkların hırıltısı yükseliyor.\n"
             "\n"
+            "Yaşlılar bu yarığın her hafta yeniden açılacağını, içinde 100 kat derinliğe inen bir zindan yattığını söylüyor. Orada en güçlü olan değil, en doğru seçimi yapan ilerliyor.\n"
+            "\n"
+            "NE ZAMAN AÇIK?\n"
+            "• Yarık her CUMARTESİ 00:00'da açılır ve 3 gün açık kalır (Salı 00:00'da kapanır).\n"
+            "• Yarık açıkken kasabada, üç patikanın birleştiği yerde kızıl ışığı görürsün. Ona dokunarak ya da Grup Zindanları ekranındaki Yarık kartından içeri girebilirsin.\n"
+            "• Her hafta yalnızca 1 koşu hakkın vardır.\n"
+            "\n"
+            "NASIL OYNANIR?\n"
+            "• Her katta önünde 3 kapı vardır: birinin ardında küçük bir güç, birinde ağır bir lanet, birinde bir düşman bekler. Hangisinin nerede olduğu tamamen gizlidir.\n"
+            "• Düşmanlar derine indikçe güçlenir; her 10. katta o bölgenin bossu seni bekler. Yarık kolay değildir!\n"
+            "• Canın bir kattan ötekine taşınır ve kendiliğinden dolmaz. Şifa çok nadirdir ve Yarıkta iksir kullanılamaz.\n"
+            "• Her katı geçtiğinde iki kalıcı güçlendirmeden birini seçersin. Her biri bir yanını güçlendirirken başka bir yanını zayıflatır. Ne kazanıp ne kaybedeceğini iyi hesapla: en güçlü kahraman bile yanlış seçimlerle düşebilir.\n"
+            "• Yerdeki iskeletler, sandıklar, testiler, sunaklar ve kristaller altın, elmas, anahtar ya da güç verebilir… ya da bir tuzak olabilir.\n"
+            "• Bazı katların kapıları kilitlidir. Anahtar bir önceki odada saklıdır: bir eşyanın içinde ya da bir kapının ardındaki yaratığın üzerinde. Geri dönüp onu bulman gerekir.\n"
+            "• Koşuna Yarık kapanana kadar istediğin zaman kaldığın yerden devam edebilirsin. Bir savaşta yenilirsen koşun biter; o ana kadar kazandığın her şey senin kalır.\n"
+            "\n"
+            "ÖDÜLLER\n"
+            "• Düşman kapıları ve yerdeki eşyalar altın, tecrübe puanı ve elmas verir; güçlendirme taşı düşme ihtimali de vardır.\n"
+            "• Her 10. kattaki bossu devirdiğinde ek elmas kazanır ve güçlendirme taşı bulma şansın artar.\n"
+            "• 100. katı geçen kahraman seviyesine uygun 2 MİTİK ekipman kazanır!\n"
+            "\n"
+            "AYRICA BU GÜNCELLEMEDE\n"
+            "• Sohbet penceresi yenilendi: bronz çerçeve ve Dünya, Krallık, Lonca, Savaş, Özel kanal simgeleri.\n"
+            "• Kervan haberleri, boss zaferleri ve dünya bossu sonuçları artık Genel sohbet yerine Savaş sekmesinde görünür.\n"
+            "• Karanlık Orman'da bir oyuncu öldürüldüğünde haber hem Genel sohbette hem Savaş sekmesinde kırmızı olarak duyurulur.\n"
+            "• Oyun daha hızlı açılıyor: sesler, yetenek ikonları ve oyun kodu birleştirildi, ilk yüklemede çok daha az dosya indiriliyor.\n"
+            "\n"
+            "Zindanların derinliklerine in, sikkeleri topla ve goblinin tezgâhını boşalt!"
+        ),
+    },
+    {
+        "id": "2026-12-yarik",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Kasabada Yarık Açıldı!",
+        "body": (
+            "Bir gece bozkırın göğü kızıla boyandı. Bulutları yaran kanlı bir ışık, gökten kasabanın üç yolunun birleştiği yere çarptı; toprak inledi, yer yarıldı. Çatlakların derinliklerinden kızıl bir parıltı ve adı konmamış yaratıkların hırıltısı yükseliyor.\n"
+            "\n"
             "Yaşlılar bu yarığın her hafta yeniden açılacağını, içinde 100 kat derinliğe inen bir zindan yattığını söylüyor. Her katta yol ikiye ayrılıyor; birinin sonunda şifa, ötekinin sonunda lanet bekliyor olabilir. Hiçbir şeyin yeri sabit değil, hiçbir yol iki kez aynı çıkmıyor.\n"
             "\n"
             "NE ZAMAN AÇIK?\n"

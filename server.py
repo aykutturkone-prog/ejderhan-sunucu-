@@ -2376,7 +2376,7 @@ YR_BOSSM = [("erlik", "Erlik Han", "ruhban"), ("akejder", "Ak Ejder", "buyucu"),
             ("or_tepegoz", "Tepegöz Reisi", "binici"), ("or_sahmeran", "Kara Şahmeran", "mistik")]
 # Yarık bölgeleri: (son aşama, ad, arka plan(lar), yaratıklar, boss). Her bölgenin kendi yaratıkları; %25 ihtimalle eski yaratıklardan biri.
 YR_BIOME = [
-    (20, "Kızıl Mağara", ["yr_magara"], [("yr_imp", "Ateş İmpi", "fedai"), ("yr_magaraiblis", "Mağara İblisi", "binici"),
+    (20, "Yarığın Ağzı", ["yr_agiz"], [("yr_imp", "Ateş İmpi", "fedai"), ("yr_magaraiblis", "Mağara İblisi", "binici"),
                                         ("yr_akrep", "Kristal Akrep", "fedai"), ("yr_cehennemit", "Cehennem Tazısı", "akinci")], ("yr_b_bekci", "Kızıl Bekçi", "muhafiz")),
     (50, "Kemik Mahzeni", ["yr_mahzen"], [("yr_iskelet", "İskelet Savaşçı", "muhafiz"), ("yr_gul", "Kukuletalı Gul", "fedai"),
                                          ("yr_hayalet", "Zincirli Hayalet", "ruhban"), ("yr_kemikgolem", "Kemik Golem", "muhafiz")], ("yr_b_kemikkral", "Kemik Kral", "ruhban")),
@@ -2396,11 +2396,11 @@ def yr_biome(stg):
 
 
 # Her 10 aşamanın kendi arka planı: (ad, görsel, görsel henüz yoksa kullanılacak olan)
-YR_BAND = [("Kızıl Mağara", "yr_magara", None), ("Kızıl Kristal Geçidi", "yr_kristal", "yr_magara"),
+YR_BAND = [("Yarığın Ağzı", "yr_agiz", None), ("Kızıl Kristal Geçidi", "yr_kristal", "yr_agiz"),
            ("Kemik Mahzeni", "yr_mahzen", None), ("Ruh Kuyusu", "yr_ruhkuyu", "yr_mahzen"), ("Kemik Kral'ın Tahtı", "yr_taht", "yr_mahzen"),
            ("Lav Uçurumu", "yr_lav", None), ("Cehennem Demirhanesi", "yr_ocak", None), ("Obsidyen Köprü", "yr_kopru", "yr_lav"),
            ("Boşluğun Kalbi", "yr_bosluk", None), ("Yarığın Çekirdeği", "yr_cekirdek", "yr_bosluk")]
-YR_BG_READY = {"yr_magara", "yr_kristal", "yr_mahzen", "yr_ruhkuyu", "yr_taht", "yr_lav", "yr_ocak", "yr_kopru", "yr_bosluk", "yr_cekirdek"}   # oyuna eklenmiş arka planlar
+YR_BG_READY = {"yr_agiz", "yr_kristal", "yr_mahzen", "yr_ruhkuyu", "yr_taht", "yr_lav", "yr_ocak", "yr_kopru", "yr_bosluk", "yr_cekirdek"}   # oyuna eklenmiş arka planlar
 
 
 def yr_band(stg):
@@ -2412,57 +2412,62 @@ def yr_bg(stg):
     return "img/bt/%s.webp" % (b[1] if b[1] in YR_BG_READY or not b[2] else b[2])
 
 
-YR_HINT = ["Uzaktan su damlaları duyuluyor.", "Duvarlarda soluk runlar parlıyor.", "Soğuk bir rüzgâr esiyor.", "Kan kokusu geliyor.", "Yerde eski kemikler var.",
-           "Hafif bir ışık titriyor.", "Derinden bir hırıltı yükseliyor.", "Hava ağır ve sessiz.", "Taşlar arasından yeşil bir buhar sızıyor.", "Bir sandığın gıcırtısı duyuluyor."]
-# Seçenek havuzu: (id, metin, etkiler, ağırlık). Etkiler: heal/hurt (can oranı), sonraki savaşa: bleed (tur), vu (savunma düşer, tur),
-# wk (hasar düşer, tur), dr (az hasar al, tur), buf (hasar artar, tur); kalıcı (koşu boyunca): patk, php, pdef; rw: sonraki ödül çarpanı.
-# Şifa çok nadirdir: 100 aşamalık bir koşuda ortalama yalnızca 2-3 kez %10 can dolar.
-YR_OPTS = [
-    ("pinar", "Şifa Pınarı: Canının %10'u dolar.", {"heal": 0.10}, 0.65),
-    ("sunak", "Kanlı Sunak: Kalıcı +%5 hasar kazanırsın, ama canın %15 azalır ve sonraki savaşta 4 tur kan kaybedersin.", {"patk": 0.05, "hurt": 0.15, "bleed": 4}, 1),
-    ("zirh", "Kırık Zırh: Kalıcı +%6 hasar kazanırsın, ama sonraki savaşta 5 tur savunman düşer.", {"patk": 0.06, "vu": 5}, 1),
-    ("hazine", "Lanetli Hazine: Sonraki aşamanın ödülü 2 katı olur, ama canın %25 azalır.", {"rw": 2, "hurt": 0.25}, 1),
-    ("mantar", "Zehirli Mantar: Sonraki savaşta 5 tur zehirlenirsin.", {"bleed": 5}, 1),
-    ("deri", "Taş Deri: Sonraki savaşta 3 tur biraz daha az hasar alırsın.", {"dr": 3}, 1),
-    ("bedel", "Kan Bedeli: Canın %30 azalır, ama kalıcı +%8 hasar kazanırsın.", {"hurt": 0.30, "patk": 0.08}, 1),
-    ("cesaret", "Savaş Narası: Sonraki savaşta 3 tur biraz daha fazla hasar verirsin.", {"buf": 3}, 1),
-    ("ates", "Ateş Yemini: Kalıcı +%5 can kazanırsın, ama sonraki savaşta 5 tur zayıf düşersin (hasarın azalır).", {"php": 0.05, "wk": 5}, 1),
-    ("dinlen", "Soğuk Kamp: Dinlenmeye çalıştın ama kâbuslar uyutmadı; sonraki savaşta 3 tur zayıf düşersin.", {"wk": 3}, 1),
-    ("kumar", "Kader Zarı: Yarı yarıya şansla kalıcı +%8 hasar kazanırsın ya da canın %30 azalır.", {"zar": 1}, 1),
-    ("golge", "Gölge Paktı: Sonraki savaşta 4 tur daha fazla hasar verirsin, ama 6 tur kan kaybedersin.", {"buf": 4, "bleed": 6}, 1),
-    ("kalkan", "Kutsal Mühür: Kalıcı +%4 can kazanırsın.", {"php": 0.04}, 1),
-    ("lanet", "Yarığın Fısıltısı: Sonraki aşamanın ödülü 2 katı, ama 5 tur savunman düşer ve 5 tur zayıf düşersin.", {"rw": 2, "vu": 5, "wk": 5}, 1),
-    ("sandik", "Unutulmuş Sandık: İçinden elmas çıktı!", {"gem": 1}, 1),
-    ("tuzak", "Diken Tuzağı: Canın %20 azaldı.", {"hurt": 0.20}, 1),
-    ("bos", "Sessiz Koridor: Hiçbir şey olmadı, yoluna devam ediyorsun.", {}, 1),
-    ("gizpinar", "Kanlı Kuyu: Kuyudan içtin ama su zehirliydi; canın %15 azaldı ve sonraki savaşta 3 tur kan kaybedeceksin.", {"hurt": 0.15, "bleed": 3}, 1),
-    ("ruh", "Kayıp Ruh: Sana kalıcı +%3 hasar ve +%3 can verdi.", {"patk": 0.03, "php": 0.03}, 1),
-    ("sis", "Zehirli Sis: Sonraki savaşta 6 tur kan kaybedeceksin.", {"bleed": 6}, 1),
-    ("muhur", "Lanetli Mühür: Kalıcı olarak hasarın %6 düştü.", {"patk": -0.06}, 1),
-    ("curuk", "Çürüyen Zırh: Kalıcı olarak canın %6 azaldı.", {"php": -0.06}, 1),
-]
-YR_OPT = {o[0]: o for o in YR_OPTS}
-# Pazarlıkçılar: bazı aşamalarda yol ayrımı yerine bir goblin ya da ork çıkar ve teklif yapar (kabul / ret)
-YR_TK_SANS = 0.2
-YR_HEAL_MAX = 0.10
-YR_VER = 2   # Yarık kuralları değişince tüm oyuncuların bu haftaki hakkı sıfırlanır
-# Sınıfa göre düşman gücü çarpanı: her sınıf Yarık'ta benzer aşamalara ulaşsın
-YR_CLS_K = {"muhafiz": 1.0, "akinci": 1.06, "buyucu": 1.0, "mistik": 3.4, "fedai": 1.2, "ruhban": 1.0, "binici": 1.0}
-YR_NPC = [("goblin", "Kurnaz Goblin Tüccar", "img/tn/goblin.webp"), ("ork", "Ork Şaman", "img/sp/e_ork.webp"), ("simyaci", "Yaşlı Goblin Simyacı", "img/tn/goblin.webp")]
-YR_TK = [
-    ("kan_kudret", "Kanlı Pazarlık: Kalıcı olarak savunman %20 düşer, ama hasarın %12 artar.", {"pdef": -0.20, "patk": 0.12}),
-    ("can_elmas", "Can Takası: Canının %35'ini ver, karşılığında 20 elmas al.", {"hurt": 0.35, "gemN": 20}),
-    ("tas_kalkan", "Taş Kalkan: Kalıcı +%10 savunma, ama kalıcı olarak hasarın %8 düşer.", {"pdef": 0.10, "patk": -0.08}),
-    ("iksir", "Şüpheli İksir: Kalıcı olarak canın %8 azalır, ama kalıcı +%6 hasar kazanırsın.", {"php": -0.08, "patk": 0.06}),
-    ("altin_lanet", "Altın Lanet: Sonraki aşamanın ödülü 3 katı olur, ama sonraki savaşta 6 tur kan kaybeder ve 5 tur savunman düşer.", {"rw": 3, "bleed": 6, "vu": 5}),
-    ("ruh_satis", "Ruh Satışı: Kalıcı +%8 can, ama sonraki savaşta 5 tur zayıf düşersin.", {"php": 0.08, "wk": 5}),
-    ("kor_kilic", "Kor Kılıç: Sonraki savaşta 4 tur daha fazla hasar ve 3 tur biraz daha az hasar alırsın, ama canın %25 azalır.", {"buf": 4, "dr": 3, "hurt": 0.25}),
-    ("kumarbaz", "Goblin Kumarı: Yarı yarıya şansla 30 elmas kazanırsın ya da canın %35 azalır.", {"kumar": 1}),
-]
-YR_TKD = {o[0]: o for o in YR_TK}
-
-
 YR_DAYS = 3
+YR_VER = 4   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı sıfırlanır
+
+# ---- Yarık 2.0: her katta 3 gizli kapı (biri güç, biri lanet, biri düşman), haritada nesneler, kilitli kapılar,
+# ---- her kat sonunda iki yönlü kalıcı güçlendirme seçimi. Düşman gücü 1. katta oyuncunun gücüne eşit başlar ve her katta artar.
+YR_E0 = 0.45         # 1. kat düşman gücü (oyuncunun Yarık öncesi gücüne göre; sınıf dengesiyle)
+YR_G = 0.015         # her katta düşman gücü artışı (1. kata göre doğrusal: 100. katta ~2,5 kat)
+YR_BOSSK = 1.10      # her 10. kattaki boss
+YR_FINALK = 1.25     # 100. kat: Yarığın Kalbi
+YR_LOCK_P = 0.14     # bir katın kapılarının kilitli gelme şansı
+YR_CLS_K = {"muhafiz": 0.92, "akinci": 1.0, "buyucu": 0.80, "mistik": 1.03, "fedai": 1.05, "ruhban": 1.10, "binici": 0.86}
+
+# Kalıcı iki yönlü güçlendirmeler: (id, ad, (artı alanı, en az, en çok), (eksi alanı, en az, en çok))
+# atk/hp/def/gold → oran (0.10 = %10) · crit/block/cd/ls/dg/rd → puan
+YR_UP = [
+    ("kilic", "Kılıç Ustası", ("atk", .12, .18), ("def", .06, .09)),
+    ("tas", "Taş Kabuk", ("def", .16, .24), ("atk", .05, .08)),
+    ("yurek", "Dev Yürek", ("hp", .12, .18), ("atk", .05, .08)),
+    ("ofke", "Öfke", ("atk", .16, .22), ("hp", .07, .10)),
+    ("kartal", "Kartal Gözü", ("crit", 3, 6), ("hp", .04, .07)),
+    ("olum", "Ölümcül Vuruş", ("cd", 12, 22), ("def", .05, .08)),
+    ("duvar", "Kalkan Duvarı", ("block", 3, 6), ("atk", .04, .07)),
+    ("kan", "Kan Emici", ("ls", 3, 6), ("hp", .05, .08)),
+    ("golge", "Gölge Adım", ("dg", 2, 4), ("hp", .04, .07)),
+    ("demir", "Demir Deri", ("rd", 2, 4), ("atk", .05, .08)),
+    ("kanbagi", "Kan Bağı", ("ls", 4, 7), ("def", .07, .10)),
+    ("kalkan", "Ruh Kalkanı", ("sh", .07, .11), ("atk", .05, .08)),
+    ("diken", "Diken Zırhı", ("th", .04, .07), ("hp", .04, .07)),
+    ("hirs", "Hırs", ("gold", .15, .25), ("def", .05, .08)),
+]
+YR_UPD = {o[0]: o for o in YR_UP}
+# Güç kapısı: küçük ve saf güçlendirme (şifa çok nadir: 100 katta ortalama 2-3 kez)
+YR_BUFF = [("atk", .02, .04, "Savaşçının Lütfu", 14), ("hp", .02, .04, "Yaşam Kıvılcımı", 14), ("def", .03, .05, "Taş Muska", 14),
+           ("crit", 1, 2, "Keskin Göz", 12), ("block", 1, 2, "Kalkan Tılsımı", 12), ("ls", 1, 2, "Kan Damlası", 12), ("cd", 3, 6, "Öfke Kıvılcımı", 12),
+           ("heal", .10, .10, "Şifa Pınarı", 8)]
+# Lanet kapısı: güçlendirmeden yaklaşık iki kat ağır
+YR_CURSE = [("atk", .05, .08, "Zayıflık Laneti", 14), ("hp", .05, .08, "Çürüme Laneti", 14), ("def", .07, .11, "Kırık Zırh Laneti", 14),
+            ("crit", 2, 4, "Bulanık Göz Laneti", 10), ("block", 2, 4, "Kırık Kalkan Laneti", 10),
+            ("hurt", .08, .14, "Diken Tuzağı", 12), ("bleed", 4, 6, "Kara Kan", 12), ("wk", 4, 6, "Halsizlik", 12)]
+YR_FLD = {"atk": "saldırı", "hp": "can", "def": "savunma", "crit": "kritik şansı", "block": "blok", "cd": "kritik hasarı", "ls": "can çalma",
+          "dg": "kaçınma", "rd": "hasar azaltma", "sh": "savaş başı kalkan (canına göre)", "th": "hasar yansıtma", "gold": "ganimet"}
+YR_PCT = ("atk", "hp", "def", "gold", "sh", "th")
+# Haritadaki nesneler: (ad, sonuç ağırlıkları)
+YR_OBJ = {
+    "iskelet": ("Kayanın Altındaki İskelet", [("gold", 30), ("gem", 15), ("trap", 35), ("none", 20)]),
+    "sandik": ("Eski Sandık", [("gold", 45), ("gem", 25), ("trap", 20), ("none", 10)]),
+    "testi": ("Kırık Testi", [("gold", 40), ("trap", 25), ("none", 35)]),
+    "sunak": ("Kanlı Sunak", [("blood", 100)]),
+    "ceset": ("Kâşifin Cesedi", [("gold", 35), ("gem", 20), ("trap", 15), ("none", 30)]),
+    "kristal": ("Kızıl Kristal", [("buff", 40), ("trap", 40), ("none", 20)]),
+    "fener": ("Sönük Fener", [("buff", 25), ("trap", 30), ("none", 45)]),
+    "kese": ("Düşmüş Kese", [("gold", 55), ("gem", 25), ("trap", 20)]),
+    "parsomen": ("Mühürlü Parşömen", [("buff", 35), ("curse", 35), ("none", 30)]),
+    "hancer": ("Kanlı Hançer", [("buff", 30), ("curse", 30), ("trap", 20), ("none", 20)]),
+    "mangal": ("Közlü Mangal", [("gold", 25), ("trap", 40), ("none", 35)]),
+}
 
 
 def yr_win(now=None):
@@ -2481,44 +2486,124 @@ def yr_key(uid):
     return "yarik:%d" % uid
 
 
+def yr_fresh(raw, wid):
+    return {"w": wid, "v": YR_VER, "on": False, "used": False, "st": 0, "at": 0, "hp": 1.0, "b": {}, "nx": {}, "rooms": {}, "keys": [],
+            "phase": "", "pick": None, "ev": None, "last": None, "best": int(raw.get("best", 0) or 0), "tot": {}}
+
+
 def yr_state(uid):
     raw = kv_get(yr_key(uid)) or {}
     is_open, wid, end, nxt = yr_win()
     st = raw
     if raw.get("w") != wid or raw.get("v") != YR_VER:
-        st = {"w": wid, "v": YR_VER, "on": False, "used": False, "st": 0, "hp": 1.0, "nx": {}, "pk": {"atk": 0, "hp": 0}, "rw": 1, "opts": [], "best": int(raw.get("best", 0) or 0), "tot": {}}
+        st = yr_fresh(raw, wid)
     if st["on"] and not is_open:   # yarık kapandı: koşu biter, verilen ödüller kalır
-        st["on"], st["opts"] = False, []
+        st["on"], st["phase"] = False, "kapandi"
     st["open"], st["end"], st["next"] = is_open, end, nxt
     st["d"] = wid
     return st
 
 
-def yr_pub(st):
-    return {"day": st["d"], "open": st.get("open"), "end": st.get("end"), "next": st.get("next"), "now": time.time(), "on": st["on"], "used": st["used"], "st": st["st"], "hp": round(st["hp"], 4), "max": YR_MAX, "best": st.get("best", 0),
-            "opts": [{"id": y, "hint": h} for y, h in (st.get("yol") or {}).get("h", [])] if st.get("opts") and st.get("yol") else [],
-            "tk": ({k: st["tk"][k] for k in ("npc", "ad", "img", "txt")} if st.get("opts") and st.get("tk") else None), "ev": st.get("ev"), "nx": st.get("nx", {}), "pk": st.get("pk", {}), "rw": st.get("rw", 1),
-            "tot": st.get("tot", {}), "last": st.get("last"),
-            "bio": yr_band(min(YR_MAX, st["st"] + 1))[0], "bg": yr_bg(min(YR_MAX, st["st"] + 1))}
+def yr_rng(st, *k):
+    return random.Random("%s:%s" % (st.get("sd", 0), ":".join(str(x) for x in k)))
+
+
+def yr_room(st, n):
+    """n. katın odası (bir kez üretilir, kayıtta durur)."""
+    key = str(n)
+    if key in st["rooms"]:
+        return st["rooms"][key]
+    rng = yr_rng(st, "oda", n)
+    if n >= YR_MAX:
+        doors = ["enemy"]
+    else:
+        doors = ["buff", "curse", "enemy"]
+        rng.shuffle(doors)
+    prev = st["rooms"].get(str(n - 1)) or {}
+    locked = bool(prev.get("lockNext"))
+    objs = []
+    for _ in range(rng.choices([0, 1, 2], weights=[30, 45, 25])[0]):
+        objs.append({"k": rng.choice(list(YR_OBJ)), "done": False})
+    room = {"n": n, "doors": doors, "opened": [False] * len(doors), "res": [None] * len(doors), "objs": objs, "lock": locked, "keyAt": None, "lockNext": False}
+    # bir sonraki kat kilitli olacaksa anahtarı bu odaya sakla: ya bir nesnede ya da düşman kapısındaki yaratıkta
+    if 3 <= n + 1 < YR_MAX and (n + 1) % 10 and rng.random() < YR_LOCK_P:
+        room["lockNext"] = True
+        if objs and rng.random() < 0.5:
+            room["keyAt"] = "obj:%d" % rng.randrange(len(objs))
+        elif rng.random() < 0.5:
+            objs.append({"k": rng.choice(["iskelet", "ceset", "sandik", "kese"]), "done": False})
+            room["keyAt"] = "obj:%d" % (len(objs) - 1)
+        else:
+            room["keyAt"] = "door"
+    st["rooms"][key] = room
+    # yalnızca bu oda ile bir öncekini tut
+    for k in list(st["rooms"]):
+        if int(k) < n - 1:
+            del st["rooms"][k]
+    return room
+
+
+def yr_fmt(f, v):
+    return ("%%%d" % round(v * 100)) if f in YR_PCT else ("%d" % round(v))
+
+
+def yr_apply(st, f, v):
+    """Kalıcı etki: b[f] += v (oran ya da puan)."""
+    b = st["b"]
+    b[f] = round(float(b.get(f, 0)) + v, 4)
+
+
+def yr_pick_opts(st):
+    rng = yr_rng(st, "secim", st["st"], len(st.get("tot", {}).get("ups", [])))
+    out = []
+    for u in rng.sample(YR_UP, 2):
+        (pf, plo, phi), (mf, mlo, mhi) = u[2], u[3]
+        pv = round(rng.uniform(plo, phi), 3) if pf in YR_PCT else rng.randint(int(plo), int(phi))
+        mv = round(rng.uniform(mlo, mhi), 3) if mf in YR_PCT else rng.randint(int(mlo), int(mhi))
+        out.append({"id": u[0], "ad": u[1], "p": [pf, pv], "m": [mf, mv],
+                    "txt": "+%s %s · −%s %s" % (yr_fmt(pf, pv), YR_FLD[pf], yr_fmt(mf, mv), YR_FLD[mf])})
+    return out
+
+
+def yr_me(u):
+    me = json.loads(u["meta"] or "{}")
+    if int(me.get("hp", 0) or 0) <= 10:
+        raise HTTPException(409, "Karakter bilgin henüz sunucuya kaydedilmedi. Biraz oyna, sonra tekrar dene.")
+    me["n"] = u["username"]
+    return me
+
+
+def yr_build(me, b):
+    """Oyuncunun Yarık içindeki gücü: kalıcı güçlendirme ve lanetler uygulanmış hali."""
+    a = dict(me)
+    for f in ("atk", "hp", "def"):
+        a[f] = max(1, round(float(a.get(f, 0) or 0) * max(0.25, 1 + float(b.get(f, 0)))))
+    for f, cap in (("crit", 40), ("block", 30), ("cd", 150), ("ls", 40), ("dg", 20), ("rd", 20)):
+        if b.get(f):
+            a[f] = max(0, float(a.get(f, 0) or 0) + min(cap, float(b[f])))
+    a["ls"] = int(round(float(a.get("ls", 0) or 0)))
+    a["cd"] = int(round(float(a.get("cd", 60) or 60)))
+    return a
 
 
 def yr_foe(me, stg, sd=0):
-    """Düşman gücü oyuncunun kendi gücüne göre ve derinleştikçe artar: 1. aşamada oyuncunun gücünün ~%12-18'i,
-    100. aşamada 1-1,5 katı (20 bin güç → 20-30 bin). Her 10. aşamadaki boss bunun 1,6 katı. Sınıf çarpanı sınıfları dengeler."""
+    """Düşman: 1. katta oyuncunun kendi (Yarık öncesi) gücüne eşit, sonra her katta artar; her 10. katta boss."""
     rng = random.Random("%s:%s:%s" % (me.get("n"), stg, sd))
     boss = stg % 10 == 0
-    t = (max(1, min(YR_MAX, stg)) - 1) / (YR_MAX - 1)
-    lo = 0.12 + 0.88 * t ** 2.2
-    k = rng.uniform(lo, lo * 1.5) * (1.6 if boss else 1.0) * YR_CLS_K.get(me.get("c"), 1.0)
+    k = YR_E0 * (1 + YR_G * (max(1, stg) - 1)) * rng.uniform(0.95, 1.05) * YR_CLS_K.get(me.get("c"), 1.0)
+    if stg >= YR_MAX:
+        k *= YR_FINALK
+    elif boss:
+        k *= YR_BOSSK
     bi = yr_biome(stg)
     if stg >= YR_MAX:
-        mk, mn, c = YR_FINAL
+        mk, mn, _c = YR_FINAL
     elif boss:
-        mk, mn, c = bi[4]
+        mk, mn, _c = bi[4]
     else:
-        mk, mn, c = rng.choice(YR_MOB) if rng.random() < 0.25 else rng.choice(bi[3])
-    L = int(me.get("l") or 1)
-    f = {"n": mn, "c": c, "l": L, "mi": "img/sp/e_%s.webp" % mk}
+        mk, mn, _c = rng.choice(bi[3])
+    c = me.get("c") if me.get("c") in YR_CLS else _c   # yaratık oyuncunun kendi savaş tarzını taklit eder: her sınıf için adil
+    f = {"n": mn, "c": c, "l": int(me.get("l") or 1), "mi": "img/sp/e_%s.webp" % mk}
     for x in ("hp", "atk", "def"):
         f[x] = max(1, round(float(me.get(x, 0) or 0) * k))
     for x in ("crit", "block", "cd", "ls"):
@@ -2526,55 +2611,88 @@ def yr_foe(me, stg, sd=0):
     return f
 
 
-def yr_rew(L, stg, mult=1):
+def yr_rew(L, stg, mult=1.0):
     gold = round(gold_unit(L) * (3 + stg * 0.12) * mult)
-    exp = round(exp_unit(L) * (1 + stg * 0.04) * mult)
-    gems = R.randint(1, 3) * mult + (R.randint(8, 15) if stg % 10 == 0 else 0)
+    exp = round(exp_unit(L) * (1 + stg * 0.04))
+    gems = R.randint(1, 3) + (R.randint(8, 15) if stg % 10 == 0 else 0)
     rew = {"gold": gold, "exp": exp, "gems": gems, "mats": gt_roll(YR_GT10 if stg % 10 == 0 else YR_GT)}
     if not rew["mats"]:
         del rew["mats"]
     if stg >= YR_MAX:
         t = tier_of(L)
-        rew["items"] = [{"r": 5, "t": t, "p": 0}, {"r": 5, "t": t, "p": 0}]   # 100. aşama: garanti 2 Mitik ekipman
+        rew["items"] = [{"r": 5, "t": t, "p": 0}, {"r": 5, "t": t, "p": 0}]   # 100. kat: garanti 2 Mitik ekipman
     return rew
 
 
-def yr_fight(u, st):
-    me = json.loads(u["meta"] or "{}")
-    if int(me.get("hp", 0) or 0) <= 10:
-        raise HTTPException(409, "Karakter bilgin henüz sunucuya kaydedilmedi. Biraz oyna, sonra tekrar dene.")
-    me["n"] = u["username"]
-    stg = st["st"] + 1
-    foe = yr_foe(me, stg, st.get("sd", 0))
-    nx, pk = st.get("nx", {}), st.get("pk", {})
-    a = dict(me)
-    a["atk"] = round(float(a.get("atk", 0)) * max(0.3, 1 + pk.get("atk", 0)))
-    a["hp"] = round(float(a.get("hp", 0)) * max(0.3, 1 + pk.get("hp", 0)))
-    a["def"] = round(float(a.get("def", 0)) * max(0.3, 1 + pk.get("def", 0)))
+def yr_give(u, st, rew):
+    if not rew:
+        return
+    grant_add(u["id"], rew)
+    tot = st.setdefault("tot", {})
+    for k in ("gold", "exp", "gems"):
+        if rew.get(k):
+            tot[k] = tot.get(k, 0) + rew[k]
+    for k, v in (rew.get("mats") or {}).items():
+        tot.setdefault("mats", {})
+        tot["mats"][k] = tot["mats"].get(k, 0) + v
+    if rew.get("items"):
+        tot["items"] = tot.get("items", 0) + len(rew["items"])
+
+
+def yr_duel(a, foe, b, nx, hp, seed):
+    """Yarık savaşı: kalan can, kalıcı korumalar (kalkan, diken) ve bir sonraki savaşa taşınan lanetler uygulanır."""
     hold = {}
 
     def pre(X, Y):
-        X["cur"] = max(1, round(X["hp"] * st["hp"]))
+        X["cur"] = max(1, round(X["hp"] * hp))
+        if b.get("sh"):
+            X["sh"], X["shT"] = round(X["hp"] * min(0.6, float(b["sh"]))), 99
+        if b.get("th"):
+            X["th"], X["thT"] = min(0.3, float(b["th"])), 99
         if nx.get("bleed"):
             X["dots"].append({"d": round(X["hp"] * 0.06), "left": int(nx["bleed"]), "kind": "bleed"})
-        if nx.get("vu"):
-            X["vu"], X["vuT"] = 0.40, int(nx["vu"])
         if nx.get("wk"):
             X["wk"], X["wkT"] = 0.35, int(nx["wk"])
-        if nx.get("dr"):
-            X["dr"], X["drT"] = 0.18, int(nx["dr"])
-        if nx.get("buf"):
-            X["bfA"], X["bfT"] = 0.20, int(nx["buf"])
         hold["X"] = X
 
-    res = sim.duel(sim.player_from_meta(a), sim.player_from_meta(foe), seed=(u["id"], st["d"], stg), max_turns=30, pre=pre)
-    win = bool(res["win"])
+    res = sim.duel(sim.player_from_meta(a), sim.player_from_meta(foe), seed=seed, max_turns=30, pre=pre)
     X = hold.get("X")
+    win = bool(res["win"])
     left = (X["cur"] / X["hp"]) if X and win else 0.0
+    return win, max(0.0, min(1.0, left)), res
+
+
+def yr_fight(u, st, stg):
+    me = yr_me(u)
+    foe = yr_foe(me, stg, st.get("sd", 0))
+    a = yr_build(me, st.get("b", {}))
+    win, left, res = yr_duel(a, foe, st.get("b", {}), st.get("nx", {}), st["hp"], (u["id"], st["d"], stg, st.get("sd", 0)))
     clean = lambda m: {k: v for k, v in m.items() if k not in ("fr", "mt", "g")}
-    rep = {"kind": "pvp", "title": "Yarık · %d. aşama" % stg, "an": u["username"], "bn": foe["n"], "a": clean(a), "b": foe,
+    rep = {"kind": "pvp", "title": "Yarık · %d. kat" % stg, "an": u["username"], "bn": foe["n"], "a": clean(a), "b": foe,
            "win": win, "t": res["t"], "s": "", "bg": yr_bg(stg), "yr": {"st": stg, "hp": st["hp"]}}
-    return win, max(0.0, min(1.0, left)), foe, stg, rep   # savaş canlı oynatılır; tekrarı saklanmaz
+    return win, left, foe, rep
+
+
+def yr_pub(st):
+    at = st.get("at") or st.get("st") or 0
+    room = st["rooms"].get(str(at)) if st.get("on") else None
+    out = {"day": st["d"], "open": st.get("open"), "end": st.get("end"), "next": st.get("next"), "now": time.time(), "on": st["on"], "used": st["used"],
+           "st": st["st"], "at": at, "hp": round(st["hp"], 4), "max": YR_MAX, "best": st.get("best", 0), "phase": st.get("phase", ""),
+           "b": st.get("b", {}), "nx": st.get("nx", {}), "tot": st.get("tot", {}), "ev": st.get("ev"), "last": st.get("last"), "pick": st.get("pick"),
+           "bio": yr_band(max(1, at))[0], "bg": yr_bg(max(1, at))}
+    if room:
+        has_key = room["n"] in st.get("keys", [])
+        out["room"] = {"n": room["n"], "boss": room["n"] % 10 == 0, "lock": bool(room["lock"] and not has_key), "key": has_key and room["lock"],
+                       "doors": [{"open": room["opened"][i], "t": room["doors"][i] if room["opened"][i] else None, "res": room["res"][i]} for i in range(len(room["doors"]))],
+                       "objs": [{"i": i, "k": o["k"], "ad": YR_OBJ[o["k"]][0], "done": o["done"], "out": o.get("out")} for i, o in enumerate(room["objs"])]}
+        if room["lock"] and not has_key and at == st["st"]:
+            prev = st["rooms"].get(str(at - 1)) or {}
+            out["room"]["keyHint"] = ("Anahtar bir önceki odada, kapılardan birinin ardındaki bir yaratığın boynunda parlıyordu."
+                                      if prev.get("keyAt") == "door" else "Anahtar bir önceki odada, yerdeki eşyaların arasında bir yerde.")
+        out["canBack"] = bool(st["phase"] == "oda" and at == st["st"] and at > 1 and str(at - 1) in st["rooms"])
+        out["low"] = at < st["st"]   # bir alt kattayız: kapılardan biri yeniden üst kata çıkarır
+        out["hasKey"] = any(int(k) >= st["st"] for k in st.get("keys", []))
+    return out
 
 
 def yarik(authorization):
@@ -2582,8 +2700,16 @@ def yarik(authorization):
     return yr_pub(yr_state(u["id"]))
 
 
+def yr_load(u, need_on=True):
+    st = yr_state(u["id"])
+    if need_on and not st["on"]:
+        raise HTTPException(409, "Aktif bir Yarık koşun yok")
+    return st
+
+
 def yarik_basla(b, authorization):
     u = auth(authorization)
+    yr_me(u)
     with LOCK:
         st = yr_state(u["id"])
         if st["on"]:
@@ -2592,117 +2718,235 @@ def yarik_basla(b, authorization):
             raise HTTPException(409, "Yarık şu an kapalı. Her cumartesi 00:00'da açılır ve 3 gün açık kalır.")
         if st["used"]:
             raise HTTPException(409, "Bu haftaki Yarık hakkını kullandın. Yarık bir sonraki cumartesi yeniden açılır.")
-        st.update(on=True, used=True, st=0, hp=1.0, nx={}, pk={"atk": 0, "hp": 0}, rw=1, opts=[], tot={}, last=None, ev=None, sd=R.randint(1, 10 ** 9))
+        best, d, o_, e_, n_ = st.get("best", 0), st["d"], st["open"], st["end"], st["next"]
+        st = yr_fresh({"best": best}, st["w"])
+        st.update(on=True, used=True, st=1, at=1, phase="oda", sd=R.randint(1, 10 ** 9), d=d, open=o_, end=e_, next=n_)
+        yr_room(st, 1)
+        st["ev"] = {"txt": "Yarığa adım attın. Önünde üç kapı var; birinin ardında güç, birinde lanet, birinde düşman bekliyor."}
         kv_set(yr_key(u["id"]), st)
     return yr_pub(st)
 
 
-def yarik_savas(b, authorization):
+def yr_obj_out(u, st, room, o, idx):
+    """Nesne ile etkileşim sonucu."""
+    L = int(json.loads(u["meta"] or "{}").get("l") or 1)
+    rng = R
+    if room.get("keyAt") == "obj:%d" % idx:
+        st.setdefault("keys", []).append(room["n"] + 1)
+        return {"t": "key", "txt": "Altın Anahtarı buldun! Bir üst kattaki kilitli kapıları açar."}
+    kind = rng.choices([x[0] for x in YR_OBJ[o["k"]][1]], weights=[x[1] for x in YR_OBJ[o["k"]][1]])[0]
+    gm = 1 + float(st["b"].get("gold", 0))
+    if kind == "gold":
+        g = round(gold_unit(L) * rng.uniform(1.0, 2.5) * gm)
+        rew = {"gold": g}
+        yr_give(u, st, rew)
+        return {"t": "gold", "txt": "%s altın buldun." % fmt_n(g), "rew": rew}
+    if kind == "gem":
+        g = rng.randint(2, 5)
+        rew = {"gems": g}
+        yr_give(u, st, rew)
+        return {"t": "gem", "txt": "%d elmas buldun." % g, "rew": rew}
+    if kind == "trap":
+        d = round(rng.uniform(0.05, 0.12), 3)
+        st["hp"] = max(0.01, st["hp"] - d)
+        return {"t": "trap", "txt": "Bir tuzaktı! Canından %%%d gitti." % round(d * 100)}
+    if kind == "blood":
+        st["hp"] = max(0.01, st["hp"] - 0.10)
+        v = round(rng.uniform(0.02, 0.03), 3)
+        yr_apply(st, "atk", v)
+        return {"t": "blood", "txt": "Sunağa kanını akıttın: canından %%10 gitti, kalıcı +%%%d saldırı kazandın." % round(v * 100)}
+    if kind == "buff":
+        f, lo, hi, ad, _w = rng.choice([x for x in YR_BUFF if x[0] != "heal"])
+        v = round(rng.uniform(lo, hi), 3) if f in YR_PCT else rng.randint(int(lo), int(hi))
+        yr_apply(st, f, v)
+        return {"t": "buff", "txt": "%s: kalıcı +%s %s." % (ad, yr_fmt(f, v), YR_FLD[f])}
+    if kind == "curse":
+        f, lo, hi, ad, _w = rng.choice([x for x in YR_CURSE if x[0] in ("atk", "hp", "def")])
+        v = round(rng.uniform(lo, hi) * 0.6, 3)
+        yr_apply(st, f, -v)
+        return {"t": "curse", "txt": "%s: kalıcı −%s %s." % (ad, yr_fmt(f, v), YR_FLD[f])}
+    return {"t": "none", "txt": "Hiçbir şey çıkmadı."}
+
+
+def fmt_n(n):
+    return "{:,}".format(int(n)).replace(",", ".")
+
+
+def yarik_nesne(b, authorization):
     u = auth(authorization)
     with LOCK:
-        st = yr_state(u["id"])
-        if not st["on"]:
-            raise HTTPException(409, "Aktif bir Yarık koşun yok")
-        if st.get("opts"):
-            raise HTTPException(409, "Önce bir seçim yapmalısın")
-        win, left, foe, stg, rep = yr_fight(u, st)
-        L = int(json.loads(u["meta"] or "{}").get("l") or 1)
-        last = {"st": stg, "win": win, "foe": foe["n"], "c": foe["c"], "mi": foe.get("mi"), "boss": stg % 10 == 0}
-        st["ev"] = None
-        rew = None
-        st["nx"] = {}
-        if win:
-            rew = yr_rew(L, stg, st.get("rw", 1))
-            st["rw"] = 1
-            grant_add(u["id"], rew)
-            tot = st.setdefault("tot", {})
-            for k in ("gold", "exp", "gems"):
-                tot[k] = tot.get(k, 0) + rew.get(k, 0)
-            for k, v in (rew.get("mats") or {}).items():
-                tot.setdefault("mats", {})[k] = tot.get("mats", {}).get(k, 0) + v
-            if rew.get("items"):
-                tot["items"] = tot.get("items", 0) + len(rew["items"])
-            st["st"], st["hp"] = stg, min(1.0, left + YR_REGEN)
-            st["best"] = max(int(st.get("best", 0)), stg)
-            if stg >= YR_MAX:
-                st["on"] = False
-                sys_chat("dunya", f"{u['username']} Yarık'ın 100 aşamasının hepsini geçti ve 2 Mitik ekipman kazandı!")
-            else:
-                if R.random() < YR_TK_SANS:   # bir goblin ya da ork pazarlığa geldi
-                    npc = R.choice(YR_NPC); tk = R.choice(YR_TK)
-                    st["opts"], st["yol"] = ["kabul", "red"], None
-                    st["tk"] = {"npc": npc[0], "ad": npc[1], "img": npc[2], "id": tk[0], "txt": tk[1]}
-                else:
-                    a_ = R.choices([o[0] for o in YR_OPTS], weights=[o[3] for o in YR_OPTS])[0]   # sol ve sağ yolun arkasındaki olay gizli
-                    b_ = R.choices([o[0] for o in YR_OPTS if o[0] != a_], weights=[o[3] for o in YR_OPTS if o[0] != a_])[0]
-                    st["opts"], st["tk"] = ["sol", "sag"], None
-                    st["yol"] = {"sol": a_, "sag": b_, "h": [["sol", R.choice(YR_HINT)], ["sag", R.choice(YR_HINT)]]}
+        st = yr_load(u)
+        if st["phase"] != "oda":
+            raise HTTPException(409, "Önce güçlendirmeni seç")
+        room = st["rooms"].get(str(st["at"]))
+        i = int((b or {}).get("i", -1))
+        if not room or not (0 <= i < len(room["objs"])) or room["objs"][i]["done"]:
+            raise HTTPException(409, "Bu nesneyle artık etkileşemezsin")
+        o = room["objs"][i]
+        out = yr_obj_out(u, st, room, o, i)
+        o["done"], o["out"] = True, out["t"]
+        st["ev"] = out
+        kv_set(yr_key(u["id"]), st)
+    r = yr_pub(st)
+    r["rew"] = out.get("rew")
+    return r
+
+
+def yr_door_effect(st, t, rng):
+    if t == "buff":
+        it = rng.choices(YR_BUFF, weights=[x[4] for x in YR_BUFF])[0]
+        f, lo, hi, ad, _w = it
+        if f == "heal":
+            st["hp"] = min(1.0, st["hp"] + lo)
+            return {"t": "buff", "txt": "%s: canın %%10 doldu." % ad}
+        v = round(rng.uniform(lo, hi), 3) if f in YR_PCT else rng.randint(int(lo), int(hi))
+        yr_apply(st, f, v)
+        return {"t": "buff", "txt": "%s: kalıcı +%s %s." % (ad, yr_fmt(f, v), YR_FLD[f])}
+    it = rng.choices(YR_CURSE, weights=[x[4] for x in YR_CURSE])[0]
+    f, lo, hi, ad, _w = it
+    if f == "hurt":
+        v = round(rng.uniform(lo, hi), 3)
+        st["hp"] = max(0.01, st["hp"] - v)
+        return {"t": "curse", "txt": "%s: canından %%%d gitti." % (ad, round(v * 100))}
+    if f in ("bleed", "wk"):
+        v = rng.randint(int(lo), int(hi))
+        st["nx"][f] = max(int(st["nx"].get(f, 0)), v)
+        return {"t": "curse", "txt": ("%s: bir sonraki savaşta %d tur kan kaybedeceksin." if f == "bleed" else "%s: bir sonraki savaşta %d tur zayıf düşeceksin (hasarın azalır).") % (ad, v)}
+    v = round(rng.uniform(lo, hi), 3) if f in YR_PCT else rng.randint(int(lo), int(hi))
+    yr_apply(st, f, -v)
+    return {"t": "curse", "txt": "%s: kalıcı −%s %s." % (ad, yr_fmt(f, v), YR_FLD[f])}
+
+
+def yarik_kapi(b, authorization):
+    u = auth(authorization)
+    rep, rew = None, None
+    with LOCK:
+        st = yr_load(u)
+        if st["phase"] != "oda":
+            raise HTTPException(409, "Önce güçlendirmeni seç")
+        at = st["at"]
+        room = st["rooms"].get(str(at))
+        i = int((b or {}).get("i", -1))
+        if not room or not (0 <= i < len(room["doors"])):
+            raise HTTPException(409, "Bu kapı açılamaz")
+        if room["opened"][i]:
+            if at != st["st"] - 1:
+                raise HTTPException(409, "Bu kapı artık açılamaz")
+            st["at"] = st["st"]   # alt kattan, açık kapıdan yeniden üst kata
+            nr = st["rooms"].get(str(st["at"])) or {}
+            has = st["st"] in st.get("keys", [])
+            st["ev"] = {"t": "ileri", "txt": "Kapıdan geçip yeniden %d. kata çıktın." % st["at"] + (" Altın Anahtar kilitleri açtı!" if nr.get("lock") and has else " Kapılar hâlâ kilitli." if nr.get("lock") else "")}
+            kv_set(yr_key(u["id"]), st)
+            return yr_pub(st)
+        if room["lock"] and room["n"] not in st.get("keys", []):
+            raise HTTPException(409, "Kapılar kilitli. Anahtarı bir önceki odada bulmalısın.")
+        frontier = at == st["st"]
+        t = room["doors"][i]
+        room["opened"][i] = True
+        rng = yr_rng(st, "kapi", at, i, sum(room["opened"]))
+        if t == "enemy":
+            win, left, foe, rep = yr_fight(u, st, at)
+            st["nx"] = {}
+            st["last"] = {"st": at, "win": win, "foe": foe["n"], "mi": foe.get("mi"), "boss": at % 10 == 0}
+            if not win:
+                st["on"], st["phase"], st["hp"] = False, "bitti", 0.0
+                room["res"][i] = "yenilgi"
+                st["ev"] = {"t": "death", "txt": "%s seni yendi. Yarık koşun %d. katta sona erdi; o ana kadar kazandıkların senin." % (foe["n"], at)}
+                kv_set(yr_key(u["id"]), st)
+                out = yr_pub(st)
+                out["rep"] = rep
+                return out
+            st["hp"] = left
+            L = int(json.loads(u["meta"] or "{}").get("l") or 1)
+            rew = yr_rew(L, at, 1 + float(st["b"].get("gold", 0)))
+            yr_give(u, st, rew)
+            room["res"][i] = "zafer"
+            ev = {"t": "win", "txt": "%s yenildi!" % foe["n"], "rew": rew}
+            if room.get("keyAt") == "door" and (at + 1) not in st.get("keys", []):
+                st.setdefault("keys", []).append(at + 1)
+                ev["txt"] += " Üzerinden Altın Anahtar düştü; bir üst kattaki kilitli kapıları açar."
+            if at >= YR_MAX:
+                st["on"], st["phase"], st["best"] = False, "tamam", YR_MAX
+                ev["txt"] = "Yarığın Kalbi yok edildi! 100 katın hepsini geçtin ve 2 Mitik ekipman kazandın."
+                st["ev"] = ev
+                kv_set(yr_key(u["id"]), st)
+                sys_chat("dunya", f"{u['username']} Yarık'ın 100 katının hepsini geçti ve 2 Mitik ekipman kazandı!")
+                out = yr_pub(st)
+                out["rep"], out["rew"] = rep, rew
+                return out
         else:
-            st["on"], st["hp"] = False, 0.0
-            if stg - 1 >= 30:
-                sys_chat("savas", f"{u['username']} Yarık'ta {stg - 1}. aşamaya kadar ilerledi.")
-        last["rew"] = rew
-        st["last"] = last
+            ev = yr_door_effect(st, t, rng)
+            room["res"][i] = ev["t"]
+        if not frontier:   # alt kattaki yeni kapıdan da üst kata çıkılır (yeni güçlendirme seçimi olmaz)
+            st["at"] = st["st"]
+            nr = st["rooms"].get(str(st["at"])) or {}
+            ev = dict(ev, txt=ev["txt"] + " Kapının ardından yeniden %d. kata çıktın." % st["at"] + (" Altın Anahtar kilitleri açtı!" if nr.get("lock") and st["st"] in st.get("keys", []) else ""))
+        st["ev"] = ev
+        if frontier:   # kat geçildi: iki yönlü kalıcı güçlendirme seçimi
+            st["phase"] = "secim"
+            st["pick"] = yr_pick_opts(st)
+            st["best"] = max(int(st.get("best", 0)), at)
         kv_set(yr_key(u["id"]), st)
     out = yr_pub(st)
-    out["rew"] = rew
-    out["rep"] = rep
+    out["rep"], out["rew"] = rep, rew
     return out
 
 
 def yarik_sec(b, authorization):
     u = auth(authorization)
     with LOCK:
-        st = yr_state(u["id"])
-        yol = str(b.get("id"))
-        if not st["on"] or yol not in st.get("opts", []) or not (st.get("yol") or st.get("tk")):
-            raise HTTPException(409, "Bu seçim artık geçerli değil")
-        if st.get("tk"):
-            tk = st["tk"]
-            if yol == "red":
-                e, ev = {}, {"yol": "red", "id": tk["id"], "txt": f"{tk['ad']}: Teklifini reddettin. Homurdanarak gölgelere karıştı.", "npc": tk["npc"]}
-            else:
-                e, ev = dict(YR_TKD[tk["id"]][2]), {"yol": "kabul", "id": tk["id"], "txt": tk["txt"], "npc": tk["npc"]}
-                if e.pop("kumar", None):
-                    if R.random() < 0.5:
-                        e["gemN"] = 30; ev["txt"] = f"{tk['ad']}: Zar senden yana! 30 elmas kazandın."
-                    else:
-                        e["hurt"] = 0.35; ev["txt"] = f"{tk['ad']}: Zar kötü geldi, canın %35 azaldı."
-        else:
-            oid = st["yol"][yol]
-            e = YR_OPT[oid][2]
-            ev = {"yol": yol, "id": oid, "txt": YR_OPT[oid][1]}
-        hp = st["hp"]
-        if e.get("zar"):
-            if R.random() < 0.5:
-                e = dict(e, patk=0.08); ev["txt"] = "Kader Zarı: Zar senden yana! Kalıcı +%8 hasar kazandın."
-            else:
-                hp = max(0.05, hp - 0.30); ev["txt"] = "Kader Zarı: Zar kötü geldi, canın %30 azaldı."
-        if e.get("heal"):
-            hp = min(1.0, hp + min(YR_HEAL_MAX, e["heal"]))   # Yarık'ta tek seferde en fazla %15 iyileşme
-        if e.get("hurt"):
-            hp = max(0.05, hp - e["hurt"])
-        pk = st.setdefault("pk", {"atk": 0, "hp": 0})
-        if e.get("patk"):
-            pk["atk"] = round(pk.get("atk", 0) + e["patk"], 3)
-        if e.get("php"):
-            pk["hp"] = round(pk.get("hp", 0) + e["php"], 3)
-        if e.get("pdef"):
-            pk["def"] = round(pk.get("def", 0) + e["pdef"], 3)
-        st["nx"] = {k: e[k] for k in ("bleed", "vu", "wk", "dr", "buf") if e.get(k)}
-        if e.get("rw"):
-            st["rw"] = e["rw"]
-        if e.get("gem") or e.get("gemN"):
-            g = int(e.get("gemN") or R.randint(5, 15))
-            grant_add(u["id"], {"gems": g})
-            ev["rew"] = {"gems": g}
-            tot = st.setdefault("tot", {})
-            tot["gems"] = tot.get("gems", 0) + g
-        st["hp"], st["opts"], st["yol"], st["tk"], st["ev"] = hp, [], None, None, ev
+        st = yr_load(u)
+        if st["phase"] != "secim" or not st.get("pick"):
+            raise HTTPException(409, "Şu an seçilecek bir güçlendirme yok")
+        i = int((b or {}).get("i", -1))
+        if i not in (0, 1):
+            raise HTTPException(400, "Geçersiz seçim")
+        o = st["pick"][i]
+        yr_apply(st, o["p"][0], o["p"][1])
+        yr_apply(st, o["m"][0], -o["m"][1])
+        st.setdefault("tot", {}).setdefault("ups", []).append(o["id"])
+        st["st"] += 1
+        st["at"] = st["st"]
+        st["pick"], st["phase"] = None, "oda"
+        room = yr_room(st, st["st"])
+        txt = "%s seçildi. %d. kata indin." % (o["ad"], st["st"])
+        if room["lock"]:
+            txt += (" Bu katın kapıları kilitli, ama anahtarın var." if room["n"] in st.get("keys", []) else " Bu katın kapıları kilitli! Anahtar bir önceki odada kaldı.")
+        if st["st"] % 10 == 0:
+            txt += " Kapılardan birinin ardında bu bölgenin bossu bekliyor."
+        if st["st"] >= YR_MAX:
+            txt = "%s seçildi. Yarığın Kalbi'ne ulaştın: önünde tek bir kapı var." % o["ad"]
+        st["ev"] = {"t": "pick", "txt": txt}
+        if st["st"] >= 30 and st["st"] % 10 == 0:
+            sys_chat("savas", f"{u['username']} Yarık'ta {st['st']}. kata ulaştı.")
         kv_set(yr_key(u["id"]), st)
-    out = yr_pub(st)
-    out["rew"] = ev.get("rew")
-    return out
+    return yr_pub(st)
+
+
+def yarik_geri(b, authorization):
+    u = auth(authorization)
+    with LOCK:
+        st = yr_load(u)
+        room = st["rooms"].get(str(st["at"]))
+        if st["phase"] != "oda" or not room or st["at"] != st["st"] or st["at"] <= 1 or str(st["at"] - 1) not in st["rooms"]:
+            raise HTTPException(409, "Şu an geri dönemezsin")
+        st["at"] -= 1
+        st["ev"] = {"t": "geri", "txt": "Bir alt kata indin. Geldiğin kapıdan yeniden yukarı çıkabilir ya da başka bir kapı seçebilirsin; aranmamış eşyalar da hâlâ burada."}
+        kv_set(yr_key(u["id"]), st)
+    return yr_pub(st)
+
+
+def yarik_ileri(b, authorization):
+    u = auth(authorization)
+    with LOCK:
+        st = yr_load(u)
+        if st["phase"] != "oda" or st["at"] != st["st"] - 1:
+            raise HTTPException(409, "Şu an ilerleyemezsin")
+        st["at"] = st["st"]
+        has = st["st"] in st.get("keys", [])
+        st["ev"] = {"t": "ileri", "txt": "Kilitli odaya döndün." + (" Anahtarla kapıların kilidi açıldı!" if has else " Anahtar hâlâ sende değil.")}
+        kv_set(yr_key(u["id"]), st)
+    return yr_pub(st)
 
 
 # ======================= Bildirim durumu (bina ünlemleri) =======================
@@ -5838,8 +6082,11 @@ ROUTES = {
     ("GET", "/api/goblin"): lambda b, a, qs: goblin(a),
     ("GET", "/api/yarik"): lambda b, a, qs: yarik(a),
     ("POST", "/api/yarik/basla"): lambda b, a, qs: yarik_basla(b or {}, a),
-    ("POST", "/api/yarik/savas"): lambda b, a, qs: yarik_savas(b or {}, a),
+    ("POST", "/api/yarik/kapi"): lambda b, a, qs: yarik_kapi(b or {}, a),
+    ("POST", "/api/yarik/nesne"): lambda b, a, qs: yarik_nesne(b or {}, a),
     ("POST", "/api/yarik/sec"): lambda b, a, qs: yarik_sec(b or {}, a),
+    ("POST", "/api/yarik/geri"): lambda b, a, qs: yarik_geri(b or {}, a),
+    ("POST", "/api/yarik/ileri"): lambda b, a, qs: yarik_ileri(b or {}, a),
     ("POST", "/api/goblin/al"): lambda b, a, qs: goblin_al(b or {}, a),
     ("GET", "/api/arkadas"): lambda b, a, qs: arkadas_state(a),
     ("POST", "/api/arkadas/ekle"): lambda b, a, qs: arkadas_ekle(b or {}, a),
@@ -5935,7 +6182,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/savas": (40, 60), "/api/yarik/sec": (40, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
