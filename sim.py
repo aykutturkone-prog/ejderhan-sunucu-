@@ -1221,7 +1221,7 @@ def peri_act(rng, A, B, t):
     if v["m"]:
         for _ in range(v["x"]):
             c = rng.random() * 100 < (A.get("crit") or 0)
-            d = round(A["atk"] * v["m"] / v["x"] * ((A.get("critD") or 150) / 100 if c else 1) * rng.uniform(0.9, 1.1) * (200 / (200 + (0 if v["k"] == "pierce" else B["def"]))))
+            d = round(A["atk"] * v["m"] / v["x"] * ((A.get("critD") or 150) / 100 if c else 1) * rng.uniform(0.9, 1.1) * (200 / (200 + (B["def"] * 0.5 if v["k"] == "pierce" else B["def"]))))   # delici: savunmanın yarısını yok sayar (oyuncu yetenekleriyle aynı)
             if B.get("sh", 0) > 0:
                 ab = min(B["sh"], d)
                 B["sh"] -= ab

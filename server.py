@@ -939,6 +939,13 @@ def _clean_meta(m: dict, username: str) -> dict:
 
 
 def save(s, authorization):
+    """Kayıt okuma-denetleme-yazma tek parça yapılır: aynı anda gelen başka bir kayıt ya da sunucu işlemi
+    (peri çağırma, yumurta, Yarık…) arada araya girip birbirinin üstüne yazamaz."""
+    with LOCK:
+        return _save(s, authorization)
+
+
+def _save(s, authorization):
     u = auth(authorization)
     data = json.dumps(s.state, ensure_ascii=False, separators=(",", ":"))
     if len(data) > 3_000_000:
@@ -2403,46 +2410,50 @@ def yr_bg(stg):
 
 YR_HINT = ["Uzaktan su damlaları duyuluyor.", "Duvarlarda soluk runlar parlıyor.", "Soğuk bir rüzgâr esiyor.", "Kan kokusu geliyor.", "Yerde eski kemikler var.",
            "Hafif bir ışık titriyor.", "Derinden bir hırıltı yükseliyor.", "Hava ağır ve sessiz.", "Taşlar arasından yeşil bir buhar sızıyor.", "Bir sandığın gıcırtısı duyuluyor."]
-# Seçenek havuzu: (id, metin, etkiler). Etkiler: heal/hurt (can oranı), sonraki savaşa: bleed (tur), vu (savunma düşer, tur),
-# wk (hasar düşer, tur), dr (az hasar al, tur), buf (hasar artar, tur); kalıcı (koşu boyunca): patk, php; rw: sonraki ödül çarpanı
+# Seçenek havuzu: (id, metin, etkiler, ağırlık). Etkiler: heal/hurt (can oranı), sonraki savaşa: bleed (tur), vu (savunma düşer, tur),
+# wk (hasar düşer, tur), dr (az hasar al, tur), buf (hasar artar, tur); kalıcı (koşu boyunca): patk, php, pdef; rw: sonraki ödül çarpanı.
+# Şifa çok nadirdir: 100 aşamalık bir koşuda ortalama yalnızca 2-3 kez %10 can dolar.
 YR_OPTS = [
-    ("pinar", "Şifa Pınarı: Canının %15'i dolar.", {"heal": 0.15}),
-    ("sunak", "Kanlı Sunak: Canının %15'i dolar ve kalıcı +%6 hasar kazanırsın, ama sonraki savaşta 3 tur kan kaybedersin.", {"heal": 0.15, "patk": 0.06, "bleed": 3}),
-    ("zirh", "Kırık Zırh: Kalıcı +%12 hasar kazanırsın, ama sonraki savaşta 3 tur savunman düşer.", {"patk": 0.12, "vu": 3}),
-    ("hazine", "Lanetli Hazine: Sonraki aşamanın ödülü 3 katı olur, ama canın %20 azalır.", {"rw": 3, "hurt": 0.20}),
-    ("mantar", "Zehirli Mantar: Canının %12'si dolar, ama sonraki savaşta 2 tur zehirlenirsin.", {"heal": 0.12, "bleed": 2}),
-    ("deri", "Taş Deri: Sonraki savaşta 4 tur %30 daha az hasar alırsın.", {"dr": 4}),
-    ("bedel", "Kan Bedeli: Canın %25 azalır, ama kalıcı +%18 hasar kazanırsın.", {"hurt": 0.25, "patk": 0.18}),
-    ("cesaret", "Savaş Narası: Sonraki savaşta 4 tur +%35 hasar verirsin.", {"buf": 4}),
-    ("ates", "Ateş Yemini: Kalıcı +%10 can kazanırsın, ama sonraki savaşta 3 tur zayıf düşersin (hasarın azalır).", {"php": 0.10, "wk": 3}),
-    ("dinlen", "Kamp Ateşi: Canının %10'u dolar ve sonraki savaşta 2 tur %30 daha az hasar alırsın.", {"heal": 0.10, "dr": 2}),
-    ("kumar", "Kader Zarı: Canının %15'i dolar ya da %25 azalır (yarı yarıya şans).", {"zar": 1}),
-    ("golge", "Gölge Paktı: Sonraki savaşta 5 tur +%35 hasar, ama 5 tur kan kaybedersin.", {"buf": 5, "bleed": 5}),
-    ("kalkan", "Kutsal Mühür: Kalıcı +%8 can ve canının %8'i dolar.", {"php": 0.08, "heal": 0.08}),
-    ("lanet", "Yarığın Fısıltısı: Sonraki aşamanın ödülü 2 katı, ama 3 tur savunman düşer ve 3 tur zayıf düşersin.", {"rw": 2, "vu": 3, "wk": 3}),
-    ("sandik", "Unutulmuş Sandık: İçinden elmas çıktı!", {"gem": 1}),
-    ("tuzak", "Diken Tuzağı: Canın %15 azaldı.", {"hurt": 0.15}),
-    ("bos", "Sessiz Koridor: Hiçbir şey olmadı, yoluna devam ediyorsun.", {}),
-    ("gizpinar", "Gizli Pınar: Canının %10'u doldu.", {"heal": 0.10}),
-    ("ruh", "Kayıp Ruh: Sana kalıcı +%6 hasar ve +%6 can verdi.", {"patk": 0.06, "php": 0.06}),
-    ("sis", "Zehirli Sis: Sonraki savaşta 4 tur kan kaybedeceksin.", {"bleed": 4}),
+    ("pinar", "Şifa Pınarı: Canının %10'u dolar.", {"heal": 0.10}, 0.65),
+    ("sunak", "Kanlı Sunak: Kalıcı +%5 hasar kazanırsın, ama canın %15 azalır ve sonraki savaşta 4 tur kan kaybedersin.", {"patk": 0.05, "hurt": 0.15, "bleed": 4}, 1),
+    ("zirh", "Kırık Zırh: Kalıcı +%6 hasar kazanırsın, ama sonraki savaşta 5 tur savunman düşer.", {"patk": 0.06, "vu": 5}, 1),
+    ("hazine", "Lanetli Hazine: Sonraki aşamanın ödülü 2 katı olur, ama canın %25 azalır.", {"rw": 2, "hurt": 0.25}, 1),
+    ("mantar", "Zehirli Mantar: Sonraki savaşta 5 tur zehirlenirsin.", {"bleed": 5}, 1),
+    ("deri", "Taş Deri: Sonraki savaşta 3 tur biraz daha az hasar alırsın.", {"dr": 3}, 1),
+    ("bedel", "Kan Bedeli: Canın %30 azalır, ama kalıcı +%8 hasar kazanırsın.", {"hurt": 0.30, "patk": 0.08}, 1),
+    ("cesaret", "Savaş Narası: Sonraki savaşta 3 tur biraz daha fazla hasar verirsin.", {"buf": 3}, 1),
+    ("ates", "Ateş Yemini: Kalıcı +%5 can kazanırsın, ama sonraki savaşta 5 tur zayıf düşersin (hasarın azalır).", {"php": 0.05, "wk": 5}, 1),
+    ("dinlen", "Soğuk Kamp: Dinlenmeye çalıştın ama kâbuslar uyutmadı; sonraki savaşta 3 tur zayıf düşersin.", {"wk": 3}, 1),
+    ("kumar", "Kader Zarı: Yarı yarıya şansla kalıcı +%8 hasar kazanırsın ya da canın %30 azalır.", {"zar": 1}, 1),
+    ("golge", "Gölge Paktı: Sonraki savaşta 4 tur daha fazla hasar verirsin, ama 6 tur kan kaybedersin.", {"buf": 4, "bleed": 6}, 1),
+    ("kalkan", "Kutsal Mühür: Kalıcı +%4 can kazanırsın.", {"php": 0.04}, 1),
+    ("lanet", "Yarığın Fısıltısı: Sonraki aşamanın ödülü 2 katı, ama 5 tur savunman düşer ve 5 tur zayıf düşersin.", {"rw": 2, "vu": 5, "wk": 5}, 1),
+    ("sandik", "Unutulmuş Sandık: İçinden elmas çıktı!", {"gem": 1}, 1),
+    ("tuzak", "Diken Tuzağı: Canın %20 azaldı.", {"hurt": 0.20}, 1),
+    ("bos", "Sessiz Koridor: Hiçbir şey olmadı, yoluna devam ediyorsun.", {}, 1),
+    ("gizpinar", "Kanlı Kuyu: Kuyudan içtin ama su zehirliydi; canın %15 azaldı ve sonraki savaşta 3 tur kan kaybedeceksin.", {"hurt": 0.15, "bleed": 3}, 1),
+    ("ruh", "Kayıp Ruh: Sana kalıcı +%3 hasar ve +%3 can verdi.", {"patk": 0.03, "php": 0.03}, 1),
+    ("sis", "Zehirli Sis: Sonraki savaşta 6 tur kan kaybedeceksin.", {"bleed": 6}, 1),
+    ("muhur", "Lanetli Mühür: Kalıcı olarak hasarın %6 düştü.", {"patk": -0.06}, 1),
+    ("curuk", "Çürüyen Zırh: Kalıcı olarak canın %6 azaldı.", {"php": -0.06}, 1),
 ]
 YR_OPT = {o[0]: o for o in YR_OPTS}
 # Pazarlıkçılar: bazı aşamalarda yol ayrımı yerine bir goblin ya da ork çıkar ve teklif yapar (kabul / ret)
 YR_TK_SANS = 0.2
-YR_HEAL_MAX = 0.15
-# Sınıfa göre düşman gücü çarpanı: her sınıf Yarık'ta benzer aşamalara ulaşsın (zorluk yüksek kalır)
-YR_CLS_K = {"muhafiz": 0.55, "akinci": 0.71, "buyucu": 0.53, "mistik": 1.35, "fedai": 0.80, "ruhban": 0.72, "binici": 0.66}
+YR_HEAL_MAX = 0.10
+YR_VER = 2   # Yarık kuralları değişince tüm oyuncuların bu haftaki hakkı sıfırlanır
+# Sınıfa göre düşman gücü çarpanı: her sınıf Yarık'ta benzer aşamalara ulaşsın
+YR_CLS_K = {"muhafiz": 1.0, "akinci": 1.06, "buyucu": 1.0, "mistik": 3.4, "fedai": 1.2, "ruhban": 1.0, "binici": 1.0}
 YR_NPC = [("goblin", "Kurnaz Goblin Tüccar", "img/tn/goblin.webp"), ("ork", "Ork Şaman", "img/sp/e_ork.webp"), ("simyaci", "Yaşlı Goblin Simyacı", "img/tn/goblin.webp")]
 YR_TK = [
-    ("kan_kudret", "Kanlı Pazarlık: Kalıcı olarak savunman %15 düşer, ama hasarın %25 artar.", {"pdef": -0.15, "patk": 0.25}),
-    ("can_elmas", "Can Takası: Canının %35'ini ver, karşılığında 25 elmas al.", {"hurt": 0.35, "gemN": 25}),
-    ("tas_kalkan", "Taş Kalkan: Kalıcı +%20 savunma, ama kalıcı olarak hasarın %10 düşer.", {"pdef": 0.20, "patk": -0.10}),
-    ("iksir", "Şüpheli İksir: Canının %15'i dolar, ama kalıcı olarak canın %4 azalır.", {"heal": 0.15, "php": -0.04}),
-    ("altin_lanet", "Altın Lanet: Sonraki aşamanın ödülü 4 katı olur, ama sonraki savaşta 5 tur kan kaybeder ve 3 tur savunman düşer.", {"rw": 4, "bleed": 5, "vu": 3}),
-    ("ruh_satis", "Ruh Satışı: Kalıcı +%15 can, ama sonraki savaşta 4 tur zayıf düşersin.", {"php": 0.15, "wk": 4}),
-    ("kor_kilic", "Kor Kılıç: Sonraki 1 savaşta 5 tur +%35 hasar ve 4 tur %30 daha az hasar alırsın, ama canın %20 azalır.", {"buf": 5, "dr": 4, "hurt": 0.20}),
-    ("kumarbaz", "Goblin Kumarı: Yarı yarıya şansla 40 elmas kazanırsın ya da canın %30 azalır.", {"kumar": 1}),
+    ("kan_kudret", "Kanlı Pazarlık: Kalıcı olarak savunman %20 düşer, ama hasarın %12 artar.", {"pdef": -0.20, "patk": 0.12}),
+    ("can_elmas", "Can Takası: Canının %35'ini ver, karşılığında 20 elmas al.", {"hurt": 0.35, "gemN": 20}),
+    ("tas_kalkan", "Taş Kalkan: Kalıcı +%10 savunma, ama kalıcı olarak hasarın %8 düşer.", {"pdef": 0.10, "patk": -0.08}),
+    ("iksir", "Şüpheli İksir: Kalıcı olarak canın %8 azalır, ama kalıcı +%6 hasar kazanırsın.", {"php": -0.08, "patk": 0.06}),
+    ("altin_lanet", "Altın Lanet: Sonraki aşamanın ödülü 3 katı olur, ama sonraki savaşta 6 tur kan kaybeder ve 5 tur savunman düşer.", {"rw": 3, "bleed": 6, "vu": 5}),
+    ("ruh_satis", "Ruh Satışı: Kalıcı +%8 can, ama sonraki savaşta 5 tur zayıf düşersin.", {"php": 0.08, "wk": 5}),
+    ("kor_kilic", "Kor Kılıç: Sonraki savaşta 4 tur daha fazla hasar ve 3 tur biraz daha az hasar alırsın, ama canın %25 azalır.", {"buf": 4, "dr": 3, "hurt": 0.25}),
+    ("kumarbaz", "Goblin Kumarı: Yarı yarıya şansla 30 elmas kazanırsın ya da canın %35 azalır.", {"kumar": 1}),
 ]
 YR_TKD = {o[0]: o for o in YR_TK}
 
@@ -2470,8 +2481,8 @@ def yr_state(uid):
     raw = kv_get(yr_key(uid)) or {}
     is_open, wid, end, nxt = yr_win()
     st = raw
-    if raw.get("w") != wid:
-        st = {"w": wid, "on": False, "used": False, "st": 0, "hp": 1.0, "nx": {}, "pk": {"atk": 0, "hp": 0}, "rw": 1, "opts": [], "best": int(raw.get("best", 0) or 0), "tot": {}}
+    if raw.get("w") != wid or raw.get("v") != YR_VER:
+        st = {"w": wid, "v": YR_VER, "on": False, "used": False, "st": 0, "hp": 1.0, "nx": {}, "pk": {"atk": 0, "hp": 0}, "rw": 1, "opts": [], "best": int(raw.get("best", 0) or 0), "tot": {}}
     if st["on"] and not is_open:   # yarık kapandı: koşu biter, verilen ödüller kalır
         st["on"], st["opts"] = False, []
     st["open"], st["end"], st["next"] = is_open, end, nxt
@@ -2488,13 +2499,13 @@ def yr_pub(st):
 
 
 def yr_foe(me, stg, sd=0):
-    """Düşman oyuncunun kendi gücünden: aşama 1'de %40, aşama 100'de %150; her 10. aşama boss (+%20)."""
+    """Düşman gücü oyuncunun kendi gücüne göre ve derinleştikçe artar: 1. aşamada oyuncunun gücünün ~%12-18'i,
+    100. aşamada 1-1,5 katı (20 bin güç → 20-30 bin). Her 10. aşamadaki boss bunun 1,6 katı. Sınıf çarpanı sınıfları dengeler."""
     rng = random.Random("%s:%s:%s" % (me.get("n"), stg, sd))
-    k = YR_K0 + (stg - 1) * (YR_K1 - YR_K0) / (YR_MAX - 1)
     boss = stg % 10 == 0
-    if boss:
-        k *= 1.2
-    k *= YR_CLS_K.get(me.get("c"), 1.0)
+    t = (max(1, min(YR_MAX, stg)) - 1) / (YR_MAX - 1)
+    lo = 0.12 + 0.88 * t ** 2.2
+    k = rng.uniform(lo, lo * 1.5) * (1.6 if boss else 1.0) * YR_CLS_K.get(me.get("c"), 1.0)
     bi = yr_biome(stg)
     if stg >= YR_MAX:
         mk, mn, c = YR_FINAL
@@ -2505,7 +2516,7 @@ def yr_foe(me, stg, sd=0):
     L = int(me.get("l") or 1)
     f = {"n": mn, "c": c, "l": L, "mi": "img/sp/e_%s.webp" % mk}
     for x in ("hp", "atk", "def"):
-        f[x] = max(1, round(float(me.get(x, 0) or 0) * k * (1.25 if x == "hp" and boss else 1)))
+        f[x] = max(1, round(float(me.get(x, 0) or 0) * k))
     for x in ("crit", "block", "cd", "ls"):
         f[x] = me.get(x, 0)
     return f
@@ -2541,15 +2552,15 @@ def yr_fight(u, st):
     def pre(X, Y):
         X["cur"] = max(1, round(X["hp"] * st["hp"]))
         if nx.get("bleed"):
-            X["dots"].append({"d": round(X["hp"] * 0.035), "left": int(nx["bleed"]), "kind": "bleed"})
+            X["dots"].append({"d": round(X["hp"] * 0.06), "left": int(nx["bleed"]), "kind": "bleed"})
         if nx.get("vu"):
-            X["vu"], X["vuT"] = 0.25, int(nx["vu"])
+            X["vu"], X["vuT"] = 0.40, int(nx["vu"])
         if nx.get("wk"):
-            X["wk"], X["wkT"] = 0.2, int(nx["wk"])
+            X["wk"], X["wkT"] = 0.35, int(nx["wk"])
         if nx.get("dr"):
-            X["dr"], X["drT"] = 0.3, int(nx["dr"])
+            X["dr"], X["drT"] = 0.18, int(nx["dr"])
         if nx.get("buf"):
-            X["bfA"], X["bfT"] = 0.35, int(nx["buf"])
+            X["bfA"], X["bfT"] = 0.20, int(nx["buf"])
         hold["X"] = X
 
     res = sim.duel(sim.player_from_meta(a), sim.player_from_meta(foe), seed=(u["id"], st["d"], stg), max_turns=30, pre=pre)
@@ -2618,7 +2629,8 @@ def yarik_savas(b, authorization):
                     st["opts"], st["yol"] = ["kabul", "red"], None
                     st["tk"] = {"npc": npc[0], "ad": npc[1], "img": npc[2], "id": tk[0], "txt": tk[1]}
                 else:
-                    a_, b_ = random.sample([o[0] for o in YR_OPTS], 2)   # sol ve sağ yolun arkasındaki olay gizli
+                    a_ = R.choices([o[0] for o in YR_OPTS], weights=[o[3] for o in YR_OPTS])[0]   # sol ve sağ yolun arkasındaki olay gizli
+                    b_ = R.choices([o[0] for o in YR_OPTS if o[0] != a_], weights=[o[3] for o in YR_OPTS if o[0] != a_])[0]
                     st["opts"], st["tk"] = ["sol", "sag"], None
                     st["yol"] = {"sol": a_, "sag": b_, "h": [["sol", R.choice(YR_HINT)], ["sag", R.choice(YR_HINT)]]}
         else:
@@ -2649,16 +2661,19 @@ def yarik_sec(b, authorization):
                 e, ev = dict(YR_TKD[tk["id"]][2]), {"yol": "kabul", "id": tk["id"], "txt": tk["txt"], "npc": tk["npc"]}
                 if e.pop("kumar", None):
                     if R.random() < 0.5:
-                        e["gemN"] = 40; ev["txt"] = f"{tk['ad']}: Zar senden yana! 40 elmas kazandın."
+                        e["gemN"] = 30; ev["txt"] = f"{tk['ad']}: Zar senden yana! 30 elmas kazandın."
                     else:
-                        e["hurt"] = 0.30; ev["txt"] = f"{tk['ad']}: Zar kötü geldi, canın %30 azaldı."
+                        e["hurt"] = 0.35; ev["txt"] = f"{tk['ad']}: Zar kötü geldi, canın %35 azaldı."
         else:
             oid = st["yol"][yol]
             e = YR_OPT[oid][2]
             ev = {"yol": yol, "id": oid, "txt": YR_OPT[oid][1]}
         hp = st["hp"]
         if e.get("zar"):
-            hp = min(1.0, hp + 0.15) if R.random() < 0.5 else max(0.05, hp - 0.25)
+            if R.random() < 0.5:
+                e = dict(e, patk=0.08); ev["txt"] = "Kader Zarı: Zar senden yana! Kalıcı +%8 hasar kazandın."
+            else:
+                hp = max(0.05, hp - 0.30); ev["txt"] = "Kader Zarı: Zar kötü geldi, canın %30 azaldı."
         if e.get("heal"):
             hp = min(1.0, hp + min(YR_HEAL_MAX, e["heal"]))   # Yarık'ta tek seferde en fazla %15 iyileşme
         if e.get("hurt"):
@@ -3823,7 +3838,7 @@ def wb_run(gen, wb=None):
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if wins[team_of[i]] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
-            rew["items"].append({"r": R.choice([3, 4, 5]) if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})
+            rew["items"].append({"r": R.choices([3, 4, 5], weights=[5, 5, 2])[0] if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})   # Mitik 1/3 → 1/6
         if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
             rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
             ilahi_duyur(p.get("n"), "Dünya Bossu")
@@ -3963,7 +3978,7 @@ def dg_run(d, uids, bots=False):
                    "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
-                rr = roll_rar([0, 0, 30, 45, 20, 5, 0.2 if ilahi_ok(p["l"], t) else 0])
+                rr = roll_rar([0, 0, 30, 45, 20, 2.5, 0.2 if ilahi_ok(p["l"], t) else 0])   # Mitik %5 → %2,5
                 rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
                 if rr == 6:
                     ilahi_duyur(p.get("n"), d["name"])
@@ -4221,7 +4236,7 @@ def raid_run(r):
                    "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}], "katki": cp}
             if R.random() < 0.5:
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
-            if R.random() < 0.10:
+            if R.random() < 0.05:   # Mitik %10 → %5
                 rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": 0})
             if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004:
                 rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
@@ -5916,7 +5931,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/savas": (40, 60), "/api/yarik/sec": (40, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (40, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/savas": (40, 60), "/api/yarik/sec": (40, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
