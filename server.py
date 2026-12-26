@@ -953,8 +953,12 @@ def _save(s, authorization):
     check_state(s.state)
     cur = q("SELECT rev, state, updated FROM saves WHERE user_id = ?", (u["id"],), one=True)
     if cur and s.rev != cur["rev"]:
-        raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
-    rev = (cur["rev"] if cur else 0) + 1
+        # İstemcinin kaydı sunucudakinden İLERİDE ise sunucu yeniden başlarken eski bir yedekten açılmıştır:
+        # oyuncunun elindeki daha yeni ilerleme kaybolmasın diye kabul edilir (hile denetimi yine uygulanır).
+        if not (isinstance(s.rev, int) and cur["rev"] < s.rev <= cur["rev"] + 100000):
+            raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
+        print("[kurtarma] %s: istemci kaydı (rev %s) sunucudakinden (rev %s) yeni, kabul ediliyor" % (u["username"], s.rev, cur["rev"]), flush=True)
+    rev = (max(cur["rev"], s.rev) if cur else 0) + 1
     old = json.loads(cur["state"]) if cur else None
     gm_u = is_gm_user(u)
     if GUARD_ON and not gm_u:
@@ -1479,7 +1483,7 @@ def vadi_bitir(b, authorization):
 YK_SIFIR_FIYAT = 500   # Yetenek Sıfırlama Parşömeni (Mağaza, elmas)
 
 
-PERI_ODDS = (47, 29, 15, 6, 2.5, 0.5)   # Sıradan → Mitik (%) — istemcideki peri.js ile aynı
+PERI_ODDS = (47.25, 29, 15, 6, 2.5, 0.25)   # Sıradan → Mitik (%) — istemcideki peri.js ile aynı (Mitik %0,5 → %0,25)
 PERI_MAXLV, PERI_COST1, PERI_COST10 = 50, 300, 2700
 
 
@@ -1532,7 +1536,7 @@ def peri_cagir(b, authorization):
 
 
 # Pet ve binek yumurtaları: açma sunucuda yapılır (istemcideki data.js ile aynı oranlar ve havuzlar)
-EGG_ODDS = (47, 29, 15, 6, 2.5, 0.5)
+EGG_ODDS = (47.25, 29, 15, 6, 2.5, 0.25)   # Mitik %0,5 → %0,25
 EGG_REFUND = (0.2, 0.3, 0.4, 0.6, 0.8, 1)
 EGG_COST = {"pet": 500, "mount": 1000}
 EGG_POOL = {

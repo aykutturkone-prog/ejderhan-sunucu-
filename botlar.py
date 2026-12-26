@@ -1358,7 +1358,7 @@ def fix_old(b):
         b["pets"] = list(dict.fromkeys(OLD_PET.get(x, x) for x in b["pets"]))
 
 
-EGG_ODDS = (47, 29, 15, 6, 2.5, 0.5)
+EGG_ODDS = (47.25, 29, 15, 6, 2.5, 0.25)
 EGG_COST = {"pet": 500, "mt": 1000}
 
 

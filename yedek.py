@@ -15,7 +15,7 @@ import base64, gzip, hashlib, json, os, sqlite3, tempfile, threading, time, urll
 TOKEN = os.environ.get("GH_TOKEN", "").strip()
 REPO = os.environ.get("GH_REPO", "").strip()
 BRANCH = os.environ.get("GH_BRANCH", "main").strip() or "main"
-EVERY = max(1, int(os.environ.get("YEDEK_DK", "5") or 5)) * 60
+EVERY = max(15, int(os.environ.get("YEDEK_SN", "30") or 30))   # saniye (GitHub sınırı: saatte en çok 500 yazma; 30 sn = saatte 120)
 PATH = "yedek/oyuncular.db.gz"
 _last = {"hash": None, "sha": None, "ts": 0, "ok": None, "err": ""}
 
@@ -137,10 +137,10 @@ def start(db, lock):
     def loop():
         time.sleep(30)
         while True:
-            backup(db, lock)
-            time.sleep(EVERY)
+            ok = backup(db, lock)
+            time.sleep(EVERY if ok else max(EVERY, 120))   # hata (ör. GitHub sınırı) olursa biraz bekle
     threading.Thread(target=loop, daemon=True).start()
-    print("[yedek] Otomatik yedekleme açık: %s (%d dk)" % (REPO, EVERY // 60))
+    print("[yedek] Otomatik yedekleme açık: %s (%d sn)" % (REPO, EVERY))
 
 
 def status():
