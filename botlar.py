@@ -200,7 +200,7 @@ DIALOGS = [
     [("A", "gn guys"), ("B", "gn")],
     [("A", "{gA} anyone online"), ("B", "{gB}"), ("A", "ah finally ppl lol")],
     [("A", "which set is best for {clsA}"), ("B", "bozkurt early, kul is nice at 30"), ("A", "{okA}")],
-    [("A", "where do koruma parsomen come from"), ("B", "onur shop and boss drops"), ("A", "ty")],
+    [("A", "where do koruma parsomen come from"), ("B", "only from onur shop now"), ("A", "ty")],
     [("A", "lost my +7 to +6 again"), ("B", "use koruma parsomen next time"), ("A", "yeah forgot")],
     [("A", "my mount is so slow lol"), ("B", "it's just looks, same speed for everyone")],
     [("A", "{gA}"), ("B", "{gB}"), ("A", "{clsB} right?"), ("B", "yep")],
@@ -917,8 +917,8 @@ def give(b, st, it):
 EXP_MULT = 0.25                      # oyundaki gibi (game.js EXP_MULT)
 MAX_EN, EN_SEC = 100, 180            # en fazla 100 dayanıklılık, 3 dakikada 1 dolar
 FIGHT_SEC = 25                       # bir macera savaşının ortalama süresi (sn)
-GT_DROP_MOB = [0.03, 0.008, 0.0015, 0.0001, 0]
-GT_DROP_BOSS = [0.35, 0.12, 0.025, 0.002, 0]
+GT_DROP_MOB = [0.015, 0.004, 0.00075, 0.00005, 0]
+GT_DROP_BOSS = [0.175, 0.06, 0.0125, 0.001, 0]
 ZONE_LV = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 60), (60, 70), (70, 80)]
 BOSS_DAY = 3
 QUEST_DEF = [("kill", 30, {"gems": 10}), ("boss", 1, {"toz": 1}), ("arena", 3, {"gems": 8}), ("upg", 3, {"gold": 3000}),
@@ -1025,8 +1025,6 @@ def fight(b, st, rng, boss):
         drop_mats(mats, GT_DROP_BOSS, rng)
         mats["toz"] = mats.get("toz", 0) + rng.randint(1, 2)
         b["gems"] = int(b.get("gems", 0)) + rng.randint(5, 10)
-        if rng.random() < 0.25:
-            mats["kagit"] = mats.get("kagit", 0) + 1
         for _ in range(2 if rng.random() < 0.5 else 1):
             give(b, st, new_item(b, rng, tier=tier, rar=rng.choices(range(6), [8, 30, 36, 18, 6.5, 1.5])[0]))
         quest(b, "boss")
@@ -1139,7 +1137,6 @@ def tower_try(uid, b, now):
         if f % 5 == 0:
             mats["toz"] = mats.get("toz", 0) + 1
         if f % 10 == 0:
-            mats["kagit"] = mats.get("kagit", 0) + 1
             mats["muhur"] = mats.get("muhur", 0) + 1
         store_state(uid, st, now)
     b["tw"] = f + 1
