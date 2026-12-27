@@ -330,6 +330,47 @@ def rt_guard(old, new, om, nm, gm):
     return None
 
 
+TL_ID = re.compile(r"^b[0-5][kx]\d{1,2}$")
+TL_X_COST, TL_MAXLV = 5, 5
+
+
+def tl_spent(st):
+    """Talent ağacında harcanan puan: normal düğüm her kademe 1 puan (en çok 5), özel düğüm 5 puan. Geçersizse None."""
+    tl = st.get("tl")
+    if tl is None:
+        return 0
+    if not isinstance(tl, dict) or not isinstance(tl.get("n", {}), dict) or len(tl.get("n") or {}) > 120:
+        return None
+    tot = 0
+    for k, v in (tl.get("n") or {}).items():
+        if not TL_ID.match(str(k)) or not isinstance(v, (int, float)) or v < 0:
+            return None
+        if "x" in k:
+            if v > 1:
+                return None
+            tot += TL_X_COST * int(v)
+        else:
+            if v > TL_MAXLV:
+                return None
+            tot += int(v)
+    return tot
+
+
+def tl_guard(old, new, om, nm, L):
+    """Talent: seviye başına 1 puan; harcanan puan seviyeyi aşamaz. Düğüm geri alınması yalnızca Talent Sıfırlama Parşömeni ile."""
+    sn = tl_spent(new)
+    if sn is None:
+        return "talent"
+    if sn > max(1, L):
+        return "talent puanı"
+    on_ = ((old.get("tl") or {}).get("n") or {}) if isinstance(old.get("tl"), dict) else {}
+    nn = ((new.get("tl") or {}).get("n") or {}) if isinstance(new.get("tl"), dict) else {}
+    if any(int(nn.get(k) or 0) < int(v or 0) for k, v in on_.items() if isinstance(v, (int, float))):
+        if int(om.get("tlsifir") or 0) - int(nm.get("tlsifir") or 0) < 1:
+            return "talent sıfırlama"
+    return None
+
+
 def grant_add(uid, rew):
     """Sunucunun oyuncuya verdiği ödüller (posta) bir sonraki kayıtta artış payı olarak sayılır."""
     if not rew:
@@ -471,7 +512,7 @@ def guard_save(uid, old, new, old_ts):
             need += MUSKA_FIYAT
         if need and spent < need - 1:
             return "kardeşlik"
-    why = mh_guard(old, new, g) or rt_guard(old, new, om, nm, gm)
+    why = mh_guard(old, new, g) or rt_guard(old, new, om, nm, gm) or tl_guard(old, new, om, nm, L)
     if why:
         return why
     why = evk_guard(old, new, om, nm, gm, L) or as_guard(old, new, om, nm, gm, L) or peri_guard(old, new, om, nm, gm, old.get("gems"), new.get("gems"), g.get("gems", 0), L)
@@ -732,7 +773,7 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis|anka|kaplan)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
@@ -1266,6 +1307,9 @@ def orman_en(uid, now, use=0):
     return h["n"], (0 if h["n"] >= OR_EN else max(0, round(h["t"] + OR_EN_SN - now)))
 
 
+ORMAN_OPEN = 30   # Karanlık Orman (PK) 30. seviyede açılır
+
+
 def orman_level(u):
     try:
         return max(1, min(80, int(json.loads(u["meta"] or "{}").get("l", 1))))
@@ -1565,7 +1609,7 @@ def vadi_bitir(b, authorization):
     out["rew"], out["up"] = rew, up
     return out
 
-YK_SIFIR_FIYAT = 500   # Yetenek Sıfırlama Parşömeni (Mağaza, elmas)
+YK_SIFIR_FIYAT = 1000  # Yetenek Sıfırlama Parşömeni (Mağaza, elmas)
 
 
 PERI_ODDS = (47.25, 29, 15, 6, 2.5, 0.25)   # Sıradan → Mitik (%) — istemcideki peri.js ile aynı (Mitik %0,5 → %0,25)
@@ -1760,6 +1804,8 @@ def orman_saldir(b, authorization):
     ma = json.loads(u["meta"] or "{}")
     if not ma.get("hp"):
         raise HTTPException(400, "Önce oyuna girip kahramanını kaydetmelisin")
+    if int(ma.get("l") or 1) < ORMAN_OPEN:
+        raise HTTPException(409, "Karanlık Orman %d. seviyede açılır" % ORMAN_OPEN)
     t = q("SELECT id, username, meta FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
     if not t or t["id"] == u["id"]:
         raise HTTPException(404, "Oyuncu bulunamadı")
@@ -1924,9 +1970,14 @@ def maden_info(authorization):
         return maden_view(u["id"], now)
 
 
+MADEN_OPEN = 20   # Kristal Madeni 20. seviyede açılır
+
+
 def maden_kaz(c, authorization):
     u = auth(authorization)
     now = time.time()
+    if orman_level(u) < MADEN_OPEN:
+        raise HTTPException(409, "Kristal Madeni %d. seviyede açılır" % MADEN_OPEN)
     with LOCK:
         maden_tick(now)
         n = next((x for x in MADEN["nodes"] if x["id"] == int(c.id or 0)), None)
@@ -2502,16 +2553,16 @@ def yr_bg(stg):
 
 
 YR_DAYS = 3
-YR_VER = 5   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı sıfırlanır
+YR_VER = 6   # Yarık 2.0: kural değişince tüm oyuncuların haftalık hakkı sıfırlanır
 
 # ---- Yarık 2.0: her katta 3 gizli kapı (biri güç, biri lanet, biri düşman), haritada nesneler, kilitli kapılar,
 # ---- her kat sonunda iki yönlü kalıcı güçlendirme seçimi. Düşman gücü 1. katta oyuncunun gücüne eşit başlar ve her katta artar.
-YR_E0 = 0.45         # 1. kat düşman gücü (oyuncunun Yarık öncesi gücüne göre; sınıf dengesiyle)
-YR_G = 0.015         # her katta düşman gücü artışı (1. kata göre doğrusal: 100. katta ~2,5 kat)
-YR_BOSSK = 1.10      # her 10. kattaki boss
+YR_E0 = 1.0          # 1. kat düşman gücü: oyuncunun Yarık öncesi gücüne denk
+YR_G = 0.01          # her katta düşman gücü artışı (1. kata göre doğrusal: 100. katta ~2 kat)
+YR_BOSSK = 1.12      # her 10. kattaki boss
 YR_FINALK = 1.25     # 100. kat: Yarığın Kalbi
 YR_LOCK_P = 0.14     # bir katın kapılarının kilitli gelme şansı
-YR_CLS_K = {"muhafiz": 0.92, "akinci": 1.0, "buyucu": 0.80, "mistik": 1.03, "fedai": 1.05, "ruhban": 1.10, "binici": 0.86}
+YR_CLS_K = {"muhafiz": 1.0, "akinci": 1.0, "buyucu": 1.0, "mistik": 1.0, "fedai": 1.0, "ruhban": 1.0, "binici": 1.0}
 
 # Kalıcı iki yönlü güçlendirmeler: (id, ad, (artı alanı, en az, en çok), (eksi alanı, en az, en çok))
 # atk/hp/def/gold → oran (0.10 = %10) · crit/block/cd/ls/dg/rd → puan
@@ -2597,33 +2648,40 @@ def yr_rng(st, *k):
     return random.Random("%s:%s" % (st.get("sd", 0), ":".join(str(x) for x in k)))
 
 
+def yr_locks(st):
+    """Kilitli katlar: her 2-3 katta bir (koşu başında belirlenir)."""
+    if not isinstance(st.get("locks"), list):
+        rng, out, n = yr_rng(st, "kilit"), [], 3
+        while n < YR_MAX:
+            out.append(n)
+            n += rng.choice([2, 3])
+        st["locks"] = out
+    return st["locks"]
+
+
 def yr_room(st, n):
-    """n. katın odası (bir kez üretilir, kayıtta durur)."""
+    """n. katın odası (bir kez üretilir, kayıtta durur). Her kapının ardında bir yaratık vardır."""
     key = str(n)
     if key in st["rooms"]:
         return st["rooms"][key]
     rng = yr_rng(st, "oda", n)
-    if n >= YR_MAX:
-        doors = ["enemy"]
-    else:
-        doors = ["buff", "curse", "enemy"]
-        rng.shuffle(doors)
-    prev = st["rooms"].get(str(n - 1)) or {}
-    locked = bool(prev.get("lockNext"))
+    nd = 1 if n >= YR_MAX else 3
+    doors = ["enemy"] * nd
+    dk = [round(rng.uniform(0.94, 1.08), 3) for _ in range(nd)]   # kapıların ardındaki yaratıkların gücü biraz farklıdır (gizli)
+    locks = yr_locks(st)
     objs = []
     for _ in range(rng.choices([0, 1, 2], weights=[30, 45, 25])[0]):
         objs.append({"k": rng.choice(list(YR_OBJ)), "done": False})
-    room = {"n": n, "doors": doors, "opened": [False] * len(doors), "res": [None] * len(doors), "objs": objs, "lock": locked, "keyAt": None, "lockNext": False}
-    # bir sonraki kat kilitli olacaksa anahtarı bu odaya sakla: ya bir nesnede ya da düşman kapısındaki yaratıkta
-    if 3 <= n + 1 < YR_MAX and (n + 1) % 10 and rng.random() < YR_LOCK_P:
-        room["lockNext"] = True
-        if objs and rng.random() < 0.5:
+    room = {"n": n, "doors": doors, "dk": dk, "opened": [False] * nd, "res": [None] * nd, "objs": objs, "lock": n in locks, "keyAt": None, "lockNext": (n + 1) in locks}
+    # bir sonraki kat kilitliyse Altın Anahtar bu odada: ya bir eşyada ya da kapılardan birinin ardındaki yaratıkta
+    if room["lockNext"]:
+        if objs and rng.random() < 0.4:
             room["keyAt"] = "obj:%d" % rng.randrange(len(objs))
-        elif rng.random() < 0.5:
+        elif rng.random() < 0.35:
             objs.append({"k": rng.choice(["iskelet", "ceset", "sandik", "kese"]), "done": False})
             room["keyAt"] = "obj:%d" % (len(objs) - 1)
         else:
-            room["keyAt"] = "door"
+            room["keyAt"] = "door:%d" % rng.randrange(nd)
     st["rooms"][key] = room
     # yalnızca bu oda ile bir öncekini tut
     for k in list(st["rooms"]):
@@ -2751,9 +2809,12 @@ def yr_duel(a, foe, b, nx, hp, seed):
     return win, max(0.0, min(1.0, left)), res
 
 
-def yr_fight(u, st, stg):
+def yr_fight(u, st, stg, dk=1.0, di=0):
     me = yr_me(u)
-    foe = yr_foe(me, stg, st.get("sd", 0))
+    foe = yr_foe(me, stg, "%s:%s" % (st.get("sd", 0), di))
+    if dk != 1.0:
+        for x in ("hp", "atk", "def"):
+            foe[x] = max(1, round(foe[x] * dk))
     a = yr_build(me, st.get("b", {}))
     win, left, res = yr_duel(a, foe, st.get("b", {}), st.get("nx", {}), st["hp"], (u["id"], st["d"], stg, st.get("sd", 0)))
     clean = lambda m: {k: v for k, v in m.items() if k not in ("fr", "mt", "g")}
@@ -2777,7 +2838,7 @@ def yr_pub(st):
         if room["lock"] and not has_key and at == st["st"]:
             prev = st["rooms"].get(str(at - 1)) or {}
             out["room"]["keyHint"] = ("Anahtar bir önceki odada, kapılardan birinin ardındaki bir yaratığın boynunda parlıyordu."
-                                      if prev.get("keyAt") == "door" else "Anahtar bir önceki odada, yerdeki eşyaların arasında bir yerde.")
+                                      if str(prev.get("keyAt") or "").startswith("door") else "Anahtar bir önceki odada, yerdeki eşyaların arasında bir yerde.")
         out["canBack"] = bool(st["phase"] == "oda" and at == st["st"] and at > 1 and str(at - 1) in st["rooms"])
         out["low"] = at < st["st"]   # bir alt kattayız: kapılardan biri yeniden üst kata çıkarır
         out["hasKey"] = any(int(k) >= st["st"] for k in st.get("keys", []))
@@ -2811,7 +2872,7 @@ def yarik_basla(b, authorization):
         st = yr_fresh({"best": best}, st["w"])
         st.update(on=True, used=True, st=1, at=1, phase="oda", sd=R.randint(1, 10 ** 9), d=d, open=o_, end=e_, next=n_)
         yr_room(st, 1)
-        st["ev"] = {"txt": "Yarığa adım attın. Önünde üç kapı var; birinin ardında güç, birinde lanet, birinde düşman bekliyor."}
+        st["ev"] = {"txt": "Yarığa adım attın. Önünde üç kapı var ve her birinin ardında bir yaratık bekliyor. Hangisinin daha güçlü olduğu bilinmez."}
         kv_set(yr_key(u["id"]), st)
     return yr_pub(st)
 
@@ -2938,7 +2999,7 @@ def yarik_kapi(b, authorization):
         room["opened"][i] = True
         rng = yr_rng(st, "kapi", at, i, sum(room["opened"]))
         if t == "enemy":
-            win, left, foe, rep = yr_fight(u, st, at)
+            win, left, foe, rep = yr_fight(u, st, at, float((room.get("dk") or [1.0] * 3)[i]), i)
             st["nx"] = {}
             st["last"] = {"st": at, "win": win, "foe": foe["n"], "mi": foe.get("mi"), "boss": at % 10 == 0}
             if not win:
@@ -2955,7 +3016,7 @@ def yarik_kapi(b, authorization):
             yr_give(u, st, rew)
             room["res"][i] = "zafer"
             ev = {"t": "win", "txt": "%s yenildi!" % foe["n"], "rew": rew}
-            if room.get("keyAt") == "door" and (at + 1) not in st.get("keys", []):
+            if room.get("keyAt") in ("door", "door:%d" % i) and (at + 1) not in st.get("keys", []):
                 st.setdefault("keys", []).append(at + 1)
                 ev["txt"] += " Üzerinden Altın Anahtar düştü; bir üst kattaki kilitli kapıları açar."
             if at >= YR_MAX:
@@ -3006,7 +3067,7 @@ def yarik_sec(b, authorization):
         if room["lock"]:
             txt += (" Bu katın kapıları kilitli, ama anahtarın var." if room["n"] in st.get("keys", []) else " Bu katın kapıları kilitli! Anahtar bir önceki odada kaldı.")
         if st["st"] % 10 == 0:
-            txt += " Kapılardan birinin ardında bu bölgenin bossu bekliyor."
+            txt += " Bu katın kapılarının ardında bölgenin bossu bekliyor."
         if st["st"] >= YR_MAX:
             txt = "%s seçildi. Yarığın Kalbi'ne ulaştın: önünde tek bir kapı var." % o["ad"]
         st["ev"] = {"t": "pick", "txt": txt}
@@ -3251,7 +3312,7 @@ def arkadas_enerji(b, authorization):
 # 20. seviyede açılır. İki oyuncu da mağazadan Kardeşlik Muskası almış olmalıdır (kayıtta S.muska). Kardeşler aynı grup zindanında,
 # aynı dünya bossunda ya da aynı lonca raidinde birlikte savaştıkça kan bağı EXP'si kazanır; bağ (ve muska) en çok 30. seviyeye çıkar.
 # Bağ sunucuda tutulur: kv 'kardes:uid' = {p: kardeş id, t}, kv 'kbag:a_b' = {lv, exp, t}. Bağı bozan 7 gün yeni bağ kuramaz.
-KB_OPEN, KB_MAX, KB_BOZ_CD = 20, 30, 7 * 86400
+KB_OPEN, KB_MAX, KB_BOZ_CD = 40, 30, 7 * 86400   # kan kardeşliği 40. seviyede açılır (iki taraf için de)
 MUSKA_FIYAT, KANBAG_FIYAT = 1000, 500   # Elmas Mağazası › Kardeşlik (istemcideki fiyatlarla aynı)
 KB_EXP = {"zindan": 2, "wb": 1, "raid": 3}   # birlikte katılınan etkinlikler çok az bağ EXP'si verir; asıl EXP günlük ortak görevlerden gelir
 # Günlük ortak görevler: her gün (İstanbul) kardeş çiftine 5 görev; iki kardeşin yaptıkları toplanır. Görev bitince bağ EXP'si gelir.
@@ -3418,7 +3479,7 @@ def kardes_state(authorization):
 
 def kb_ready(x, who):
     if x["l"] < KB_OPEN:
-        raise HTTPException(409, "%s 20. seviyeye ulaşmamış" % who)
+        raise HTTPException(409, "%s %d. seviyeye ulaşmamış; Kan Kardeşliği %d. seviyede açılır" % (who, KB_OPEN, KB_OPEN))
     if x["kbg"] < 1:
         raise HTTPException(409, "%s Kan Bağı öğesine sahip değil (Mağaza › Kardeşlik)" % who)
     if kb_of(x["id"]):
@@ -3606,7 +3667,7 @@ KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", 
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
 GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
 YENI_KOSTUM = tuple(
-    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra", "olu", "iblis") for c in KOSTUMSUZ_SINIF
+    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra", "olu", "iblis", "aslan", "anka", "kaplan") for c in KOSTUMSUZ_SINIF
 ) + ("akinci_zeus", "fedai_zeus", "buyucu_zeus", "binici_zeus")
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
@@ -6207,9 +6268,7 @@ def giris_al(authorization):
         st = json.loads(cur["state"])
         idx = 0 if rec["n"] >= 30 else rec["n"]
         day_num = idx + 1
-        gold = GR_GOLD[idx]
-        st["gold"] = int(st.get("gold") or 0) + gold
-        parts = [{"k": "gold", "v": gold}]
+        parts = []   # giriş takviminde altın verilmez
         extra = GR_EXTRA[idx]
         if extra[0] == "gems":
             st["gems"] = int(st.get("gems") or 0) + extra[1]

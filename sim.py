@@ -119,7 +119,7 @@ SKILLS = [
     {"id": "yeniden_dogus", "cls": "mistik", "name": "Yeniden Doğuş", "lv": 80, "cd": 6, "color": "#a0fff0", "fx": "sx", "bs": 1, "heal": {"p": 0.14, "all": 1}, "sx": ["yeniden_dogus", "self", 0, 1.4, 1, 0.92, 1, "breath", None]},
     {"id": "golge_pencesi", "cls": "fedai", "name": "Gölge Pençesi", "lv": 44, "cd": 5, "color": "#b070ff", "fx": "sx", "mul": 1.0, "hits": 3, "crit": 12, "sx": ["golge_pencesi", "hit", 0, 1.25, 1, None, 0, "pop", None]},
     {"id": "kan_dansi", "cls": "fedai", "name": "Kan Dansı", "lv": 52, "cd": 5, "color": "#ff3a4a", "fx": "sx", "mul": 2.331, "dot": {"k": 0.26, "t": 3, "kind": "bleed"}, "ls": 0.25, "sx": ["kan_dansi", "hit", 0, 1.35, 1, None, 0, "spin", None]},
-    {"id": "zehir_yagmuru", "cls": "fedai", "name": "Gölge Klonu", "lv": 56, "cd": 8, "color": "#b48cff", "fx": "mnsummon", "mn": {"k": "klon", "n": "Gölge Klonu", "slot": "klon", "hp": 0.5, "atk": 0.45, "tf": 1.0, "dt": 1.0, "t": 5, "cl": 1}},   # eski Zehir Yağmuru: kimlik aynı (kitap seviyeleri korunur) · yerine kopyasını bırakıp düşmanın arkasına geçer
+    {"id": "zehir_yagmuru", "cls": "fedai", "name": "Gölge Klonu", "lv": 56, "cd": 8, "color": "#b48cff", "fx": "mnsummon", "mn": {"k": "klon", "n": "Gölge Klonu", "slot": "klon", "hp": 0.5, "atk": 0.45, "tf": 1.0, "dt": 1.0, "t": 99, "cl": 1}},   # eski Zehir Yağmuru: kimlik aynı (kitap seviyeleri korunur) · yerine kopyasını bırakıp düşmanın arkasına geçer
     {"id": "bogaz_kesen", "cls": "fedai", "name": "Boğaz Kesen", "lv": 60, "cd": 6, "color": "#ff5a5a", "fx": "sx", "mul": 3.45, "exe": 0.15, "sx": ["bogaz_kesen", "hit", 0, 1.3, 1, None, 0, "pop", None]},
     {"id": "golge_firtinasi", "cls": "fedai", "name": "Gölge Fırtınası", "lv": 68, "cd": 7, "color": "#9a5cff", "fx": "sx", "mul": 0.504, "hits": 5, "aoe": 1, "sx": ["golge_firtinasi", "aoe", 0, 1.5, 1, 0.9, 0, "rise", None]},
     {"id": "olumcul_hancer", "cls": "fedai", "name": "Ölümcül Hançer", "lv": 72, "cd": 6, "color": "#e0d0ff", "fx": "sx", "mul": 3.8, "crit": 25, "ign": 0.3, "sx": ["olumcul_hancer", "proj", 0, 1.25, 1, None, 0, "pop", "olumcul_hancer_ok"]},
@@ -602,6 +602,19 @@ def has_clone(u):
     return any(m.get("cl") and m["cur"] > 0 for m in u.get("mn", ()))
 
 
+def _self_dmg(u, d):
+    """Sahibine doğrudan gelen hasar (zamanla hasar, diken yansıması). Gölge Klonu sahadayken Suikastçı düşmanların
+    arkasında gizlidir: bu hasarı da klon üstlenir. Sahibine geçen hasarı döner."""
+    d = max(0, int(round(d or 0)))
+    if d and has_clone(u):
+        c = next(m for m in u["mn"] if m.get("cl") and m["cur"] > 0)
+        c["cur"] = max(0, c["cur"] - d)
+        u["mn"] = [m for m in u["mn"] if m["cur"] > 0]
+        return 0
+    u["cur"] = max(0, u["cur"] - d)
+    return d
+
+
 def choose_skill(u, allies, enemies, tgt):
     """Sıralı slotlar; bekleme süresi bitmiş ve koşulu uygun ilk yetenek (slot, tanım, seviye)."""
     if has_clone(u):  # Gölge Klonu sahadayken Suikastçı yetenek kullanamaz, düşmanın arkasından temel saldırı yapar
@@ -871,6 +884,8 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
              "atk": u["atk"] * M["atk"] * (1 + MN_LV * (lv - 1)) * (1 + min(100, u.get("sumP", 0) or 0) / 100), "t": M.get("t", 99), "fresh": 1, "cl": M.get("cl", 0)}
         u["_mid"] = m["id"]
         m["cur"] = m["hp"]
+        if m["cl"]:
+            u["dots"] = []
         keep = []
         for o in u["mn"]:
             if o["cur"] <= 0 or o["k"] == m["k"] or (m["slot"] == "bk" and o["slot"] == "bk"):
@@ -1265,7 +1280,7 @@ def duel(a, b, seed=None, max_turns=30, pre=None):
             if P["cur"] <= 0 or Q["cur"] <= 0:
                 continue
             for dt in list(P["dots"]):
-                P["cur"] = max(0, P["cur"] - dt["d"])
+                _self_dmg(P, dt["d"])
                 dt["left"] -= 1
             P["dots"] = [x for x in P["dots"] if x["left"] > 0]
             _exe(P)
@@ -1306,7 +1321,7 @@ def duel(a, b, seed=None, max_turns=30, pre=None):
                     P["sumT"] -= 1
             lost = before - Q["cur"]
             if lost > 0 and Q["thT"] > 0 and Q["th"] > 0:
-                P["cur"] = max(0, P["cur"] - round(lost * Q["th"]))
+                _self_dmg(P, round(lost * Q["th"]))
             pet_act(rng, P, Q, t)
             peri_act(rng, P, Q, t)
         if X["cur"] <= 0 or Y["cur"] <= 0:
@@ -1406,7 +1421,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                     if p["dots"]:
                         tick = sum(x["d"] for x in p["dots"])
                         kind = p["dots"][-1]["kind"]
-                        p["cur"] = max(0, p["cur"] - tick)
+                        tick = _self_dmg(p, tick)
                         for x in p["dots"]:
                             x["left"] -= 1
                         p["dots"] = [x for x in p["dots"] if x["left"] > 0]

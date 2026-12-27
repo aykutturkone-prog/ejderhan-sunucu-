@@ -874,16 +874,16 @@ DUYURULAR = [
             "• Her hafta yalnızca 1 koşu hakkın vardır.\n"
             "\n"
             "NASIL OYNANIR?\n"
-            "• Her katta önünde 3 kapı vardır: birinin ardında küçük bir güç, birinde ağır bir lanet, birinde bir düşman bekler. Hangisinin nerede olduğu tamamen gizlidir.\n"
-            "• Düşmanlar derine indikçe güçlenir; her 10. katta o bölgenin bossu seni bekler. Yarık kolay değildir!\n"
-            "• Canın bir kattan ötekine taşınır ve kendiliğinden dolmaz. Şifa çok nadirdir ve Yarıkta iksir kullanılamaz.\n"
+            "• Her katta önünde 3 kapı vardır ve her kapının ardında bir yaratık bekler. Yaratıklar 1. katta senin gücüne denk başlar.\n"
+            "• Yaratıklar her katta güçlenir; her 10. katta o bölgenin bossu seni bekler. Yarık kolay değildir!\n"
+            "• Canın bir kattan ötekine taşınır ve kendiliğinden dolmaz. Savaşta pet, peri ya da yeteneklerinle iyileşebilirsin; Yarıkta iksir kullanılamaz.\n"
             "• Her katı geçtiğinde iki kalıcı güçlendirmeden birini seçersin. Her biri bir yanını güçlendirirken başka bir yanını zayıflatır. Ne kazanıp ne kaybedeceğini iyi hesapla: en güçlü kahraman bile yanlış seçimlerle düşebilir.\n"
             "• Yerdeki iskeletler, sandıklar, testiler, sunaklar ve kristaller altın, elmas, anahtar ya da güç verebilir… ya da bir tuzak olabilir.\n"
-            "• Bazı katların kapıları kilitlidir. Anahtar bir önceki odada saklıdır: bir eşyanın içinde ya da bir kapının ardındaki yaratığın üzerinde. Geri dönüp onu bulman gerekir.\n"
+            "• Her 2-3 katta bir kapılar kilitlidir ve yalnızca Altın Anahtar onları açar. Anahtar bir alt kattadır: bir eşyanın içinde ya da bir kapının ardındaki yaratığın üzerinde. Geri dönüp onu bulman gerekir.\n"
             "• Koşuna Yarık kapanana kadar istediğin zaman kaldığın yerden devam edebilirsin. Bir savaşta yenilirsen koşun biter; o ana kadar kazandığın her şey senin kalır.\n"
             "\n"
             "ÖDÜLLER\n"
-            "• Düşman kapıları ve yerdeki eşyalar altın, tecrübe puanı ve elmas verir; güçlendirme taşı düşme ihtimali de vardır.\n"
+            "• Yaratıklar ve yerdeki eşyalar altın, tecrübe puanı ve elmas verir; güçlendirme taşı düşme ihtimali de vardır.\n"
             "• Her 10. kattaki bossu devirdiğinde ek elmas kazanır ve güçlendirme taşı bulma şansın artar.\n"
             "• 100. katı geçen kahraman seviyesine uygun 2 MİTİK ekipman kazanır!\n"
             "\n"
@@ -935,6 +935,33 @@ DUYURULAR = [
             "• Ejderhan artık yalnızca hesabınla oynanır; misafir girişi kaldırıldı."
             "\n"
             "Kızıl ışık yanıyor, yarık seni çağırıyor. Ne kadar derine inebileceksin?"
+        ),
+    },
+    {
+        "id": "2026-12-talent-battlepass",
+        "bots": False,   # ödülsüz bilgilendirme
+        "title": "Talent Ağacı ve Yenilenen Battlepass Sezonu!",
+        "body": (
+            "Kahramanların gücü artık yalnızca kılıçlarında değil, seçtikleri yolda saklı. Gökyüzünde altı renkli bir yıldız ağı belirdi; her biri farklı bir kaderin kapısını aralıyor.\n"
+            "\n"
+            "YENİ: TALENT AĞACI\n"
+            "• Karakter ekranında, Stat Puanı sekmesinin yanında yeni Talent sekmesi seni bekliyor.\n"
+            "• Her seviye atladığında 1 Talent Puanı kazanırsın. Şimdiye kadar ulaştığın seviyenin puanları da hemen hesabında!\n"
+            "• Ağaç merkezden çıkan altı yoldan oluşur: Savaş Yolu, Kale Yolu, Büyü & Astral, Gölge & Servet, Yaşam & Yoldaş ve Kan & Ateş.\n"
+            "• Normal düğümler 5 kademelidir; her kademe 1 puan ister ve bir özelliğini biraz daha güçlendirir.\n"
+            "• Yolların ortasında ve sonunda özel düğümler vardır: Büyük Odaklar ve Dev Taşlar. Açmak için 5 puan isterler ama çok daha güçlü pasif özellikler verirler.\n"
+            "• Bir düğümü açabilmek için ona bağlı bir düğümün açık olması gerekir. Yollar birbirine köprülerle bağlıdır; kendi yolunu kendin çiz!\n"
+            "• Ağaç çok büyüktür: 80. seviyeye ulaşan bir kahraman bile ağacın ancak beşte birini açabilir. Puanlarını nereye harcayacağını iyi seç.\n"
+            "• Fikrini değiştirirsen Mağaza › İksirler bölümündeki Talent Sıfırlama Parşömeni (1.000 elmas) tüm puanlarını iade eder.\n"
+            "\n"
+            "BATTLEPASS YENİLENDİ · ASLAN YÜREK SEZONU\n"
+            "• Battlepass penceresi baştan tasarlandı: sezon kartı, seviye çubuğu, Tümü / Büyük Ödüller / Elmas & Taşlar filtreleri ve tek dokunuşla Tüm Ödülleri Al.\n"
+            "• Aslan Yürek sezonu yeniden başladı: tüm kahramanlar 1. seviyeden başlıyor. Daha önce kazandığın kostümler sende kalır.\n"
+            "• Ücretsiz yolda sezon boyunca toplam 500 elmas, premium yolda toplam 2.000 elmas seni bekliyor.\n"
+            "• 10, 40 ve 90. seviyelerde ücretsiz yolda Güçlendirme Taşı III, premium yolda Güçlendirme Taşı V kazanırsın.\n"
+            "• 50. seviyede Efsanevi Sandık ve Sezon Şafağı giriş efekti, 100. seviyede Aslan Yürek kostümü ve Mitik Sandık!\n"
+            "\n"
+            "Yıldızlar yolunu gösteriyor, aslanlar seni bekliyor. Kendi efsaneni yaz!"
         ),
     },
 ]

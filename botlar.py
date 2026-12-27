@@ -749,6 +749,10 @@ def new_item(b, rng, slot=None, tier=None, rar=None):
     return it
 
 
+RAR_OLD = (0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0)
+RAR_NEW = (0.75, 1.0, 1.5, 3.5, 6.0, 10.2, 14.5)
+
+
 def make_eq(b, rng):
     L = int(b["lv"])
     t = tier_of(L)
@@ -849,6 +853,10 @@ def refresh_bot(uid, b, now, st=None):
                 efs[e["k"]] = efs.get(e["k"], 0) + e["v"]
         r = S.sim.ref_hero(L)
         g = b["gear"] * q_ * (1 + (pm - 1) * 0.35)
+        # Nadirlik güç çarpanı (oyuncularla aynı): Destansı ×3,5 · Efsanevi ×6 · Mitik ×10,2 · İlahi ×14,5 (eski ×2 / ×2,5 / ×3 / ×4).
+        # Temel kahraman değeri eski çarpanlarla ayarlı; ekipmanın gücü kahramanın ~%70'i sayılır.
+        _rm = [RAR_NEW[min(6, max(0, int(it.get("rar", 0) or 0)))] / RAR_OLD[min(6, max(0, int(it.get("rar", 0) or 0)))] for it in eq.values()]
+        g *= 1 + 0.7 * (sum(_rm) / max(1, len(_rm)) - 1)
         cls = b["c"]
         hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 1.1 if cls == "binici" else 0.9 if cls in ("buyucu", "fedai") else 1.0) * (1 + efs.get("hpP", 0) / 100)
         dmg_k = "mdmg" if cls in ("buyucu", "mistik", "ruhban") else "pdmg"
@@ -874,6 +882,11 @@ def refresh_bot(uid, b, now, st=None):
         atk *= 1 + _rb[0] / 100
         hp *= 1 + _rb[1] / 100
         df *= 1 + _rb[2] / 100
+        # Talent ağacı (gerçek oyuncudaki gibi seviye başına 1 puan): ortalama dağılımda puan başına ~%0,14 hasar, %0,14 can, %0,1 savunma
+        _tp = max(0, L)
+        atk *= 1 + _tp * 0.14 / 100
+        hp *= 1 + _tp * 0.14 / 100
+        df *= 1 + _tp * 0.10 / 100
         power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + block * 10 + (cd - 60) * 1.5 + ls * 20
         sets = {}
         for it in eq.values():
@@ -927,7 +940,8 @@ QUEST_BONUS = 50
 
 
 def exp_need(L):
-    return int(50 * L ** 1.6 + 50)
+    # oyuncularla aynı seviye eğrisi: 20-39 ×1,5 · 40-59 ×3,2 · 60+ ×6,2
+    return int((50 * L ** 1.6 + 50) * (1 if L < 20 else 1.5 if L < 40 else 3.2 if L < 60 else 6.2))
 
 
 def energy_tick(b, now):
@@ -1894,7 +1908,7 @@ def _or_safe_set(uid, on, now):
 def orman_try(uid, b, now):
     rng = random.Random()
     L = int(b["lv"])
-    if L < 5:
+    if L < getattr(S, "ORMAN_OPEN", 30):           # Karanlık Orman 30. seviyede açılır
         return
     T = b.get("orT", 0)
     if T <= now:
@@ -2502,6 +2516,8 @@ def maden_try(uid, b, now):
                         mats[k] = int(mats.get(k, 0)) + int(n)
                     store_state(uid, st, now)
             b["mdn"] = now + rng.uniform(15, 90)
+        return
+    if int(b.get("lv") or 1) < 20:         # Kristal Madeni 20. seviyede açılır
         return
     if b.get("vdg") or b.get("orT", 0) > now or now < b.get("mdn", 0):
         return
