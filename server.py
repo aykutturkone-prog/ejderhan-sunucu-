@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ejderhan: Üç Krallık — oyun sunucusu (hesap, bulut kayıt, sohbet, sıralama, arena)."""
-import hashlib, hmac, json, math, os, random, re, secrets, sqlite3, threading, time
+import datetime, hashlib, hmac, json, math, os, random, re, secrets, sqlite3, threading, time
 import sim
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -6330,6 +6330,366 @@ def giris_al(authorization):
     return {"ok": True, "state": st, "rev": rev, "n": new_n, "c": new_c, "got": {"day": day_num, "parts": parts}}
 
 
+
+# ======================= Yeraltı Tüneli =======================
+# 100 aşama (10 bölge × 10). Oyuncu ulaştığı son aşamanın bir sonrakine meydan okur; geçtiği en yüksek aşamayı savaşmadan
+# tarayarak (farm) Yeraltı Jetonu, az miktar altın ve tecrübe kazanır. Meydan okuma da tarama da dayanıklılık (enerji) ister.
+# Jetonlar sunucuda tutulur ve yalnızca Yeraltı Mağazası'nda harcanır. Yaratıklar oyuncunun savaş tarzını taklit eder,
+# güçleri ise sabit bir eğri izler (1. aşama yeni oyuncu, 100. aşama en güçlü kahramanlar).
+TN_MAX = 100
+TN_P0, TN_G, TN_BOSSK = 300.0, 1.05894, 1.15   # 100. kat (boss) = oyundaki en yüksek güç (~100.000)
+TN_EN_MAX, TN_EN_MS = 100, 180000       # istemcideki MAX_ENERGY / ENERGY_MS ile aynı
+# (ad, arka plan, [(sprite, ad, savaş tarzı) ×3], boss)
+TN_REG = [
+    ("Çürümüş Kanalizasyon", "tu_bg1", [("tu_asitsican", "Asit Sıçanı", "fedai"), ("tu_zehirbalcik", "Zehir Balçığı", "mistik"), ("tu_kanalsurungen", "Kanal Sürüngeni", "akinci")], ("tu_b_lagimana", "Lağım Anası", "muhafiz")),
+    ("Terk Edilmiş Maden Tüneli", "tu_bg2", [("tu_kristalbocek", "Kristal Böcek", "muhafiz"), ("tu_mutantmadenci", "Mutant Madenci", "binici"), ("tu_magarayarasa", "Mağara Yarasası", "fedai")], ("tu_b_kristaldev", "Kristal Dev", "muhafiz")),
+    ("Çürük Kök Tüneli", "tu_bg3", [("tu_sportasiyici", "Spor Taşıyıcı", "mistik"), ("tu_kokucube", "Kök Ucubesi", "muhafiz"), ("tu_sulukkurt", "Sülük Solucanı", "fedai")], ("tu_b_sporkralice", "Spor Kraliçesi", "buyucu")),
+    ("Kemik Tüneli", "tu_bg4", [("tu_kemikorumcek", "Kemik Örümceği", "fedai"), ("tu_mutantgul", "Mutant Gul", "akinci"), ("tu_kafataskume", "Kafatası Sürüsü", "ruhban")], ("tu_b_kemikkolos", "Kemik Kolosu", "muhafiz")),
+    ("Taşkın Su Kanalı", "tu_bg5", [("tu_bataklikkurbaga", "Bataklık Kurbağası", "mistik"), ("tu_dokunacyilan", "Dokunaçlı Yılanbalığı", "fedai"), ("tu_curuktimsah", "Çürük Timsah", "binici")], ("tu_b_golhidra", "Göl Hidrası", "buyucu")),
+    ("Kızıl Damar Tüneli", "tu_bg6", [("tu_kristalkurt", "Kristal Kurt", "akinci"), ("tu_kizilakrep", "Kızıl Akrep", "fedai"), ("tu_kristalbekci", "Kristal Bekçi", "muhafiz")], ("tu_b_kizilgolem", "Kızıl Çekirdek Golemi", "muhafiz")),
+    ("Magma Tüneli", "tu_bg7", [("tu_magmasalyangoz", "Magma Salyangozu", "muhafiz"), ("tu_lavtazi", "Lav Tazısı", "akinci"), ("tu_kulucube", "Kül Ucubesi", "buyucu")], ("tu_b_magmabehemot", "Magma Behemotu", "binici")),
+    ("Simyacı Tüneli", "tu_bg8", [("tu_simyaucube", "Simya Ucubesi", "mistik"), ("tu_dikislikimera", "Dikişli Kimera", "binici"), ("tu_siseruhu", "Şişe Ruhu", "buyucu")], ("tu_b_kimerasimyaci", "Kimera Simyacı", "ruhban")),
+    ("Gölge Tüneli", "tu_bg9", [("tu_bosluksurungen", "Boşluk Sürüngeni", "fedai"), ("tu_gozkume", "Göz Kümesi", "buyucu"), ("tu_golgesolucan", "Gölge Solucanı", "akinci")], ("tu_b_bosluk", "Boşluk Yiyicisi", "ruhban")),
+    ("Mutasyon Tüneli", "tu_bg10", [("tu_cokkollu", "Çok Kollu Ucube", "binici"), ("tu_etyigini", "Et Yığını Dev", "muhafiz"), ("tu_mutantejder", "Mutant Ejder Yavrusu", "buyucu")], ("tu_b_mutasyonana", "Mutasyonun Anası", "ruhban")),
+]
+# Görselleri henüz eklenmemiş olanlar için geçici yaratık ve arka planlar (görsel gelince TN_READY'e eklenir)
+TN_READY = {"tu_bg1", "tu_bg2", "tu_bg4", "tu_bg5", "tu_bg6", "tu_bg7", "tu_bg8", "tu_bg10",
+            "tu_asitsican", "tu_zehirbalcik", "tu_kanalsurungen", "tu_b_lagimana", "tu_kristalbocek", "tu_mutantmadenci", "tu_magarayarasa", "tu_b_kristaldev",
+            "tu_sportasiyici", "tu_kokucube", "tu_sulukkurt", "tu_b_sporkralice", "tu_kemikorumcek", "tu_mutantgul", "tu_kafataskume", "tu_b_kemikkolos",
+            "tu_kristalkurt", "tu_kizilakrep", "tu_kristalbekci", "tu_b_kizilgolem", "tu_magmasalyangoz", "tu_lavtazi", "tu_kulucube", "tu_b_magmabehemot",
+            "tu_simyaucube", "tu_dikislikimera", "tu_siseruhu", "tu_b_kimerasimyaci"}
+TN_PH_BG = ["yr_agiz", "yr_kristal", "yr_ruhkuyu", "yr_mahzen", "bataklik", "yr_kristal", "yr_lav", "yr_ocak", "yr_bosluk", "yr_cekirdek"]
+TN_PH_MOB = [["yr_imp", "kertenkele", "yr_akrep", "yr_b_bekci"], ["bocek", "golem", "yr_magaraiblis", "dagdevi"], ["yr_tentakul", "or_agac", "yr_semender", "yr_b_boslukana"],
+             ["yr_iskelet", "yr_gul", "yr_hayalet", "yr_b_kemikkral"], ["kertenkele", "hidra", "sahmaran", "or_sahmeran"], ["yr_cehennemit", "akrep", "yr_kemikgolem", "yr_b_lavtitan"],
+             ["yr_semender", "cehennemkurdu", "yr_lavruh", "yr_magma"], ["cin", "gulyabani", "yr_hayalet", "erlik"], ["yr_golgesuikast", "yr_goz", "yr_tentakul", "yr_b_boslukana"],
+             ["yr_bosluksovalye", "yr_kabus", "akejder", "yr_b_yarikkalbi"]]
+# Mağaza: kimlik → (ad, jeton, sınır, dönem 'd' günlük / 'w' haftalık, ödül(L))
+TN_SHOP = {
+    "exp":   ("Tecrübe Paketi", 30, 10, "d", lambda L: {"exp": exp_unit(L) * 15}),
+    "gold":  ("Altın Kesesi", 25, 10, "d", lambda L: {"gold": gold_unit(L) * 120}),
+    "gems":  ("Elmas ×25", 150, 5, "d", lambda L: {"gems": 25}),
+    "gt1":   ("Güçlendirme Taşı I", 40, 20, "d", lambda L: {"mats": {"gt1": 1}}),
+    "gt2":   ("Güçlendirme Taşı II", 120, 10, "d", lambda L: {"mats": {"gt2": 1}}),
+    "gt3":   ("Güçlendirme Taşı III", 350, 5, "d", lambda L: {"mats": {"gt3": 1}}),
+    "gt4":   ("Güçlendirme Taşı IV", 1000, 3, "w", lambda L: {"mats": {"gt4": 1}}),
+    "gt5":   ("Güçlendirme Taşı V", 3000, 1, "w", lambda L: {"mats": {"gt5": 1}}),
+    "mitik": ("Mitik Ekipman Sandığı", 4000, 1, "w", lambda L: {"items": [{"r": 5, "t": tier_of(L), "p": 0}]}),
+}
+TN_SHOP_ORDER = ["mitik", "gt5", "gt4", "gt3", "gt2", "gt1", "gems", "gold", "exp"]
+
+
+def tn_cost(n):
+    n = max(1, int(n))
+    return 1 if n <= 5 else 2 if n <= 15 else 3 if n <= 30 else 4 if n <= 50 else 5 if n <= 75 else 6
+
+
+def tn_jeton(n):
+    return 2 + round(max(1, int(n)) * 0.55)
+
+
+def tn_power(n):
+    return TN_P0 * TN_G ** (max(1, int(n)) - 1) * (TN_BOSSK if n % 10 == 0 else 1.0)
+
+
+def tn_reg(n):
+    return max(0, min(9, (max(1, int(n)) - 1) // 10))
+
+
+def tn_bg(n):
+    r = tn_reg(n)
+    k = TN_REG[r][1]
+    return "img/bt/%s.webp" % (k if k in TN_READY else TN_PH_BG[r])
+
+
+def tn_mob(n):
+    """Aşamanın yaratığı: (sprite yolu, ad, savaş tarzı)."""
+    r = tn_reg(n)
+    reg = TN_REG[r]
+    if n % 10 == 0:
+        k, ad, c = reg[3]
+        ph = TN_PH_MOB[r][3]
+    else:
+        i = (n - 1) % 3
+        k, ad, c = reg[2][i]
+        ph = TN_PH_MOB[r][i]
+    return "img/sp/e_%s.webp" % (k if k in TN_READY else ph), ad, c
+
+
+def tn_week(t=None):
+    y, w, _ = datetime.date.fromisoformat(ist_day(t)).isocalendar()
+    return "%d-W%02d" % (y, w)
+
+
+def tn_event(now=None):
+    """Yeraltı Tüneli etkinliği: Cumartesi 00:00 (TSİ) açılır, 3 gün açık kalır (Pazartesi 23:59'da kapanır).
+    Dönüş: (açık mı, etkinlik kimliği, bitiş, sonraki açılış) — zamanlar epoch saniye."""
+    now = time.time() if now is None else now
+    t = now + 3 * 3600
+    day0 = int(t // 86400) * 86400
+    wd = datetime.datetime.fromtimestamp(day0, datetime.timezone.utc).weekday()          # Pzt=0 … Cmt=5
+    start = day0 - ((wd - 5) % 7) * 86400                             # en son cumartesi 00:00 (TSİ)
+    is_open = t < start + 3 * 86400
+    eid = datetime.datetime.fromtimestamp(start, datetime.timezone.utc).strftime("%Y-%m-%d")
+    return is_open, eid, start + 3 * 86400 - 3 * 3600, start + 7 * 86400 - 3 * 3600
+
+
+def tn_state(uid):
+    st = kv_get("tunel:%d" % uid) or {}
+    if not isinstance(st, dict):
+        st = {}
+    # Etkinlik bitince ilerleme ve harcanmamış jetonlar silinir; yeni açılışta herkes 1. kattan başlar.
+    is_open, eid, _e, _n = tn_event()
+    want = eid if is_open else "kapali"
+    if st.get("ev") != want:
+        if st.get("m") or st.get("j") or st.get("ev"):
+            st["m"], st["j"], st["sp"] = 0, 0, []
+        st["ev"] = want
+        kv_set("tunel:%d" % uid, st)
+    st.setdefault("m", 0)
+    st.setdefault("j", 0)
+    st.setdefault("buy", {})
+    st.setdefault("sp", [])
+    return st
+
+
+def tn_energy(uid, st, now):
+    """Kayıttaki dayanıklılık (zamanla dolan) − son kayıttan sonra Tünel'de harcanan."""
+    r = q("SELECT state, updated FROM saves WHERE user_id = ?", (uid,), one=True)
+    if not r:
+        return 0
+    try:
+        s = json.loads(r["state"])
+    except Exception:
+        return 0
+    en = int(s.get("energy") or 0)
+    at = float(s.get("energyAt") or 0)
+    if en < TN_EN_MAX and at > 0:
+        en = min(TN_EN_MAX, en + int(max(0, now * 1000 - at) // TN_EN_MS))
+    upd = float(r["updated"] or 0)
+    st["sp"] = [x for x in st.get("sp", []) if isinstance(x, list) and len(x) == 2 and x[0] > upd and now - x[0] < 86400]
+    return max(0, en - sum(int(x[1]) for x in st["sp"]))
+
+
+def tn_spend(uid, st, cost, now):
+    have = tn_energy(uid, st, now)
+    if have < cost:
+        raise HTTPException(409, "Yetersiz dayanıklılık (%d gerekli, sende %d)" % (cost, have))
+    st["sp"].append([now, int(cost)])
+    return have - cost
+
+
+def tn_shop_pub(st, now):
+    d, w = ist_day(now), tn_week(now)
+    out = []
+    for k in TN_SHOP_ORDER:
+        ad, fiyat, lim, per, _f = TN_SHOP[k]
+        b = st["buy"].get(k) or ["", 0]
+        used = b[1] if b[0] == (d if per == "d" else w) else 0
+        out.append({"id": k, "ad": ad, "j": fiyat, "lim": lim, "per": per, "left": max(0, lim - used)})
+    return out
+
+
+def tn_pub(uid, st, now):
+    m = int(st["m"])
+    nx = min(TN_MAX, m + 1)
+    mob = tn_mob(nx)
+    ev = tn_event(now)
+    return {"open": ev[0], "end": ev[2], "nextOpen": ev[3] if not ev[0] else ev[3], "m": m, "max": TN_MAX, "j": int(st["j"]), "en": tn_energy(uid, st, now), "enMax": TN_EN_MAX,
+            "next": {"n": nx, "cost": tn_cost(nx), "boss": nx % 10 == 0, "reg": TN_REG[tn_reg(nx)][0], "mob": mob[1], "mi": mob[0], "bg": tn_bg(nx),
+                     "pw": round(tn_power(nx)), "w": tn_waves(nx), "c": [min(5, 2 + (nx - 1) // 20), min(5, 3 + (nx - 1) // 20)],
+                     "fr": nx % 5 == 0, "frTop": 5 if nx > 50 else 4} if m < TN_MAX else None,
+            "farm": {"n": m, "cost": tn_cost(m), "j": tn_jeton(m), "reg": TN_REG[tn_reg(m)][0], "bg": tn_bg(m)} if m > 0 else None,
+            "regs": [r[0] for r in TN_REG], "shop": tn_shop_pub(st, now), "now": now}
+
+
+def tn_farm_rew(L, n, x, rng):
+    rew = {"gold": round(gold_unit(L) * (3 + n * 0.08)) * x, "exp": round(exp_unit(L) * (1 + n * 0.03)) * x}
+    mats = {}
+    for _ in range(x):
+        mats = gt_roll(YR_GT, mats)
+    if mats:
+        rew["mats"] = mats
+    return rew
+
+
+def tunel(authorization):
+    u = auth(authorization)
+    now = time.time()
+    with LOCK:
+        st = tn_state(u["id"])
+        return tn_pub(u["id"], st, now)
+
+
+def tn_waves(n):
+    """Katın dalga (aşama) sayısı: 1–25. kat 2, 26–50. kat 3, 51–75. kat 4, 76–100. kat 5."""
+    return min(5, 2 + (max(1, int(n)) - 1) // 25)
+
+
+def tn_count(n, rng):
+    """Bir dalgadaki yaratık sayısı: 1. katta 2–3, derine indikçe artar, en çok 5."""
+    c = min(5, 2 + (max(1, int(n)) - 1) // 20)
+    return min(5, c + (1 if rng.random() < 0.5 else 0))
+
+
+def tn_key(n, i):
+    """Yaratık görsel anahtarı (img/sp/e_<anahtar>.webp) ve adı: i=0..2 mutant, 3 boss."""
+    r = tn_reg(n)
+    reg = TN_REG[r]
+    k, ad, _c = reg[3] if i == 3 else reg[2][i]
+    return (k if k in TN_READY else TN_PH_MOB[r][i]), ad
+
+
+TN_K = 1.0   # kalibrasyon: aynı güçteki kahraman ~%50 kazanır (tn_calib ile ayarlandı)
+TN_WK = {2: 2.71, 3: 3.53, 4: 4.48, 5: 5.36}   # sim.run ile ölçüldü (×0.85): önerilen güçteki oyuncu ~%70 kazanır
+
+
+def tn_stages(me, n, seed):
+    """Kat: 2–5 dalga, her dalgada 2–5 mutant. Düşmanların toplam gücü katın güç değerine (tn_power) göre ölçeklenir."""
+    rng = random.Random("tn:%s" % (seed,))
+    pw = float(me.get("p") or 0) or (float(me.get("hp", 0) or 0) * 0.22 + float(me.get("atk", 0) or 0) * 2.4 + float(me.get("def", 0) or 0) * 1.9)
+    s = tn_power(n) / max(50.0, pw)
+    W = tn_waves(n)
+    k = TN_K * TN_WK.get(W, 1.0) * s
+    L = int(me.get("l") or 1)
+    out = []
+    for w in range(W):
+        cnt = tn_count(n, rng)
+        last = w == W - 1
+        boss_floor = last and n % 10 == 0
+        lead_i = 3 if boss_floor else rng.randrange(3)
+        mob_i = rng.randrange(3)
+        lk, ln = tn_key(n, lead_i)
+        mk, mname = tn_key(n, mob_i)
+        lw = 2.2 if boss_floor else 1.0          # boss dalgasında liderin payı daha büyük
+        tot = lw + (cnt - 1)
+        hp = float(me.get("hp", 0) or 0) * k / W
+        atk = float(me.get("atk", 0) or 0) * k / W
+        df = float(me.get("def", 0) or 0) * min(1.0, 0.55 + 0.45 * s)
+        lead = {"key": lk, "name": ln, "lv": L, "hp": max(1, round(hp * lw / tot)), "atk": max(1, round(atk * lw / tot)), "def": round(df),
+                "crit": 10, "ab": ["ezme", "kukreme"] if boss_floor else []}
+        mob = {"key": mk, "name": mname, "hp": max(1, round(hp / tot)), "atk": max(1, round(atk / tot)), "def": round(df * 0.85)}
+        out.append({"kind": "boss" if boss_floor else "wave", "boss": lead, "mob": mob if cnt > 1 else None, "total": cnt - 1,
+                    "active": cnt - 1, "special_every": 3, "enrage": 20, "rocks": 0})
+    return out
+
+
+def tn_first_rew(L, n):
+    """Her 5 katta bir ilk temizleme ödülü: altın, tecrübe ve rastgele seviyede Güçlendirme Taşı (50. kattan sonra V'e kadar)."""
+    if n % 5:
+        return None
+    top = 5 if n > 50 else 4
+    t = R.randint(1, top)
+    return {"gold": round(gold_unit(L) * (20 + n * 0.8)), "exp": round(exp_unit(L) * (6 + n * 0.25)), "mats": {"gt%d" % t: 1}}
+
+
+def tunel_savas(b, authorization):
+    """Bir sonraki kata meydan okuma (dayanıklılık harcar). Kat 2–5 dalgadan oluşur; tüm dalgalar temizlenince kat açılır.
+    Her 5 katta bir ilk temizleme ödülü verilir."""
+    u = auth(authorization)
+    if not tn_event()[0]:
+        raise HTTPException(403, "Yeraltı Tüneli şu an kapalı. Her cumartesi açılır, 3 gün açık kalır.")
+    now = time.time()
+    me = yr_me(u)
+    with LOCK:
+        st = tn_state(u["id"])
+        m = int(st["m"])
+        again = bool((b or {}).get("tekrar"))
+        if again:
+            if m < 1:
+                raise HTTPException(409, "Önce 1. katı temizlemelisin")
+            n = m
+        else:
+            if m >= TN_MAX:
+                raise HTTPException(409, "Tünelin en derin noktasına ulaştın")
+            n = m + 1
+        tn_spend(u["id"], st, tn_cost(n), now)
+        st["sd"] = int(st.get("sd", 0)) + 1
+        kv_set("tunel:%d" % u["id"], st)
+    seed = (u["id"], n, st["sd"])
+    res = sim.run([sim.player_from_meta(me)], tn_stages(me, n, seed), stage_turns=30, seed=repr(seed), rest=0.1)
+    win = bool(res.get("win"))
+    res.update({"kind": "tn", "title": "Yeraltı Tüneli · %d. kat" % n, "bg": tn_bg(n)})
+    rew = None
+    with LOCK:
+        st = tn_state(u["id"])
+        L = max(1, min(80, int(me.get("l") or 1)))
+        if win and again and int(st["m"]) == n:
+            # ulaşılan son katta tekrar savaş: jeton + biraz altın / tecrübe, taş şansı
+            jt = tn_jeton(n)
+            st["j"] = int(st["j"]) + jt
+            rew = tn_farm_rew(L, n, 1, R)
+            grant_add(u["id"], rew)
+            rew = dict(rew, tj=jt)
+        elif win and not again and int(st["m"]) == n - 1:
+            st["m"] = n
+            rew = tn_first_rew(L, n)
+            if rew:
+                grant_add(u["id"], rew)
+        kv_set("tunel:%d" % u["id"], st)
+        out = tn_pub(u["id"], st, now)
+    out.update({"win": win, "rep": res, "n": n, "rew": rew, "cost": tn_cost(n), "again": again})
+    return out
+
+
+def tunel_tara(b, authorization):
+    """Tarama kaldırıldı: oyuncu ulaştığı son katta tekrar savaşır (/api/tunel/savas, tekrar=1)."""
+    u = auth(authorization)
+    raise HTTPException(410, "Tarama kaldırıldı. Ulaştığın son katta tekrar savaşabilirsin.")
+    if not tn_event()[0]:
+        raise HTTPException(403, "Yeraltı Tüneli şu an kapalı. Her cumartesi açılır, 3 gün açık kalır.")
+    now = time.time()
+    x = 5 if int((b or {}).get("x") or 1) >= 5 else 1
+    me = json.loads(u["meta"] or "{}")
+    L = max(1, min(80, int(me.get("l") or 1)))
+    with LOCK:
+        st = tn_state(u["id"])
+        n = int(st["m"])
+        if n < 1:
+            raise HTTPException(409, "Önce 1. aşamayı geçmelisin")
+        have = tn_energy(u["id"], st, now)
+        x = min(x, have // tn_cost(n)) if have >= tn_cost(n) else x
+        tn_spend(u["id"], st, tn_cost(n) * x, now)
+        jt = tn_jeton(n) * x
+        st["j"] = int(st["j"]) + jt
+        rew = tn_farm_rew(L, n, x, R)
+        grant_add(u["id"], rew)
+        kv_set("tunel:%d" % u["id"], st)
+        out = tn_pub(u["id"], st, now)
+    rew["tj"] = jt
+    out.update({"rew": rew, "x": x, "n": n, "cost": tn_cost(n) * x})
+    return out
+
+
+def tunel_al(b, authorization):
+    """Yeraltı Mağazası: jetonla ödül satın alma (günlük / haftalık sınırlı)."""
+    u = auth(authorization)
+    if not tn_event()[0]:
+        raise HTTPException(403, "Yeraltı Tüneli şu an kapalı. Her cumartesi açılır, 3 gün açık kalır.")
+    now = time.time()
+    k = str((b or {}).get("id") or "")
+    if k not in TN_SHOP:
+        raise HTTPException(404, "Ürün bulunamadı")
+    ad, fiyat, lim, per, f = TN_SHOP[k]
+    me = json.loads(u["meta"] or "{}")
+    L = max(1, min(80, int(me.get("l") or 1)))
+    with LOCK:
+        st = tn_state(u["id"])
+        key = ist_day(now) if per == "d" else tn_week(now)
+        bb = st["buy"].get(k) or ["", 0]
+        used = bb[1] if bb[0] == key else 0
+        if used >= lim:
+            raise HTTPException(409, "Bu ürünün %s sınırına ulaştın" % ("günlük" if per == "d" else "haftalık"))
+        if int(st["j"]) < fiyat:
+            raise HTTPException(409, "Yetersiz Yeraltı Jetonu")
+        st["j"] = int(st["j"]) - fiyat
+        st["buy"][k] = [key, used + 1]
+        rew = f(L)
+        grant_add(u["id"], rew)
+        kv_set("tunel:%d" % u["id"], st)
+        out = tn_pub(u["id"], st, now)
+    out.update({"rew": rew, "ad": ad})
+    return out
+
 ROUTES = {
     ("GET", "/api/admin/incele"): lambda b, a, qs: admin_incele(qs),
     ("GET", "/api/health"): lambda b, a, qs: health(),
@@ -6348,6 +6708,10 @@ ROUTES = {
     ("GET", "/api/kardes"): lambda b, a, qs: kardes_state(a),
     ("GET", "/api/durum"): lambda b, a, qs: durum(a),
     ("GET", "/api/goblin"): lambda b, a, qs: goblin(a),
+    ("GET", "/api/tunel"): lambda b, a, qs: tunel(a),
+    ("POST", "/api/tunel/savas"): lambda b, a, qs: tunel_savas(b or {}, a),
+    ("POST", "/api/tunel/tara"): lambda b, a, qs: tunel_tara(b or {}, a),
+    ("POST", "/api/tunel/al"): lambda b, a, qs: tunel_al(b or {}, a),
     ("GET", "/api/yarik"): lambda b, a, qs: yarik(a),
     ("POST", "/api/yarik/basla"): lambda b, a, qs: yarik_basla(b or {}, a),
     ("POST", "/api/yarik/kapi"): lambda b, a, qs: yarik_kapi(b or {}, a),
@@ -6452,7 +6816,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
