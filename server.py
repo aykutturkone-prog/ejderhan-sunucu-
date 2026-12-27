@@ -6367,7 +6367,7 @@ TN_PH_MOB = [["yr_imp", "kertenkele", "yr_akrep", "yr_b_bekci"], ["bocek", "gole
 TN_SHOP = {
     "exp":   ("Tecrübe Paketi", 30, 10, "d", lambda L: {"exp": exp_unit(L) * 15}),
     "gold":  ("Altın Kesesi", 25, 10, "d", lambda L: {"gold": gold_unit(L) * 120}),
-    "gems":  ("Elmas ×25", 150, 5, "d", lambda L: {"gems": 25}),
+    "gems":  ("Elmas ×100", 600, 8, "e", lambda L: {"gems": 100}),   # etkinlik boyunca toplam 8 kez
     "gt1":   ("Güçlendirme Taşı I", 40, 20, "d", lambda L: {"mats": {"gt1": 1}}),
     "gt2":   ("Güçlendirme Taşı II", 120, 10, "d", lambda L: {"mats": {"gt2": 1}}),
     "gt3":   ("Güçlendirme Taşı III", 350, 5, "d", lambda L: {"mats": {"gt3": 1}}),
@@ -6420,6 +6420,9 @@ def tn_week(t=None):
     return "%d-W%02d" % (y, w)
 
 
+TN_VER = 2   # artırılırsa tüm oyuncuların tünel ilerlemesi, jetonları ve alım hakları sıfırlanır
+
+
 def tn_event(now=None):
     """Yeraltı Tüneli etkinliği: Cumartesi 00:00 (TSİ) açılır, 3 gün açık kalır (Pazartesi 23:59'da kapanır).
     Dönüş: (açık mı, etkinlik kimliği, bitiş, sonraki açılış) — zamanlar epoch saniye."""
@@ -6438,6 +6441,9 @@ def tn_state(uid):
     if not isinstance(st, dict):
         st = {}
     # Etkinlik bitince ilerleme ve harcanmamış jetonlar silinir; yeni açılışta herkes 1. kattan başlar.
+    if st.get("v") != TN_VER:                 # yönetici sıfırlaması: tüm oyuncular baştan başlar
+        st = {"m": 0, "j": 0, "buy": {}, "sp": [], "v": TN_VER}
+        kv_set("tunel:%d" % uid, st)
     is_open, eid, _e, _n = tn_event()
     want = eid if is_open else "kapali"
     if st.get("ev") != want:
@@ -6484,7 +6490,7 @@ def tn_shop_pub(st, now):
     for k in TN_SHOP_ORDER:
         ad, fiyat, lim, per, _f = TN_SHOP[k]
         b = st["buy"].get(k) or ["", 0]
-        used = b[1] if b[0] == (d if per == "d" else w) else 0
+        used = b[1] if b[0] == (d if per == "d" else st.get("ev", "") if per == "e" else w) else 0
         out.append({"id": k, "ad": ad, "j": fiyat, "lim": lim, "per": per, "left": max(0, lim - used)})
     return out
 
@@ -6499,7 +6505,20 @@ def tn_pub(uid, st, now):
                      "pw": round(tn_power(nx)), "w": tn_waves(nx), "c": [min(5, 2 + (nx - 1) // 20), min(5, 3 + (nx - 1) // 20)],
                      "fr": nx % 5 == 0, "frTop": 5 if nx > 50 else 4} if m < TN_MAX else None,
             "farm": {"n": m, "cost": tn_cost(m), "j": tn_jeton(m), "reg": TN_REG[tn_reg(m)][0], "bg": tn_bg(m)} if m > 0 else None,
-            "regs": [r[0] for r in TN_REG], "shop": tn_shop_pub(st, now), "now": now}
+            "regs": [r[0] for r in TN_REG], "shop": tn_shop_pub(st, now), "now": now, "fl": tn_fl()}
+
+
+def tn_fl_info():
+    """Her katın sabit bilgisi (istemcide kat seçimi için): [yaratık adı, görsel, enerji, aşama, [min,max yaratık], jeton, boss]."""
+    out = []
+    for n in range(1, TN_MAX + 1):
+        mob = tn_mob(n)
+        # [7] arka plan, [8] satırda gösterilecek iki yaratık görseli (sürü + lider/boss)
+        k1 = tn_key(n, (n - 1) % 3)[0]
+        k2 = tn_key(n, 3 if n % 10 == 0 else n % 3)[0]
+        out.append([mob[1], mob[0], tn_cost(n), tn_waves(n), [min(5, 2 + (n - 1) // 20), min(5, 3 + (n - 1) // 20)], tn_jeton(n), 1 if n % 10 == 0 else 0,
+                    tn_bg(n), ["img/sp/e_%s.webp" % k1, "img/sp/e_%s.webp" % k2]])
+    return out
 
 
 def tn_farm_rew(L, n, x, rng):
@@ -6512,12 +6531,43 @@ def tn_farm_rew(L, n, x, rng):
     return rew
 
 
+TN_FL = None
+
+
+def tn_fl():
+    global TN_FL
+    if TN_FL is None:
+        TN_FL = tn_fl_info()
+    return TN_FL
+
+
+def tn_rec_key():
+    return "tunel_rec:%s:v%d" % (tn_event()[1], TN_VER)
+
+
+def tn_rec_add(n, name, turns):
+    """Kat rekorları (etkinlik başına): kaç oyuncu temizledi, en az turda temizleyen."""
+    k = tn_rec_key()
+    rec = kv_get(k) or {}
+    r = rec.get(str(n)) or [0, "", 0]
+    r[0] = int(r[0]) + 1
+    if turns > 0 and (not r[2] or turns < r[2]):
+        r[1], r[2] = name, int(turns)
+    rec[str(n)] = r
+    kv_set(k, rec)
+
+
 def tunel(authorization):
     u = auth(authorization)
     now = time.time()
+    me = json.loads(u["meta"] or "{}")
+    L = max(1, min(80, int(me.get("l") or 1)))
     with LOCK:
         st = tn_state(u["id"])
-        return tn_pub(u["id"], st, now)
+        out = tn_pub(u["id"], st, now)
+        out["rec"] = kv_get(tn_rec_key()) or {}
+    out["gu"], out["eu"] = gold_unit(L), exp_unit(L)
+    return out
 
 
 def tn_waves(n):
@@ -6594,14 +6644,18 @@ def tunel_savas(b, authorization):
         st = tn_state(u["id"])
         m = int(st["m"])
         again = bool((b or {}).get("tekrar"))
-        if again:
+        want = int((b or {}).get("n") or 0)
+        if want and 1 <= want <= m:
+            again, n = True, want            # geçilmiş herhangi bir katı tekrar oyna (farm)
+        elif again:
             if m < 1:
                 raise HTTPException(409, "Önce 1. katı temizlemelisin")
             n = m
         else:
             if m >= TN_MAX:
-                raise HTTPException(409, "Tünelin en derin noktasına ulaştın")
-            n = m + 1
+                again, n = True, TN_MAX
+            else:
+                n = m + 1
         tn_spend(u["id"], st, tn_cost(n), now)
         st["sd"] = int(st.get("sd", 0)) + 1
         kv_set("tunel:%d" % u["id"], st)
@@ -6613,7 +6667,7 @@ def tunel_savas(b, authorization):
     with LOCK:
         st = tn_state(u["id"])
         L = max(1, min(80, int(me.get("l") or 1)))
-        if win and again and int(st["m"]) == n:
+        if win and again and 1 <= n <= int(st["m"]):
             # ulaşılan son katta tekrar savaş: jeton + biraz altın / tecrübe, taş şansı
             jt = tn_jeton(n)
             st["j"] = int(st["j"]) + jt
@@ -6622,12 +6676,30 @@ def tunel_savas(b, authorization):
             rew = dict(rew, tj=jt)
         elif win and not again and int(st["m"]) == n - 1:
             st["m"] = n
-            rew = tn_first_rew(L, n)
-            if rew:
-                grant_add(u["id"], rew)
+            try:
+                tn_rec_add(n, u["username"], len(res.get("turns") or []))
+            except Exception:
+                pass
+            jt = tn_jeton(n)
+            st["j"] = int(st["j"]) + jt
+            rew = tn_farm_rew(L, n, 1, R)             # her kazanımda: jeton + az altın / tecrübe
+            fr = tn_first_rew(L, n)                   # her 5 katta bir ilk temizleme ödülü
+            if fr:
+                rew["gold"] = rew.get("gold", 0) + fr["gold"]
+                rew["exp"] = rew.get("exp", 0) + fr["exp"]
+                mm = dict(rew.get("mats") or {})
+                for k, v in fr["mats"].items():
+                    mm[k] = mm.get(k, 0) + v
+                rew["mats"] = mm
+            grant_add(u["id"], rew)
+            rew = dict(rew, tj=jt)
         kv_set("tunel:%d" % u["id"], st)
         out = tn_pub(u["id"], st, now)
     out.update({"win": win, "rep": res, "n": n, "rew": rew, "cost": tn_cost(n), "again": again})
+    with LOCK:
+        out["rec"] = kv_get(tn_rec_key()) or {}
+    L2 = max(1, min(80, int(me.get("l") or 1)))
+    out["gu"], out["eu"] = gold_unit(L2), exp_unit(L2)
     return out
 
 
@@ -6674,11 +6746,11 @@ def tunel_al(b, authorization):
     L = max(1, min(80, int(me.get("l") or 1)))
     with LOCK:
         st = tn_state(u["id"])
-        key = ist_day(now) if per == "d" else tn_week(now)
+        key = ist_day(now) if per == "d" else st.get("ev", "") if per == "e" else tn_week(now)
         bb = st["buy"].get(k) or ["", 0]
         used = bb[1] if bb[0] == key else 0
         if used >= lim:
-            raise HTTPException(409, "Bu ürünün %s sınırına ulaştın" % ("günlük" if per == "d" else "haftalık"))
+            raise HTTPException(409, "Bu ürünün %s sınırına ulaştın" % ("günlük" if per == "d" else "etkinlik" if per == "e" else "haftalık"))
         if int(st["j"]) < fiyat:
             raise HTTPException(409, "Yetersiz Yeraltı Jetonu")
         st["j"] = int(st["j"]) - fiyat
