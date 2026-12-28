@@ -29,14 +29,14 @@ SKILLS = [
     {"id": "kartal_gozu", "cls": "akinci", "name": "Kartal Gözü", "lv": 28, "cd": 6, "color": "#ffd24a", "fx": "eagle", "buff": {"atk": 0.16, "crit": 16, "t": 4}},
     {"id": "delici_ok", "cls": "akinci", "name": "Delici Ok", "lv": 36, "cd": 5, "color": "#9fd0ff", "fx": "pierce", "mul": 3.15, "ign": 0.5, "brk": 1},
     {"id": "gok_firtinasi", "cls": "akinci", "name": "Gök Fırtınası", "lv": 40, "cd": 7, "color": "#b9d8ff", "fx": "skystorm", "mul": 1.0, "hits": 4, "aoe": 1},
-    {"id": "ates_topu", "cls": "buyucu", "name": "Ateş Topu", "lv": 1, "cd": 3, "color": "#ff6a2a", "fx": "fireball", "mul": 2.5, "ign": 0.35},
+    {"id": "ates_topu", "cls": "buyucu", "name": "Ateş Topu", "lv": 1, "cd": 3, "color": "#ff6a2a", "fx": "fireball", "mul": 2.5, "ign": 0.262},
     {"id": "buz_yagmuru", "cls": "buyucu", "name": "Buz Yağmuru", "lv": 8, "cd": 5, "color": "#8fd8ff", "fx": "icerain", "mul": 0.74, "hits": 3, "aoe": 1, "stun": 1},
-    {"id": "yildirim", "cls": "buyucu", "name": "Zincir Yıldırım", "lv": 12, "cd": 4, "color": "#cfe2ff", "fx": "chain", "mul": 1.85, "ign": 0.32, "aoe": 1},
-    {"id": "meteor", "cls": "buyucu", "name": "Meteor", "lv": 20, "cd": 5, "color": "#ff5a1a", "fx": "meteor", "mul": 2.65, "ign": 0.25, "splash": 0.5, "dot": {"k": 0.17, "t": 3, "kind": "burn"}},
+    {"id": "yildirim", "cls": "buyucu", "name": "Zincir Yıldırım", "lv": 12, "cd": 4, "color": "#cfe2ff", "fx": "chain", "mul": 1.85, "ign": 0.24, "aoe": 1},
+    {"id": "meteor", "cls": "buyucu", "name": "Meteor", "lv": 20, "cd": 5, "color": "#ff5a1a", "fx": "meteor", "mul": 2.65, "ign": 0.188, "splash": 0.5, "dot": {"k": 0.17, "t": 3, "kind": "burn"}},
     {"id": "alev_halkasi", "cls": "buyucu", "name": "Alev Halkası", "lv": 24, "cd": 5, "color": "#ff9a3a", "fx": "firering", "mul": 0.78, "aoe": 1, "dot": {"k": 0.22, "t": 4, "kind": "burn"}},
     {"id": "buyu_kalkani", "cls": "buyucu", "name": "Büyü Kalkanı", "lv": 28, "cd": 6, "color": "#b89cff", "fx": "manashield", "shield": {"p": 0.24, "t": 3}, "buff": {"atk": 0.16, "t": 4}},
     {"id": "zaman_durdur", "cls": "buyucu", "name": "Zaman Durdur", "lv": 36, "cd": 6, "color": "#d8c4ff", "fx": "timestop", "mul": 1.65, "stun": 2},
-    {"id": "kiyamet", "cls": "buyucu", "name": "Kıyamet", "lv": 40, "cd": 8, "color": "#ff3a6a", "fx": "doom", "mul": 3.45, "ign": 0.38, "splash": 0.4, "drp": 1.0, "hb": {"p": 0.6, "t": 3}},
+    {"id": "kiyamet", "cls": "buyucu", "name": "Kıyamet", "lv": 40, "cd": 8, "color": "#ff3a6a", "fx": "doom", "mul": 3.45, "ign": 0.285, "splash": 0.4, "drp": 1.0, "hb": {"p": 0.6, "t": 3}},
     {"id": "ruh_sifasi", "cls": "mistik", "name": "Kutsal Şifa", "lv": 1, "cd": 4, "color": "#ffe9a0", "fx": "spiritheal", "mul": 1.4, "heal": {"p": 0.14}},
     {"id": "sifa_ruzgari", "cls": "mistik", "name": "Işık Rüzgârı", "lv": 8, "cd": 5, "color": "#fff2b8", "fx": "healwind", "heal": {"p": 0.14, "all": 1}},
     {"id": "ruh_oku", "cls": "mistik", "name": "Işık Oku", "lv": 12, "cd": 3, "color": "#ffd24a", "fx": "spiritbolt", "mul": 2.05, "ign": 0.15, "ls": 0.15},
@@ -93,7 +93,7 @@ SKILLS = [
     {"id": "doga_kalkani", "cls": "akinci", "name": "Doğa Kalkanı", "lv": 48, "cd": 7, "color": "#8aff9a", "fx": "sx", "bs": 1, "shield": {"p": 0.16, "t": 3}, "sx": ["doga_kalkani", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "dikenli_sarmasik", "cls": "akinci", "name": "Dikenli Sarmaşık", "lv": 64, "cd": 7, "color": "#7acf5a", "fx": "sx", "bs": 1, "thorns": {"p": 0.12, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["dikenli_sarmasik", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "orman_sifasi", "cls": "akinci", "name": "Orman Şifası", "lv": 80, "cd": 6, "color": "#9affb0", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["orman_sifasi", "self", 0, 1.25, 1, 0.86, 0, "breath", None]},
-    {"id": "kristal_mizrak", "cls": "buyucu", "name": "Kristal Mızrak", "lv": 44, "cd": 5, "color": "#8fe0ff", "fx": "sx", "mul": 2.7, "ign": 0.3, "stun": 1, "sx": ["kristal_mizrak", "proj", 0, 1.25, 1, 0.8, 0, "pop", "kristal_mizrak_ok"]},
+    {"id": "kristal_mizrak", "cls": "buyucu", "name": "Kristal Mızrak", "lv": 44, "cd": 5, "color": "#8fe0ff", "fx": "sx", "mul": 2.7, "ign": 0.225, "stun": 1, "sx": ["kristal_mizrak", "proj", 0, 1.25, 1, 0.8, 0, "pop", "kristal_mizrak_ok"]},
     {"id": "alev_seli", "cls": "buyucu", "name": "Alev Seli", "lv": 52, "cd": 6, "color": "#ff6a2a", "fx": "sx", "mul": 0.904, "hits": 2, "aoe": 1, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["alev_seli", "aoe", 0, 1.6, 1, 0.76, 0, "rise", None]},
     {"id": "yildirim_firtinasi", "cls": "buyucu", "name": "Tipi", "lv": 56, "cd": 6, "color": "#cfefff", "fx": "sx", "mul": 1.1, "hits": 2, "aoe": 1, "stun": 1, "sx": ["yildirim_firtinasi", "aoe", 0, 1.6, 6, 0.95, 0, None, None]},   # eski Yıldırım Fırtınası: kimlik aynı kaldı (kitapla alınan seviyeler korunur)
     {"id": "ruh_yakan", "cls": "buyucu", "name": "Ruh Yakan", "lv": 60, "cd": 5, "color": "#c890ff", "fx": "sx", "mul": 3.174, "ls": 0.25, "sx": ["ruh_yakan", "proj", 0, 1.2, 1, None, 0, "pop", "ruh_yakan_ok"]},
@@ -590,7 +590,19 @@ def _has_dot(e, kind):
     return any(x["kind"] == kind and x["left"] > 1 for x in e["dots"])
 
 
-def _add_dot(e, dmg, t, kind):
+DOT_DEF = 0.5   # zamanla hasar (zehir/kanama/yanma) hedefin savunmasının %50'si kadar etkisiyle azalır
+
+
+def dot_mit(e, dmg):
+    """Zamanla hasar eskiden savunmayı tamamen yok sayıyordu (yüksek seviyede vuruşlardan ~5 kat verimli). Artık
+    savunma yumuşatılmış oranda etki eder: düşük savunmalı yaratıklarda fark azdır, oyuncular arasında denge sağlanır."""
+    df = max(0.0, float(e.get("def", 0) or 0))
+    return max(1, int(round(dmg * 200.0 / (200.0 + df * DOT_DEF))))
+
+
+def _add_dot(e, dmg, t, kind, raw=False):
+    if not raw:
+        dmg = dot_mit(e, dmg)
     for x in e["dots"]:
         if x["kind"] == kind:
             x["d"], x["left"] = max(x["d"], dmg), t
@@ -1244,7 +1256,7 @@ def peri_act(rng, A, B, t):
             B["cur"] = max(0, B["cur"] - d)
             dealt += d
     if v["dot"] and B["cur"] > 0:
-        B["dots"].append({"d": round(A["atk"] * v["dot"][1]), "left": v["dot"][2], "kind": v["dot"][0]})
+        B["dots"].append({"d": dot_mit(B, round(A["atk"] * v["dot"][1])), "left": v["dot"][2], "kind": v["dot"][0]})
     if v["k"] == "drain" and dealt:
         A["cur"] = min(A["hp"], A["cur"] + round(dealt * 0.5))
     if v["h"]:
@@ -1586,12 +1598,12 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                             x = [strike(j, 0.8, B) for j in al]
                             for j in al:
                                 if P[j]["alive"]:
-                                    _add_dot(P[j], max(1, round(B["atk"] * 0.12 * mult)), 2, "burn")
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.12 * mult)), 2, "burn", raw=True)
                         elif k == "zehir":
                             x = [strike(j, 0.6, B) for j in al]
                             for j in al:
                                 if P[j]["alive"]:
-                                    _add_dot(P[j], max(1, round(B["atk"] * 0.14 * mult)), 3, "poison")
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.14 * mult)), 3, "poison", raw=True)
                         elif k == "sarsinti":
                             x = [strike(j, 0.6, B, True) for j in al]
                         elif k == "ezme":
@@ -1600,7 +1612,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                             j = rng.choice(al)
                             x = [strike(j, 2.0, B)]
                             if P[j]["alive"]:
-                                _add_dot(P[j], max(1, round(B["atk"] * 0.25 * mult)), 3, "burn")
+                                _add_dot(P[j], max(1, round(B["atk"] * 0.25 * mult)), 3, "burn", raw=True)
                         elif k == "buz":
                             tg = rng.sample(al, min(len(al), 2 if len(al) >= 3 else 1))
                             x = [strike(j, 1.25, B) for j in tg]
@@ -1625,7 +1637,7 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                             x = [strike(j, 0.3, B, True) for j in al]
                             for j in al:
                                 if P[j]["alive"]:
-                                    _add_dot(P[j], max(1, round(B["atk"] * 0.2 * mult)), 4, "curse")
+                                    _add_dot(P[j], max(1, round(B["atk"] * 0.2 * mult)), 4, "curse", raw=True)
                         elif k == "kukreme":
                             for j in al:
                                 P[j]["sh"] = P[j]["shT"] = 0

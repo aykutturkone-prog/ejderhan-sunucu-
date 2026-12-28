@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS saves (user_id INTEGER PRIMARY KEY, state TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0, updated REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS sess_rev (token TEXT PRIMARY KEY, ts REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS google_link (sub TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, email TEXT, ts REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ch TEXT NOT NULL, user TEXT NOT NULL,
   kingdom TEXT, text TEXT NOT NULL, sys INTEGER NOT NULL DEFAULT 0, ts REAL NOT NULL
@@ -131,7 +133,17 @@ def q(sql, args=(), one=False, commit=False):
 def auth(authorization: str | None):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Oturum gerekli")
-    row = q("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?", (authorization[7:],), one=True)
+    tok = authorization[7:]
+    row = q("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?", (tok,), one=True)
+    if not row:
+        # Sunucu yeniden başlarken yedekten açıldıysa son dakikalarda açılan oturumlar kaybolmuş olabilir:
+        # imzalı oturum anahtarı doğrulanırsa oturum sessizce geri kurulur (oyuncu oyundan atılmaz).
+        uid = sess_uid(tok)
+        if uid and not q("SELECT 1 FROM sess_rev WHERE token = ?", (tok,), one=True):
+            row = q("SELECT * FROM users WHERE id = ?", (uid,), one=True)
+            if row:
+                q("INSERT OR IGNORE INTO sessions (token, user_id, created) VALUES (?, ?, ?)", (tok, uid, time.time()), commit=True)
+                print("[oturum] %s: kayıp oturum imzadan geri kuruldu" % row["username"], flush=True)
     if not row:
         raise HTTPException(401, "Oturum süresi doldu, tekrar giriş yap")
     bl = sanc_left(row["id"], "ban")
@@ -141,8 +153,33 @@ def auth(authorization: str | None):
     return row
 
 
+def _sess_key():
+    k = os.environ.get("ADMIN_KEY") or os.environ.get("GH_TOKEN") or ""
+    return hmac.new(k.encode(), b"ejderhan-oturum-v1", hashlib.sha256).digest() if k else None
+
+
+_SESS_KEY = _sess_key()
+
+
+def sess_uid(tok):
+    """İmzalı oturum anahtarı 'e1.<uid>.<zaman>.<rastgele>.<imza>' ise kullanıcı kimliğini verir (en çok 180 gün)."""
+    if not _SESS_KEY or not isinstance(tok, str) or not tok.startswith("e1."):
+        return 0
+    p = tok.split(".")
+    if len(p) != 5 or not p[1].isdigit() or not p[2].isdigit():
+        return 0
+    sig = hmac.new(_SESS_KEY, ".".join(p[:4]).encode(), hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(sig, p[4]) or time.time() - int(p[2]) > 180 * 86400:
+        return 0
+    return int(p[1])
+
+
 def new_session(uid: int) -> str:
-    tok = secrets.token_urlsafe(32)
+    if _SESS_KEY:
+        body = "e1.%d.%d.%s" % (uid, int(time.time()), secrets.token_urlsafe(18).replace(".", "_"))
+        tok = body + "." + hmac.new(_SESS_KEY, body.encode(), hashlib.sha256).hexdigest()[:32]
+    else:
+        tok = secrets.token_urlsafe(32)
     q("INSERT INTO sessions (token, user_id, created) VALUES (?, ?, ?)", (tok, uid, time.time()), commit=True)
     return tok
 
@@ -153,7 +190,7 @@ def health():
     st = dict(botlar.STAT)
     st["son_tur_once_sn"] = round(time.time() - st["son_tur"]) if st["son_tur"] else None
     st["cevrimici_liste"] = len(online_list())
-    return {"ok": True, "t": time.time(), "yedek": yedek.status(), "bot": st}
+    return {"ok": True, "t": time.time(), "yedek": yedek.status(), "bot": st, "google": google_on()}
 
 
 FAILS = {}
@@ -648,6 +685,167 @@ def take(uid, gold=0, item=None, mat=None, n=0, no_stone=False):
     return found
 
 
+# ===================== Google ile giriş =====================
+# Render ortam değişkenleri: GOOGLE_CLIENT_ID ve GOOGLE_CLIENT_SECRET (Google Cloud > OAuth istemcisi, "Web uygulaması").
+# Yönlendirme adresi: <sunucu adresi>/api/google/donus . Oyun itch.io çerçevesinde çalıştığı için giriş ayrı bir
+# pencerede yapılır; oyun sonucu /api/google/sonuc ile tek kullanımlık bir anahtarla (n) alır.
+class RawResp:
+    def __init__(self, code, ctype, body, headers=None):
+        self.code, self.ctype, self.body, self.headers = code, ctype, body, headers
+
+
+G_PEND = {}   # n -> {"t": zaman, "st": "bekle|tamam|isim|hata", ...}
+G_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def google_on():
+    return bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"))
+
+
+def _g_base():
+    return (os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("PUBLIC_URL") or "http://localhost:8000").rstrip("/")
+
+
+def _g_clean():
+    now = time.time()
+    for k in [k for k, v in G_PEND.items() if now - v["t"] > 900]:
+        G_PEND.pop(k, None)
+
+
+def _g_page(title, msg, ok=True):
+    col = "#7ee08a" if ok else "#ff7a6e"
+    html = ("<!doctype html><html lang=tr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<title>Ejderhan · Google ile giriş</title></head><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+            "background:#0b090c;color:#e8dcc8;font:16px/1.5 system-ui,sans-serif;text-align:center'><div style='max-width:360px;padding:28px'>"
+            "<div style='font:700 26px Georgia,serif;color:#ffcf7a;letter-spacing:3px'>EJDERHAN</div>"
+            "<h2 style='color:%s;margin:18px 0 8px'>%s</h2><p style='opacity:.85'>%s</p>"
+            "<p style='opacity:.6;font-size:13px'>Bu pencere birazdan kendiliğinden kapanır. Kapanmazsa kapatıp oyuna dönebilirsin.</p></div>"
+            "<script>setTimeout(function(){try{window.close()}catch(e){}},%d)</script></body></html>") % (col, title, msg, 1800 if ok else 6000)
+    return RawResp(200, "text/html; charset=utf-8", html)
+
+
+def google_basla(qs):
+    _g_clean()
+    n = (qs.get("n") or [""])[0]
+    if not google_on():
+        return _g_page("Google girişi kapalı", "Sunucuda Google girişi henüz ayarlanmadı.", False)
+    if not G_RE.match(n):
+        return _g_page("Geçersiz istek", "Oyundan tekrar dene.", False)
+    if len(G_PEND) > 5000:
+        return _g_page("Yoğunluk", "Biraz sonra tekrar dene.", False)
+    G_PEND[n] = {"t": time.time(), "st": "bekle", **({"bag": 1} if (qs.get("bag") or [""])[0] == "1" else {})}
+    from urllib.parse import urlencode
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+        "client_id": os.environ["GOOGLE_CLIENT_ID"], "redirect_uri": _g_base() + "/api/google/donus",
+        "response_type": "code", "scope": "openid email profile", "state": n, "prompt": "select_account"})
+    return RawResp(302, "text/plain; charset=utf-8", "", {"Location": url})
+
+
+def _g_exchange(code):
+    """Yetki kodunu Google'dan kimlik bilgisine çevirir. Yanıt doğrudan Google'dan (TLS) geldiği için kimlik jetonu güvenilirdir."""
+    import urllib.request, urllib.parse, base64
+    data = urllib.parse.urlencode({"code": code, "client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+                                   "redirect_uri": _g_base() + "/api/google/donus", "grant_type": "authorization_code"}).encode()
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    j = json.loads(urllib.request.urlopen(req, timeout=15).read())
+    p = j["id_token"].split(".")[1]
+    info = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+    if info.get("aud") != os.environ["GOOGLE_CLIENT_ID"] or info.get("iss") not in ("https://accounts.google.com", "accounts.google.com"):
+        raise ValueError("aud/iss")
+    if float(info.get("exp") or 0) < time.time() - 60:
+        raise ValueError("exp")
+    return str(info["sub"]), str(info.get("email") or "")[:120]
+
+
+def google_donus(qs):
+    n = (qs.get("state") or [""])[0]
+    p = G_PEND.get(n)
+    if not p or p["st"] != "bekle":
+        return _g_page("Süre doldu", "Giriş isteğinin süresi doldu. Oyundan tekrar dene.", False)
+    if qs.get("error") or not qs.get("code"):
+        p.update(st="hata", msg="Google girişi iptal edildi")
+        return _g_page("Giriş iptal edildi", "Oyuna dönüp tekrar deneyebilirsin.", False)
+    try:
+        sub, email = _g_exchange(qs["code"][0])
+    except Exception as e:  # noqa
+        print("[google] doğrulama hatası:", repr(e)[:200], flush=True)
+        p.update(st="hata", msg="Google doğrulaması başarısız oldu")
+        return _g_page("Doğrulama başarısız", "Oyuna dönüp tekrar dene.", False)
+    p.update(st="google", sub=sub, email=email, t=time.time())
+    return _g_page("Giriş başarılı", "Oyuna dönebilirsin, hesabın açılıyor…")
+
+
+def google_sonuc(qs):
+    """Oyun bekleme sırasında bunu yoklar. Google hesabı bağlıysa oturum açılır; değilse isim seçmesi istenir."""
+    n = (qs.get("n") or [""])[0]
+    p = G_PEND.get(n)
+    if not p:
+        return {"st": "yok"}
+    if p["st"] in ("bekle",):
+        return {"st": "bekle"}
+    if p["st"] == "hata":
+        G_PEND.pop(n, None)
+        return {"st": "hata", "msg": p.get("msg") or "Google girişi başarısız"}
+    if p.get("bag"):            # hesap bağlama akışı: sonucu /api/google/bagla alır
+        return {"st": "bagla"}
+    link = q("SELECT user_id FROM google_link WHERE sub = ?", (p["sub"],), one=True)
+    row = link and q("SELECT * FROM users WHERE id = ?", (link["user_id"],), one=True)
+    if row:
+        G_PEND.pop(n, None)
+        return {"st": "tamam", **login_row(row)}
+    p["st"] = "isim"
+    return {"st": "isim", "email": p.get("email", "")}
+
+
+def google_kayit(c):
+    """Google hesabı ilk kez geliyorsa yeni oyuncu hesabı açar (şifre rastgele; giriş Google ile yapılır)."""
+    p = G_PEND.get(c.n)
+    if not p or p["st"] != "isim" or p.get("bag"):
+        raise HTTPException(400, "Google girişinin süresi doldu, tekrar dene")
+    if q("SELECT 1 FROM google_link WHERE sub = ?", (p["sub"],), one=True):
+        raise HTTPException(409, "Bu Google hesabı zaten bir oyuncuya bağlı")
+    r = register(Obj({}, username=str(c.username or "")[:16], password=secrets.token_urlsafe(24)))
+    uid = q("SELECT id FROM users WHERE login = ? COLLATE NOCASE", (r["username"],), one=True)["id"]
+    q("INSERT INTO google_link (sub, user_id, email, ts) VALUES (?, ?, ?, ?)", (p["sub"], uid, p.get("email", ""), time.time()), commit=True)
+    G_PEND.pop(c.n, None)
+    print("[google] yeni hesap: %s" % r["username"], flush=True)
+    r["gms"] = gm_names()
+    return r
+
+
+def google_bagla(c, authorization):
+    """Giriş yapmış oyuncu kendi hesabına Google bağlar (sonra şifresiz Google ile girebilir)."""
+    u = auth(authorization)
+    p = G_PEND.get(c.n)
+    if not p:
+        raise HTTPException(400, "Google bağlama isteğinin süresi doldu, tekrar dene")
+    if p["st"] == "bekle":
+        p["bag"] = 1
+        return {"st": "bekle"}
+    if p["st"] == "hata":
+        G_PEND.pop(c.n, None)
+        raise HTTPException(400, p.get("msg") or "Google girişi başarısız")
+    other = q("SELECT user_id FROM google_link WHERE sub = ?", (p["sub"],), one=True)
+    G_PEND.pop(c.n, None)
+    if other and other["user_id"] != u["id"]:
+        raise HTTPException(409, "Bu Google hesabı başka bir oyuncuya bağlı")
+    q("DELETE FROM google_link WHERE user_id = ?", (u["id"],))
+    q("INSERT OR REPLACE INTO google_link (sub, user_id, email, ts) VALUES (?, ?, ?, ?)", (p["sub"], u["id"], p.get("email", ""), time.time()), commit=True)
+    return {"st": "tamam", "email": p.get("email", "")}
+
+
+def google_kaldir(authorization):
+    u = auth(authorization)
+    q("DELETE FROM google_link WHERE user_id = ?", (u["id"],), commit=True)
+    return {"ok": True}
+
+
+def google_durum(authorization):
+    u = auth(authorization)
+    r = q("SELECT email FROM google_link WHERE user_id = ?", (u["id"],), one=True)
+    return {"on": google_on(), "bagli": bool(r), "email": (r["email"] if r else "")}
+
+
 def register(c):
     u = c.username.strip()
     if not USER_RE.match(u):
@@ -685,6 +883,11 @@ def login(c):
     if not row or not hmac.compare_digest(row["pass_hash"], hash_pw(c.password, row["salt"])):
         FAILS[key].append(now)
         raise HTTPException(401, "Kullanıcı adı veya şifre hatalı")
+    return login_row(row)
+
+
+def login_row(row):
+    """Kimliği doğrulanmış kullanıcı için oturum açar (şifreyle ya da Google ile girişte ortak)."""
     bl = sanc_left(row["id"], "ban")
     if bl:
         raise HTTPException(403, ban_text(bl))
@@ -738,6 +941,7 @@ def set_nick(c, authorization):
 def logout(authorization):
     if authorization and authorization.startswith("Bearer "):
         q("DELETE FROM sessions WHERE token = ?", (authorization[7:],), commit=True)
+        sess_uid(authorization[7:]) and q("INSERT OR IGNORE INTO sess_rev (token, ts) VALUES (?, ?)", (authorization[7:], time.time()), commit=True)
     return {"ok": True}
 
 
@@ -1015,6 +1219,9 @@ def _clean_meta(m: dict, username: str) -> dict:
     }
 
 
+SAVE_TAB = {}   # kullanıcı -> (pencere kimliği, son kayıt zamanı, yazdığı rev) — arada sunucu işlemi olduysa tolerans yok
+
+
 def save(s, authorization):
     """Kayıt okuma-denetleme-yazma tek parça yapılır: aynı anda gelen başka bir kayıt ya da sunucu işlemi
     (peri çağırma, yumurta, Yarık…) arada araya girip birbirinin üstüne yazamaz."""
@@ -1039,10 +1246,19 @@ def _save(s, authorization):
         print("[kayit-red] %s: %s" % (u["username"], getattr(e, "detail", e)), flush=True)
         raise
     cur = q("SELECT rev, state, updated FROM saves WHERE user_id = ?", (u["id"],), one=True)
+    tab = str(getattr(s, "tab", "") or "")[:40]
     if cur and s.rev != cur["rev"]:
         # İstemcinin kaydı sunucudakinden İLERİDE ise sunucu yeniden başlarken eski bir yedekten açılmıştır:
         # oyuncunun elindeki daha yeni ilerleme kaybolmasın diye kabul edilir (hile denetimi yine uygulanır).
-        if not (isinstance(s.rev, int) and cur["rev"] < s.rev <= cur["rev"] + 100000):
+        # AYNI pencereden gelen geride kalmış kayıt (arka plana alınınca yarım kalan / çakışan istek) atma sebebi değildir.
+        lt = SAVE_TAB.get(u["id"])
+        same_tab = bool(tab) and lt is not None and lt[0] == tab and lt[2] == cur["rev"] and time.time() - lt[1] < 6 * 3600
+        if same_tab and isinstance(s.rev, int) and s.rev < cur["rev"]:
+            print("[ayni-pencere] %s: geride kalan kayıt (rev %s < %s) kabul edildi" % (u["username"], s.rev, cur["rev"]), flush=True)
+        elif not (isinstance(s.rev, int) and cur["rev"] < s.rev <= cur["rev"] + 100000):
+            # Aynı pencere, ama arada bir sunucu işlemi (peri, yumurta…) kaydı ilerletmiş: istemci sessizce eşitlenir ("~").
+            if bool(tab) and lt is not None and lt[0] == tab:
+                raise HTTPException(409, "~Kayıt sunucuyla eşitleniyor")
             raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
         print("[kurtarma] %s: istemci kaydı (rev %s) sunucudakinden (rev %s) yeni, kabul ediliyor" % (u["username"], s.rev, cur["rev"]), flush=True)
     rev = (max(cur["rev"], s.rev) if cur else 0) + 1
@@ -1091,6 +1307,7 @@ def _save(s, authorization):
         import traceback
         print("[meta-hata] %s\n%s" % (u["username"], traceback.format_exc()), flush=True)
         db.commit()
+        tab and SAVE_TAB.__setitem__(u["id"], (tab, time.time(), rev))
         return {"rev": rev, "t": time.time()}
     own = ((s.state.get("sk") or {}).get("lv") or {}) if isinstance(s.state.get("sk"), dict) else {}
     cm["sk3"] = [[i, max(1, min(lv, int(own.get(i) or 1) if isinstance(own.get(i), (int, float)) else 1))] for i, lv in cm.get("sk3") or []]
@@ -1099,6 +1316,7 @@ def _save(s, authorization):
     mon = ((s.state.get("mh") or {}).get("on") or {}) if isinstance(s.state.get("mh"), dict) else {}
     cm["mh"] = {k: v for k, v in (cm.get("mh") or {}).items() if isinstance(mon, dict) and sim.mh_tier(mon.get(k)) == v} or None
     q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(cm), u["id"]), commit=True)
+    tab and SAVE_TAB.__setitem__(u["id"], (tab, time.time(), rev))
     return {"rev": rev, "t": time.time()}
 
 
@@ -1178,7 +1396,7 @@ def bot_area(uid, gid, now):
     h = (uid * 2654435761 + int(now // 600) * 40503) % 100
     if h < 8:
         return "taverna"
-    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31), ("orman", 37)):
+    for a, lim in (("demirci", 12), ("kule", 16), ("krallik", 19), ("arena", 24), ("maden", 31)):
         if h < lim:
             return a
     if gid and h < 48:
@@ -1321,8 +1539,7 @@ def orman_mob_loot(L, boss):
     """Yaratık sandığı: altın, az elmas, güçlendirme taşı (nadiren V), parşömenler, ekipman taşı, efsun tozu; ekipman şansı maceradan çok daha yüksek."""
     m = 2.5 if boss else 1.0
     rw = {"gold": int((400 + L * 140) * random.uniform(0.8, 1.2) * m), "mats": {}}
-    if random.random() < 0.15 * m:
-        rw["gems"] = random.randint(1, 8 if boss else 3)
+    # elmas düşmez (ücretsiz elmas yalnızca Yeraltı Tüneli ve etkinliklerden)
     if random.random() < 0.30 * min(1.6, m):
         x = random.random() * 100
         lv = 5 if x < (4 if boss else 1.2) else 4 if x < 8 else 3 if x < 24 else 2 if x < 52 else 1
@@ -1363,7 +1580,12 @@ def orman_state(qs, authorization):
     return orman_view(u["id"], time.time())
 
 
+ORMAN_KAPALI = True   # Karanlık Orman (PK haritası) kaldırıldı; bekleyen sandıklar yine alınabilir
+
+
 def orman_kes(b, authorization):
+    if ORMAN_KAPALI:
+        raise HTTPException(410, "Karanlık Orman kaldırıldı")
     """Yaratık kesildi: 1 Dark Energy harcanır, yaratığın yerine sandık düşer (ganimet sunucuda belirlenir)."""
     u = auth(authorization)
     now = time.time()
@@ -1798,6 +2020,8 @@ def orman_in(uid, now, bots):
 
 
 def orman_saldir(b, authorization):
+    if ORMAN_KAPALI:
+        raise HTTPException(410, "Karanlık Orman kaldırıldı")
     """PK: Karanlık Orman'daki bir oyuncuya saldırı. Kazanan 1 Dark Energy harcar ve onur kazanır; kaybeden onur kaybeder ve güvenli alanda yeniden doğar."""
     u = auth(authorization)
     now = time.time()
@@ -2376,8 +2600,7 @@ def ah_roll(L):
         x = R.random() * 100
         lv = 5 if x < 0.8 else 4 if x < 6 else 3 if x < 22 else 2 if x < 52 else 1
         rw["mats"]["gt%d" % lv] = rw["mats"].get("gt%d" % lv, 0) + {1: R.randint(3, 8), 2: R.randint(2, 5), 3: R.randint(1, 3), 4: 1, 5: 1}[lv]
-    if R.random() < 0.03:
-        rw["gems"] = R.randint(50, 100)
+    # arena sandığından elmas çıkmaz
     if R.random() < 0.03:
         y = R.random() * 100
         rw["mh"] = {"3" if y < 3 else "2" if y < 20 else "1": 1}
@@ -2417,7 +2640,6 @@ GOB_ITEMS = [
     {"id": "kanat", "n": "Kanat Parçası ×20", "rew": {"mats": {"kp": 20}}, "p": 8, "s": 5, "ic": "kp"},
     {"id": "peri", "n": "Peri Tozu ×10", "rew": {"mats": {"ptoz": 10}}, "p": 8, "s": 5, "ic": "ptoz"},
     {"id": "yildiz", "n": "Yıldız Parçası ×5", "rew": {"mats": {"ys": 5}}, "p": 8, "s": 5, "ic": "ys"},
-    {"id": "elmas", "n": "500 Elmas", "rew": {"gems": 500}, "p": 50, "s": 1, "ic": "gem"},
 ]
 
 
@@ -4238,7 +4460,7 @@ def wb_run(gen, wb=None):
         L = p["l"]
         f = min(3.0, 0.6 + kt[i] / 100 * n * 0.4)
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
-        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "gems": gems * (2 if wins[team_of[i]] else 1), "toz": 4 if rank <= 3 else 2, "items": []}
+        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "toz": 4 if rank <= 3 else 2, "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4):
             rew["items"].append({"r": R.choices([3, 4, 5], weights=[5, 5, 2])[0] if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})   # Mitik 1/3 → 1/6
         if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
@@ -4374,7 +4596,7 @@ def dg_run(d, uids, bots=False):
             continue
         over = p["l"] > Ld + 10
         if res["win"]:
-            rew = {"exp": round(exp_unit(Ld) * 30 * (0.5 if over else 1)), "gold": round(gold_unit(Ld) * 50), "gems": R.randint(8, 15),
+            rew = {"exp": round(exp_unit(Ld) * 30 * (0.5 if over else 1)), "gold": round(gold_unit(Ld) * 50),
                    "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
@@ -4630,7 +4852,7 @@ def raid_run(r):
         if res["win"]:
             cp = 300 * rd["tier"]
             q("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (cp, p["uid"]), commit=True)
-            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "gems": 30 + 20 * rd["tier"], "toz": 2 + rd["tier"],
+            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "toz": 2 + rd["tier"],
                    "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}], "katki": cp}
             if R.random() < 0.5:
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
@@ -5107,7 +5329,7 @@ def make_round(players, start, idx):
 
 
 def tourn_reward(L, r):
-    return {"gold": round((300 + L * 45) * (1 + 0.6 * r)), "exp": round((400 + L * 70) * (1 + 0.6 * r)), "gems": 10 + 8 * r}
+    return {"gold": round((300 + L * 45) * (1 + 0.6 * r)), "exp": round((400 + L * 70) * (1 + 0.6 * r))}
 
 
 def tourn_resolve_round(rec, now):
@@ -5148,7 +5370,7 @@ def tourn_resolve_round(rec, now):
         wid, wn = winners[0]
         L = int((meta_of(wid) or {}).get("l", 1))
         send_mail(wid, "turnuva", "Turnuva Şampiyonu: Hükümdar!", "Turnuvayı kazandın ve Hükümdar unvanını aldın. Unvan bir sonraki turnuvaya kadar sende kalır.",
-                  {"gems": 200, "gold": 20000 + L * 1500, "exp": 20000 + L * 1000})
+                  {"gold": 20000 + L * 1500, "exp": 20000 + L * 1000})
         kv_set("ruler", {"uid": wid, "n": wn, "start": rec["start"]})
         sys_chat("dunya", f"{wn} turnuvayı kazandı ve Hükümdar unvanını aldı")
         rec["status"], rec["champ"] = "bitti", wn
@@ -5374,6 +5596,8 @@ def gm_act(c, authorization):
     if act == "ban":
         until = FOREVER if mins <= 0 else time.time() + mins * 60
         q("INSERT INTO sanc (user_id, kind, until, by, ts) VALUES (?, 'ban', ?, ?, ?) ON CONFLICT(user_id, kind) DO UPDATE SET until = excluded.until, by = excluded.by, ts = excluded.ts", (t["id"], until, u["username"], time.time()), commit=True)
+        for _r in q("SELECT token FROM sessions WHERE user_id = ?", (t["id"],)) or []:
+            sess_uid(_r["token"]) and q("INSERT OR IGNORE INTO sess_rev (token, ts) VALUES (?, ?)", (_r["token"], time.time()))
         q("DELETE FROM sessions WHERE user_id = ?", (t["id"],), commit=True)
         sys_say(f"{t['username']} oyuncusu {'süresiz' if mins <= 0 else dur_text(mins * 60)} banlandı.")
         return {"ok": True, "msg": f"{t['username']} banlandı"}
@@ -5741,7 +5965,7 @@ def war_finish(w):
         elif win and p["guild_id"] == win:
             opp = w["gb"] if win == w["ga"] else w["ga"]
             send_mail(p["user_id"], "lsavas", "Lonca Savaşı: Zafer", f"{gn.get(win, '')} loncası {gn.get(opp, 'rakip lonca')} loncasını yendi ({max(w['sa'], w['sb'])} - {min(w['sa'], w['sb'])}). Senin puanın: {p['pts']}. Ödüllerin ekte. Lonca 12 saat %5 EXP ve altın bonusu kazandı.",
-                      {"gold": gold_unit(L) * 200, "gems": 50, "exp": exp_unit(L) * 25, "mats": {"sp": RT_SP_GWAR_WIN}})
+                      {"gold": gold_unit(L) * 200, "exp": exp_unit(L) * 25, "mats": {"sp": RT_SP_GWAR_WIN}})
         else:
             opp = w["gb"] if p["guild_id"] == w["ga"] else w["ga"]
             res = "Beraberlik" if not win else "Yenilgi"
@@ -6033,7 +6257,7 @@ def kw_resolve(s, now):
         m = meta_of(uid) or {}
         L = int(m.get("l", 1) or 1)
         f = 2.0 if won else 1.0
-        rew = {"exp": round((600 + L * 90) * f), "gold": round((800 + L * 120) * f), "gems": 15 if won else 6, "mats": {"sp": RT_SP_KW_WIN if won else RT_SP_KW}}   # krallık savaşı: en çok savaş puanı
+        rew = {"exp": round((600 + L * 90) * f), "gold": round((800 + L * 120) * f), "mats": {"sp": RT_SP_KW_WIN if won else RT_SP_KW}}   # krallık savaşı: en çok savaş puanı
         cn = KW_CASTLES[ck]["n"]
         if side == "att":
             title = f"Krallık Savaşı · {cn}: {'Fethedildi' if won else 'Saldırı püskürtüldü'}"
@@ -6337,7 +6561,11 @@ def giris_al(authorization):
 # Jetonlar sunucuda tutulur ve yalnızca Yeraltı Mağazası'nda harcanır. Yaratıklar oyuncunun savaş tarzını taklit eder,
 # güçleri ise sabit bir eğri izler (1. aşama yeni oyuncu, 100. aşama en güçlü kahramanlar).
 TN_MAX = 100
-TN_P0, TN_G, TN_BOSSK = 300.0, 1.05894, 1.15   # 100. kat (boss) = oyundaki en yüksek güç (~100.000)
+TN_P0, TN_BOSSK = 1500.0, 1.15
+# Zorluk eğrisi: 1. kat ~1.500 güç, 50. kat (boss) ~90.000 güç, 100. kat (boss) ~850.000 güç = oyunun en son aşaması.
+TN_MID, TN_TOP = 90000.0 / TN_BOSSK, 850000.0 / TN_BOSSK
+TN_G1 = (TN_MID / TN_P0) ** (1.0 / 49)     # 1 → 50. kat
+TN_G2 = (TN_TOP / TN_MID) ** (1.0 / 50)    # 50 → 100. kat
 TN_EN_MAX, TN_EN_MS = 100, 180000       # istemcideki MAX_ENERGY / ENERGY_MS ile aynı
 # (ad, arka plan, [(sprite, ad, savaş tarzı) ×3], boss)
 TN_REG = [
@@ -6388,7 +6616,9 @@ def tn_jeton(n):
 
 
 def tn_power(n):
-    return TN_P0 * TN_G ** (max(1, int(n)) - 1) * (TN_BOSSK if n % 10 == 0 else 1.0)
+    n = max(1, min(TN_MAX, int(n)))
+    base = TN_P0 * TN_G1 ** (n - 1) if n <= 50 else TN_MID * TN_G2 ** (n - 50)
+    return base * (TN_BOSSK if n % 10 == 0 else 1.0)
 
 
 def tn_reg(n):
@@ -6768,6 +6998,13 @@ ROUTES = {
     ("GET", "/"): lambda b, a, qs: {"ok": True, "mesaj": "Ejderhan sunucusu çalışıyor. Durum: /api/health"},
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
     ("POST", "/api/login"): lambda b, a, qs: login(Obj(b, username="", password="")),
+    ("GET", "/api/google/basla"): lambda b, a, qs: google_basla(qs),
+    ("GET", "/api/google/donus"): lambda b, a, qs: google_donus(qs),
+    ("GET", "/api/google/sonuc"): lambda b, a, qs: google_sonuc(qs),
+    ("POST", "/api/google/kayit"): lambda b, a, qs: google_kayit(Obj(b, n="", username="")),
+    ("POST", "/api/google/bagla"): lambda b, a, qs: google_bagla(Obj(b, n=""), a),
+    ("POST", "/api/google/kaldir"): lambda b, a, qs: google_kaldir(a),
+    ("GET", "/api/google/durum"): lambda b, a, qs: google_durum(a),
     ("POST", "/api/nick"): lambda b, a, qs: set_nick(Obj(b, nick=""), a),
     ("POST", "/api/logout"): lambda b, a, qs: logout(a),
     ("GET", "/api/me"): lambda b, a, qs: me(a),
@@ -6888,7 +7125,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/google/basla": (20, 60), "/api/google/sonuc": (90, 60), "/api/google/kayit": (8, 600), "/api/google/bagla": (10, 60), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
@@ -6925,6 +7162,17 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _raw(self, r):
+        data = r.body.encode() if isinstance(r.body, str) else r.body
+        self.send_response(r.code)
+        self.send_header("Content-Type", r.ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (r.headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_OPTIONS(self):
         self._send(204 if False else 200, {})
 
@@ -6944,7 +7192,10 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}") if n else {}
             if not isinstance(body, dict):
                 raise HTTPException(400, "Geçersiz istek")
-            self._send(200, fn(body, self.headers.get("Authorization"), parse_qs(u.query)))
+            res = fn(body, self.headers.get("Authorization"), parse_qs(u.query))
+            if isinstance(res, RawResp):
+                return self._raw(res)
+            self._send(200, res)
         except HTTPException as e:
             self._send(e.code, {"detail": e.detail})
         except (ValueError, TypeError, KeyError):
