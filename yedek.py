@@ -15,9 +15,16 @@ import base64, gzip, hashlib, json, os, sqlite3, tempfile, threading, time, urll
 TOKEN = os.environ.get("GH_TOKEN", "").strip()
 REPO = os.environ.get("GH_REPO", "").strip()
 BRANCH = os.environ.get("GH_BRANCH", "main").strip() or "main"
-EVERY = max(15, int(os.environ.get("YEDEK_SN", "30") or 30))   # saniye (GitHub sınırı: saatte en çok 500 yazma; 30 sn = saatte 120)
+EVERY = max(30, int(os.environ.get("YEDEK_SN", "120") or 120))   # saniye: varsayılan 2 dk (YEDEK_SN ile değiştirilebilir, en az 30). Kapanırken ayrıca son yedek alınır.
 PATH = "yedek/oyuncular.db.gz"
 _last = {"hash": None, "sha": None, "ts": 0, "ok": None, "err": ""}
+_kick = threading.Event()
+KICK_GAP = max(15, int(os.environ.get("YEDEK_ANINDA_SN", "30") or 30))   # önemli işlemden sonra en geç bu kadar saniyede yedek
+
+
+def kick():
+    """Önemli bir işlem oldu (kayıt, pazar, posta, lonca...): bir sonraki yedeği beklemeden kısa süre içinde al."""
+    _kick.set()
 
 
 def enabled():
@@ -85,6 +92,13 @@ def snapshot(db):
     try:
         dst = sqlite3.connect(tmp)
         db.backup(dst)
+        # Yedeği küçült: posta tekrarına bağlı olmayan eski savaş raporları yedeğe girmez, boş sayfalar atılır
+        try:
+            dst.execute("DELETE FROM reports WHERE id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL)")
+            dst.commit()
+            dst.execute("VACUUM")
+        except Exception as e:
+            print("[yedek] küçültme atlandı:", e)
         dst.close()
         with open(tmp, "rb") as f:
             return f.read()
@@ -138,7 +152,12 @@ def start(db, lock):
         time.sleep(30)
         while True:
             ok = backup(db, lock)
-            time.sleep(EVERY if ok else max(EVERY, 120))   # hata (ör. GitHub sınırı) olursa biraz bekle
+            t0 = time.time()
+            # normalde EVERY saniye bekle; önemli bir işlem olursa (kick) en az KICK_GAP saniye sonra hemen yedekle
+            _kick.wait(EVERY if ok else max(EVERY, 120))
+            if _kick.is_set():
+                _kick.clear()
+                time.sleep(max(3, KICK_GAP - (time.time() - t0)))
     threading.Thread(target=loop, daemon=True).start()
     print("[yedek] Otomatik yedekleme açık: %s (%d sn)" % (REPO, EVERY))
 

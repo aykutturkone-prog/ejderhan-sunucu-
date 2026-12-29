@@ -121,13 +121,24 @@ def hash_pw(pw: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
+# Bu tablolara yazılan değişiklikler yalnızca sunucuda yaşar (oyuncunun cihazında kopyası yok): hemen yedeklenir.
+# (Oyuncu kayıtları "saves" her cihazda da tutulur; sunucu geri dönerse cihazdaki yeni kayıt otomatik geri yüklenir.)
+import re as _re
+_KRITIK = _re.compile(r"^\s*(INSERT|UPDATE|DELETE|REPLACE)\b[^;]*?\b(users|mail|market|orders|order_offers|guilds|gmembers|gdon|kervan|yagma|gwar|gwp|kw_vote|kw_cand)\b", _re.I)
+
+
+_SIK = _re.compile(r"^\s*UPDATE\s+users\s+SET\s+(last_seen|meta)\b", _re.I)   # her istekte/kayıtta olan sık güncellemeler (cihazda da var)
+
+
 def q(sql, args=(), one=False, commit=False):
     with LOCK:
         cur = db.execute(sql, args)
         rows = cur.fetchall()
         if commit:
             db.commit()
-        return (rows[0] if rows else None) if one else rows
+    if commit and _KRITIK.match(sql) and not _SIK.match(sql):
+        yedek.kick()
+    return (rows[0] if rows else None) if one else rows
 
 
 def auth(authorization: str | None):
@@ -4562,10 +4573,8 @@ def dg_join(c, authorization):
     with LOCK:
         if db.execute("SELECT 1 FROM dg_queue WHERE user_id = ?", (u["id"],)).fetchone():
             raise HTTPException(409, "Zaten bir zindan sırasındasın")
-        if dg_used(u["id"]) >= DG_LIMIT:
-            raise HTTPException(400, "Bugünkü 3 grup zindanı hakkını kullandın")
+        # Girişler sınırsız; günlük ödül hakkı (3) savaş bitince, başarı ya da başarısızlıkla düşer (dg_run)
         db.execute("INSERT INTO dg_queue (dg, user_id, ts) VALUES (?, ?, ?)", (d["id"], u["id"], time.time()))
-        db.execute("INSERT INTO dg_daily (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1", (u["id"], ist_day()))
         rows = db.execute("SELECT user_id FROM dg_queue WHERE dg = ? ORDER BY ts LIMIT 3", (d["id"],)).fetchall()
         if len(rows) >= 3:
             run_ids = [r["user_id"] for r in rows]
@@ -4585,7 +4594,6 @@ def dg_leave(authorization):
         r = db.execute("SELECT dg FROM dg_queue WHERE user_id = ?", (u["id"],)).fetchone()
         if r:
             db.execute("DELETE FROM dg_queue WHERE user_id = ?", (u["id"],))
-            db.execute("UPDATE dg_daily SET n = MAX(0, n - 1) WHERE user_id = ? AND day = ?", (u["id"], ist_day()))
             db.commit()
     return dg_info(authorization)
 
@@ -4644,6 +4652,17 @@ def dg_run(d, uids, bots=False):
     bot_note = f" Grup 30 dakikada dolmadığı için {nb} bot eklendi." if nb > 0 else ""
     for i, p in enumerate(ps):
         if p.get("bot"):
+            continue
+        with LOCK:   # günlük ödül hakkı: ilk 3 savaş (zafer ya da yenilgi) ödüllü, sonrakiler ödülsüz
+            r_ = db.execute("SELECT n FROM dg_daily WHERE user_id = ? AND day = ?", (p["uid"], ist_day())).fetchone()
+            hak = (r_["n"] if r_ else 0) < DG_LIMIT
+            if hak:
+                db.execute("INSERT INTO dg_daily (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1", (p["uid"], ist_day()))
+                db.commit()
+        if not hak:
+            sonuc = f"5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi" if res["win"] else f"{res.get('reached', 1)}/{len(res.get('stages') or [1] * 5)}. aşamada düştü"
+            send_mail(p["uid"], "dg", f"{d['name']} · {'Zafer' if res['win'] else 'Yenilgi'} (ödülsüz)",
+                      f"Grubun ({names}) {sonuc}. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Bugünkü 3 ödül hakkını kullandığın için bu savaştan ödül verilmedi. Haklar 00:00'da (İstanbul) yenilenir.", None, rid)
             continue
         over = p["l"] > Ld + 10
         if res["win"]:
@@ -7243,9 +7262,15 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code, obj):
-        data = json.dumps(obj, ensure_ascii=False).encode()
+        data = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+        gz = len(data) > 800 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if gz:   # giden trafiği azaltır (Render ücretsiz kota)
+            data = gzip.compress(data, 5)
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
@@ -7288,6 +7313,8 @@ class H(BaseHTTPRequestHandler):
             if isinstance(res, RawResp):
                 return self._raw(res)
             self._send(200, res)
+        except (BrokenPipeError, ConnectionResetError):   # oyuncu yanıtı beklemeden bağlantıyı kapattı (sayfa kapandı): sorun değil
+            return
         except HTTPException as e:
             self._send(e.code, {"detail": e.detail})
         except (ValueError, TypeError, KeyError):
@@ -7319,10 +7346,11 @@ if __name__ == "__main__":
     botlar.start(sys.modules[__name__])
 
     def _uyanik_tut():
-        """Render ücretsiz planı 15 dk istek gelmezse sunucuyu uyutur; uyuyan sunucuda botlar da durur.
-        Sunucu kendi genel adresine 10 dakikada bir istek atar, böylece botlar 7/24 oyunda kalır."""
+        """Ücretsiz planlar (Render, Back4App) istek gelmezse sunucuyu uyutabilir; uyuyan sunucuda botlar da durur.
+        Sunucu kendi genel adresine 10 dakikada bir istek atar, böylece botlar 7/24 oyunda kalır.
+        Adres: Render'da RENDER_EXTERNAL_URL kendiliğinden gelir; diğer platformlarda PUBLIC_URL ortam değişkeni."""
         import urllib.request
-        url = (os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+        url = (os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("PUBLIC_URL") or "").rstrip("/")
         if not url:
             return
         print("[uyanik] sunucu uyanık tutuluyor: " + url, flush=True)

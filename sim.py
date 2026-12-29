@@ -1242,15 +1242,15 @@ def pet_act(rng, A, B, t):
         B["cur"] = max(0, B["cur"] - round(hitf(A["atk"] * (0.1 + 0.004 * (L - 1)) * pp, B["def"])))
 
 
-# Periler (istemcideki peri.js ile aynı): k, m (toplam çarpan), x (vuruş), h (% iyileştirme), s (% kalkan), st (% sersemletme), dot
+# Periler (istemcideki peri.js ile aynı): el (element: hasar o elementin direnciyle azalır), k, m (toplam çarpan), x (vuruş), h (% iyileştirme), s (% kalkan), st (% sersemletme), dot
 PERI = {
-    "ciy": {"k": "heal", "h": 8}, "orman": {"k": "dmg", "m": 0.8, "st": 15}, "bozkir": {"k": "dmg", "m": 1.0},
-    "diken": {"k": "dot", "m": 0.6, "dot": ("bleed", 0.08, 3)}, "demir": {"k": "dmg", "m": 0.8, "s": 5},
-    "kalkan": {"k": "shield", "s": 12}, "gul": {"k": "dmg", "m": 0.9, "h": 5}, "balta": {"k": "dmg", "m": 1.4, "x": 2}, "kum": {"k": "dmg", "m": 1.0, "st": 20},
-    "yel": {"k": "dmg", "m": 1.5, "x": 3}, "ayaz": {"k": "dmg", "m": 1.2, "st": 35}, "kristal": {"k": "pierce", "m": 1.4}, "kam": {"k": "drain", "m": 1.3},
-    "kor": {"k": "dot", "m": 1.6, "dot": ("burn", 0.12, 3)}, "firtina": {"k": "dmg", "m": 2.4, "x": 4}, "su": {"k": "dmg", "m": 1.6, "h": 10},
-    "simsek": {"k": "dmg", "m": 2.6, "st": 50}, "yildiz": {"k": "dmg", "m": 3.6, "x": 6},
-    "gun": {"k": "pierce", "m": 3.2, "s": 15}, "alkim": {"k": "dmg", "m": 2.4, "h": 25, "s": 15},
+    "ciy": {"k": "heal", "h": 8}, "orman": {"el": "zehir", "k": "dmg", "m": 0.8, "st": 15}, "bozkir": {"el": "simsek", "k": "dmg", "m": 1.0},
+    "diken": {"el": "zehir", "k": "dot", "m": 0.6, "dot": ("poison", 0.08, 3)}, "demir": {"el": "buyu", "k": "dmg", "m": 0.8, "s": 5},
+    "kalkan": {"k": "shield", "s": 12}, "gul": {"el": "buyu", "k": "dmg", "m": 0.9, "h": 5}, "balta": {"el": "ates", "k": "dmg", "m": 1.4, "x": 2}, "kum": {"el": "ates", "k": "dmg", "m": 1.0, "st": 20},
+    "yel": {"el": "simsek", "k": "dmg", "m": 1.5, "x": 3}, "ayaz": {"el": "buz", "k": "dmg", "m": 1.2, "st": 35}, "kristal": {"el": "buz", "k": "pierce", "m": 1.4}, "kam": {"el": "lanet", "k": "drain", "m": 1.3},
+    "kor": {"el": "ates", "k": "dot", "m": 1.6, "dot": ("burn", 0.12, 3)}, "firtina": {"el": "simsek", "k": "dmg", "m": 2.4, "x": 4}, "su": {"el": "buz", "k": "dmg", "m": 1.6, "h": 10},
+    "simsek": {"el": "simsek", "k": "dmg", "m": 2.6, "st": 50}, "yildiz": {"el": "buyu", "k": "dmg", "m": 3.6, "x": 6},
+    "gun": {"el": "ates", "k": "pierce", "m": 3.2, "s": 15}, "alkim": {"el": "buyu", "k": "dmg", "m": 2.4, "h": 25, "s": 15},
 }
 
 
@@ -1260,7 +1260,7 @@ def peri_of(pr):
     p, L = PERI[pr[0]], max(1, min(50, int(pr[1] or 1)))
     fm, fh = 1 + (L - 1) * 0.015, 1 + (L - 1) * 0.01
     return {"k": p["k"], "m": p.get("m", 0) * fm, "x": p.get("x", 1), "h": p.get("h", 0) * fh, "s": p.get("s", 0) * fh,
-            "st": min(75, p["st"] + (L - 1) * 0.4) if p.get("st") else 0, "dot": (p["dot"][0], p["dot"][1] * fm, p["dot"][2]) if p.get("dot") else None}
+            "st": min(75, p["st"] + (L - 1) * 0.4) if p.get("st") else 0, "dot": (p["dot"][0], p["dot"][1] * fm, p["dot"][2]) if p.get("dot") else None, "el": p.get("el", "")}
 
 
 def peri_act(rng, A, B, t):
@@ -1272,7 +1272,7 @@ def peri_act(rng, A, B, t):
     if v["m"]:
         for _ in range(v["x"]):
             c = rng.random() * 100 < (A.get("crit") or 0)
-            d = round(A["atk"] * v["m"] / v["x"] * ((A.get("critD") or 150) / 100 if c else 1) * rng.uniform(0.9, 1.1) * (200 / (200 + (B["def"] * 0.5 if v["k"] == "pierce" else B["def"]))))   # delici: savunmanın yarısını yok sayar (oyuncu yetenekleriyle aynı)
+            d = round(A["atk"] * v["m"] / v["x"] * ((A.get("critD") or 150) / 100 if c else 1) * rng.uniform(0.9, 1.1) * (200 / (200 + (B["def"] * 0.5 if v["k"] == "pierce" else B["def"]))) * elm(B, v.get("el")))   # delici: savunmanın yarısını yok sayar (oyuncu yetenekleriyle aynı)
             if B.get("sh", 0) > 0:
                 ab = min(B["sh"], d)
                 B["sh"] -= ab
@@ -1280,7 +1280,7 @@ def peri_act(rng, A, B, t):
             B["cur"] = max(0, B["cur"] - d)
             dealt += d
     if v["dot"] and B["cur"] > 0:
-        B["dots"].append({"d": dot_mit(B, round(A["atk"] * v["dot"][1])), "left": v["dot"][2], "kind": v["dot"][0]})
+        B["dots"].append({"d": dot_mit(B, round(A["atk"] * v["dot"][1] * elm(B, DOT_EL.get(v["dot"][0]) or v.get("el")))), "left": v["dot"][2], "kind": v["dot"][0]})
     if v["k"] == "drain" and dealt:
         A["cur"] = min(A["hp"], A["cur"] + round(dealt * 0.5))
     if v["h"]:
@@ -1897,9 +1897,14 @@ def _mk_stages(c, L, nst, rng, T, active, mobs_tot=(10, 20)):
     return out
 
 
+# Yeni ekipman/stat sisteminden sonra zindan zorluğu eski dengeye göre seviye başına ayarlandı (test: 7 sınıf, Nadir/Efsanevi ekipman)
+DG_LV_K = {10: 1.12, 20: 1.0, 30: 1.0, 40: 0.9, 50: 1.0, 60: 0.92, 70: 0.94, 80: 0.9}
+
+
 def dungeon_fight(d, players, seed=None):
     rng = random.Random(repr(seed) + "st" if seed is not None else None)
-    stages = _mk_stages(d, d["lv"], 5, rng, DG_TUNE, 4)
+    k = DG_LV_K.get(d["lv"], 1.0)
+    stages = _mk_stages(d, d["lv"], 5, rng, {x: v * k for x, v in DG_TUNE.items()}, 4)
     return run(players, stages, stage_turns=26, seed=seed, rest=0.15)
 
 
