@@ -1263,6 +1263,7 @@ def save(s, authorization):
 
 def _save(s, authorization):
     u = auth(authorization)
+    se_temizle(u["id"], s.state)
     data = json.dumps(s.state, ensure_ascii=False, separators=(",", ":"))
     if len(data) > 1_000_000:   # büyük kayıtları izle: hangi bölüm şişiyor
         try:
@@ -3864,6 +3865,55 @@ def store_report(kind, data):
 def send_mail(uid, kind, title, body, rew=None, rep=None):
     q("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?)",
       (uid, time.time(), kind, title, body, json.dumps(rew, ensure_ascii=False) if rew else None, rep), commit=True)
+
+
+# ---------- Special Edition kostümler (kişiye özel) ----------
+# Her biri tek bir oyuncuya aittir: sahibine bir kez postayla gönderilir, başka hiçbir hesap sahip olamaz.
+# "owner": oyuncunun kullanıcı adı. Posta gidince sahiplik hesap numarasıyla kaydedilir (isim değişse de kostüm onda kalır).
+SE_COS = {
+    "akinci_se1": {"owner": "ImErsins", "name": "Kızıl Kabus"},
+    "fedai_se1": {"owner": "Zagred", "name": "Buz Celladı"},
+}
+
+
+def se_sahip(cid):
+    r = kv_get("se:" + cid)
+    try:
+        return int(json.loads(r)["uid"]) if r else None
+    except Exception:
+        return None
+
+
+def se_kostum_gonder():
+    for cid, c in SE_COS.items():
+        if not c.get("owner") or kv_get("se:" + cid):
+            continue
+        ur = q("SELECT id, username FROM users WHERE username = ? COLLATE NOCASE", (c["owner"],), one=True)
+        if not ur:
+            print("[special-edition] %s: '%s' adlı oyuncu bulunamadı, posta gönderilmedi" % (cid, c["owner"]), flush=True)
+            continue
+        send_mail(ur["id"], "shop", "✨ Special Edition: " + c["name"],
+                  "Tebrikler %s! Sadece sana özel hazırlanan Special Edition kostüm \"%s\" ekte. Ödülü alınca kostüm Mağaza → Kostüm "
+                  "sekmesinde aktif olur, oradan giyebilirsin. Bu kostüm dünyada yalnızca sende var; başka hiçbir oyuncu satın alamaz." % (ur["username"], c["name"]),
+                  {"cos": cid})
+        kv_set("se:" + cid, json.dumps({"uid": ur["id"], "ts": time.time()}))
+        print("[special-edition] %s -> %s postayla gönderildi" % (cid, ur["username"]), flush=True)
+
+
+def se_temizle(uid, st):
+    """Kayıtta sahibi olunmayan Special Edition kostüm varsa çıkarılır (hile koruması)."""
+    cos = st.get("costumes") if isinstance(st, dict) else None
+    if not isinstance(cos, dict) or not isinstance(cos.get("owned"), list):
+        return
+    bad = [x for x in cos["owned"] if x in SE_COS and se_sahip(x) != uid]
+    if not bad:
+        return
+    cos["owned"] = [x for x in cos["owned"] if x not in bad]
+    if isinstance(cos.get("on"), dict):
+        for k in list(cos["on"]):
+            if cos["on"][k] in bad:
+                cos["on"][k] = None
+    print("[special-edition] %d kişiye özel kostüm başka hesaptan çıkarıldı: %s" % (uid, bad), flush=True)
 
 
 def pazar_arti_sifirla():
@@ -7340,6 +7390,7 @@ if __name__ == "__main__":
     duyuru_postala()
     hediye_onar()
     kostum_iade()
+    se_kostum_gonder()
     kanat_iade()
     meslek_kaldir()
     threading.Thread(target=scheduler, daemon=True).start()
