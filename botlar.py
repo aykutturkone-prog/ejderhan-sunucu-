@@ -872,7 +872,7 @@ def refresh_bot(uid, b, now, st=None):
     with S.LOCK:
         st = st if st is not None else load_state(uid)
         if not st.get("eq"):
-            st.update({"name": b["n"], "eq": make_eq(b, rng), "bag": [], "gold": 2000 + L * 400, "mats": {"iksir": rng.randint(5, 40)}})
+            st.update({"name": b["n"], "eq": make_eq(b, rng), "bag": [], "gold": int((2000 + L * 400) * 0.05), "mats": {"iksir": rng.randint(5, 40)}})
         st.update({"name": b["n"], "level": L, "cls": b["c"], "kingdom": b["kd"]})
         eq = st["eq"]
         for _it in list(eq.values()) + list(st.get("bag") or []):   # Knight tarzı eşyaya geçiş: zırh türü, Binici çift el kılıcı
@@ -1042,7 +1042,7 @@ def quests_check(b, st):
         if k not in qd["done"] and qd["c"].get(k, 0) >= need:
             qd["done"].append(k)
             b["gems"] = int(b.get("gems", 0)) + rew.get("gems", 0)
-            st["gold"] = int(st.get("gold", 0)) + rew.get("gold", 0)
+            st["gold"] = int(st.get("gold", 0)) + int(rew.get("gold", 0) * S.GOLD_K)
             if rew.get("toz"):
                 mats["toz"] = mats.get("toz", 0) + rew["toz"]
     if not qd["bonus"] and len(qd["done"]) >= len(QUEST_DEF):
@@ -1080,7 +1080,7 @@ def fight(b, st, rng, boss):
     if L > Lm + 5:
         exp *= 0.3
     add_exp(b, exp)
-    st["gold"] = int(st.get("gold", 0)) + int((8 + Lm * 6) * rng.uniform(0.8, 1.2) * (8 if boss else 1))
+    st["gold"] = int(st.get("gold", 0)) + int((8 + Lm * 6) * rng.uniform(0.8, 1.2) * (8 if boss else 1) * S.GOLD_K)
     if rng.random() < (0.03 if boss else 0.003):        # Yetenek Kitabı: oyuncularla aynı şans, tüm sınıflar eşit
         k = rng.choice(S.KITAPLAR)
         mats[k] = mats.get(k, 0) + 1
@@ -1653,7 +1653,7 @@ def mk_reprice(ids, force=False):
 
 
 # ---------- Yetenek Kitapları ----------
-SK_UP_GOLD = lambda lv: int(round(2000 * lv ** 1.8 / 100) * 100)     # istemcideki skUpGold ile aynı
+SK_UP_GOLD = lambda lv: int(round(400 * lv ** 1.8 / 50) * 50)     # istemcideki skUpGold ile aynı (yeni ekonomi: %20)
 
 
 def bot_skl(b, st):
@@ -1783,8 +1783,8 @@ def market_try(uid, b, now):
 # kendi malzemesinin fazlasını Pazar'a koyar, Eser için eksik malzemeyi Pazar'dan alır ve Eser üretir (istemcideki kurallarla aynı).
 MS_KIND = {"bitki": ("ms_ruh", "ms_ay"), "avci": ("ms_deri", "ms_yun"), "madenci": ("ms_demir", "ms_celik")}
 MS_ALL = ("ms_ruh", "ms_ay", "ms_deri", "ms_yun", "ms_demir", "ms_celik")
-MS_TIER = [(10, 4, 0, 20000, 1), (18, 6, 1, 40000, 1.35), (26, 9, 2, 75000, 1.75), (34, 13, 3, 120000, 2.2), (42, 18, 5, 200000, 2.7),
-           (50, 24, 7, 300000, 3.25), (58, 32, 10, 450000, 3.85), (66, 42, 14, 650000, 4.5), (74, 54, 18, 900000, 5.2), (80, 70, 24, 1250000, 6)]
+MS_TIER = [(10, 4, 0, 1000, 1), (18, 6, 1, 2000, 1.35), (26, 9, 2, 3750, 1.75), (34, 13, 3, 6000, 2.2), (42, 18, 5, 10000, 2.7),
+           (50, 24, 7, 15000, 3.25), (58, 32, 10, 22500, 3.85), (66, 42, 14, 32500, 4.5), (74, 54, 18, 45000, 5.2), (80, 70, 24, 62500, 6)]   # altın maliyeti yeni ekonomi: %5
 MS_ODDS = (47, 29, 15, 6, 2.5, 0.5)
 MS_RMUL = (1, 1.25, 1.55, 1.9, 2.3, 2.8)
 # (anahtar, [(stat, taban)], ana ağırlık [ruh, deri, demir], değerli ağırlık [ay, yun, celik]) · maden.js ESER ile aynı
@@ -2112,7 +2112,7 @@ def donate_try(uid, b, now):
 # Öğrenilen fiyat kv "piyasa" içinde tutulur: her eşya türü (yuva · kademe · nadirlik) için hareketli ortalama, önceki değer (yükseliş/düşüş) ve gözlem sayısı.
 PZ_TIER = [0.01, 0.03, 0.08, 0.18, 0.40, 1.0, 2.0, 3.5, 6.0]     # Lv 1, 10, 20 … 80 (Lv 50 = 1)
 PZ_RAR = [0.15, 0.25, 0.50, 1.0, 2.2, 4.5, 12.0]                     # Sıradan, Sağlam, Nadir, Destansı (=1), Efsanevi, Mitik, İlahi
-PZ_BASE, PZ_WEAPON, PZ_SET = 85_000, 2.6, 1.25
+PZ_BASE, PZ_WEAPON, PZ_SET = 4_250, 2.6, 1.25   # yeni ekonomi: 85.000 × %5
 PZ_W = {"kabul": 0.5, "satis": 0.35, "teklif": 0.12}            # öğrenme ağırlıkları
 
 

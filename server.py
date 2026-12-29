@@ -264,15 +264,16 @@ KITAPLAR = tuple("kt_" + c for c in KITAP_SINIF)
 KITAP_SANS = {"wb_top": 0.35, "wb": 0.15, "dg": 0.20, "raid": 0.40}   # yalnızca başarıda (dünya bossu her katılımda)
 
 
-KITAP_FIYAT0 = 350_000   # başlangıç önerilen pazar fiyatı (adet başı); satışlar oldukça ortalamaya göre kayar
-MS_FIYAT0 = {"ms_ruh": 5000, "ms_deri": 5000, "ms_demir": 5000, "ms_ay": 15000, "ms_yun": 15000, "ms_celik": 15000}   # meslek malzemeleri: başlangıç önerilen adet fiyatı
+KITAP_FIYAT0 = 17_500   # (yeni ekonomi: 350.000 × %5) başlangıç önerilen pazar fiyatı (adet başı); satışlar oldukça ortalamaya göre kayar
+MS_FIYAT0 = {"ms_ruh": 250, "ms_deri": 250, "ms_demir": 250, "ms_ay": 750, "ms_yun": 750, "ms_celik": 750}   # meslek malzemeleri: başlangıç önerilen adet fiyatı
 
 
 def kitap_fiyat(mat):
     """Yetenek Kitabı için güncel önerilen adet fiyatı: son 14 günün satış ortalaması (son 40 satış).
     3 satıştan azsa başlangıç fiyatı (350.000) eksik satış sayısı kadar ortalamaya katılır; fiyat yükselirse ya da düşerse öneri de kayar."""
     now = time.time()
-    rows = q("SELECT price, n FROM market WHERE status = 'satildi' AND mat = ? AND sold_ts > ? ORDER BY sold_ts DESC LIMIT 40", (mat, now - 14 * 86400))
+    since = max(now - 14 * 86400, float((kv_get("eko_ts") or 0)))   # pazar sıfırlamasından önceki (eski ekonomi) satışlar sayılmaz
+    rows = q("SELECT price, n FROM market WHERE status = 'satildi' AND mat = ? AND sold_ts > ? ORDER BY sold_ts DESC LIMIT 40", (mat, since))
     up = [r["price"] / max(1, r["n"]) for r in rows if r["n"]]
     k = max(0, 3 - len(up))
     base, step = (MS_FIYAT0[mat], 100) if mat in MS_FIYAT0 else (KITAP_FIYAT0, 1000)
@@ -1009,6 +1010,9 @@ def mfnum(m, k, hi):
 
 def skin_ok(sk: str, username: str) -> str:
     """Kostüm kimliği doğrulama; Hükümdar kostümü yalnızca mevcut Hükümdar'a."""
+    if sk in SE_COS:   # Special Edition: yalnızca sahibi giyebilir
+        ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
+        return sk if ur and se_sahip(sk) == ur["id"] else ""
     if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis|anka|kaplan)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
@@ -3990,6 +3994,43 @@ KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500),
                "_katliam": ("gems", 5000)}
 
 
+def altin_gecis():
+    """Tek seferlik (altın %5): tüm kayıtlardaki (oyuncu + bot) altın %5'ine indirilir, alınmamış posta ödüllerindeki altın da.
+    Kayıt rev'i bir artırılır: açık oyun eski altınla üzerine yazamaz, sunucudan yeniden yüklenir. İstemci de 'gc5' işaretiyle aynısını yapar (çift indirim olmaz)."""
+    key = "mig:altin5"
+    with LOCK:
+        if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
+            return 0
+        n = 0
+        for r in db.execute("SELECT user_id, state, rev FROM saves").fetchall():
+            try:
+                st = json.loads(r["state"])
+            except Exception:
+                continue
+            if not isinstance(st, dict) or st.get("gc5"):
+                continue
+            st["gold"] = int(int(st.get("gold") or 0) * 0.05)
+            st["gc5"] = 1
+            st["gcNote"] = 1
+            db.execute("UPDATE saves SET state = ?, rev = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), int(r["rev"] or 0) + 1, r["user_id"]))
+            n += 1
+        m = 0
+        for r in db.execute("SELECT id, rew FROM mail WHERE rew IS NOT NULL AND claimed = 0").fetchall():
+            try:
+                rw = json.loads(r["rew"])
+            except Exception:
+                continue
+            if isinstance(rw, dict) and rw.get("gold"):
+                rw["gold"] = int(int(rw["gold"]) * 0.05)
+                db.execute("UPDATE mail SET rew = ? WHERE id = ?", (json.dumps(rw, ensure_ascii=False), r["id"]))
+                m += 1
+        db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": time.time(), "saves": n, "mail": m})))
+        db.commit()
+    print("[altin5] %d kayıttaki ve %d postadaki altın %%5'e indirildi" % (n, m), flush=True)
+    yedek.kick()
+    return n
+
+
 def kostum_iade():
     """Tek seferlik: tüm sınıfların (Muhafız, Akıncı, Büyücü, Şifacı, Suikastçı, Ölü Çağırıcı, Ejder Binici) eski kostümleri kaldırıldı. Satın alınmış olanların bedeli postayla iade edilir.
     Oyuncu kayıtları yalnızca OKUNUR, hiçbir kayıt değiştirilmez; iade postanın ekinden alınır."""
@@ -4312,8 +4353,9 @@ def noel_on():
 
 fnum = lambda n: f"{int(n):,}".replace(",", ".")
 exp_unit = lambda L: 14 + L * 8
-GOLD_K = 0.5   # oyunda kazanılan tüm altın %50 azaltıldı
-gold_unit = lambda L: round((8 + L * 6) * GOLD_K)
+DROP_K = 0.3   # tüm ekipman düşme oranları önceki değerin %30'u (Dünya Bossu, grup zindanı, lonca raidi; macera istemcide)
+GOLD_K = 0.025   # altın değerli: tüm altın kazancı önceki değerin %5'i (önce %50 indirilmişti: 0.5 × 0.05)
+gold_unit = lambda L: max(1, round((8 + L * 6) * GOLD_K))
 tier_of = lambda L: max(0, min(MAX_TIER, L // 10))
 R = random.SystemRandom()
 
@@ -4573,9 +4615,9 @@ def wb_run(gen, wb=None):
         f = min(3.0, 0.6 + kt[i] / 100 * n * 0.4)
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
         rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "toz": 4 if rank <= 3 else 2, "items": []}
-        if R.random() < (0.9 if rank <= 3 else 0.4):
+        if R.random() < (0.9 if rank <= 3 else 0.4) * DROP_K:
             rew["items"].append({"r": R.choices([3, 4, 5], weights=[5, 5, 2])[0] if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})   # Mitik 1/3 → 1/6
-        if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001):
+        if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001) * DROP_K:
             rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
             ilahi_duyur(p.get("n"), "Dünya Bossu")
         rew["mats"] = kanat_roll("wb_top" if rank <= 3 else "wb", kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))))
@@ -4719,6 +4761,8 @@ def dg_run(d, uids, bots=False):
             rew = {"exp": round(exp_unit(Ld) * 30 * (0.5 if over else 1)), "gold": round(gold_unit(Ld) * 50),
                    "toz": R.randint(1, 2), "items": []}
             for _ in range(2):
+                if R.random() >= DROP_K:
+                    continue
                 t = min(MAX_TIER, tier_of(Ld) + (1 if R.random() < 0.25 else 0))
                 rr = roll_rar([0, 0, 30, 45, 20, 2.5, 0.2 if ilahi_ok(p["l"], t) else 0])   # Mitik %5 → %2,5
                 rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
@@ -4732,7 +4776,7 @@ def dg_run(d, uids, bots=False):
             title, body = f"{d['name']} · Zafer", f"Grubun ({names}) 5 aşamayı geçip {d['bname']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note}{gc_note} Ödüllerin ektedir."
         else:
             rew = {"exp": round(exp_unit(Ld) * 9), "gold": round(gold_unit(Ld) * 15), "items": [], "mats": gt_roll(GT_DG_LOSE)}
-            if R.random() < 0.25:
+            if R.random() < 0.25 * DROP_K:
                 rew["items"].append({"r": 2, "t": tier_of(Ld), "p": 0})
             title, body = f"{d['name']} · Yenilgi", f"Grubun ({names}) {res.get('reached', 1)}/{len(res.get('stages') or [1] * 5)}. aşamada düştü ({d['bname']} zindanı). Hasarın: {fnum(res['players'][i]['dealt'])}.{bot_note} Teselli ödülün ektedir."
         send_mail(p["uid"], "dg", title, body, rew, rid)
@@ -4973,19 +5017,19 @@ def raid_run(r):
             cp = 300 * rd["tier"]
             q("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (cp, p["uid"]), commit=True)
             rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "toz": 2 + rd["tier"],
-                   "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}], "katki": cp}
-            if R.random() < 0.5:
+                   "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}] if R.random() < DROP_K else [], "katki": cp}
+            if R.random() < 0.5 * DROP_K:
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
-            if R.random() < 0.05:   # Mitik %10 → %5
+            if R.random() < 0.05 * DROP_K:   # Mitik %10 → %5
                 rew["items"].append({"r": 5, "t": tier_of(max(L, rd["lv"])), "p": 0})
-            if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004:
+            if ilahi_ok(L, tier_of(max(L, rd["lv"]))) and R.random() < 0.004 * DROP_K:
                 rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
                 ilahi_duyur(p.get("n"), rd["name"])
             rew["mats"] = kanat_roll("raid", kitap_roll("raid", gt_roll(GT_RAID)))
             if noel_on():
                 rew["sus"] = R.randint(60, 90)
             title = f"Lonca Raidi · {rd['name']} · Zafer"
-            body = f"{len(ps)} lonca üyesi 10 aşamayı geçip {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Garanti Efsanevi ekipmanın ektedir."
+            body = f"{len(ps)} lonca üyesi 10 aşamayı geçip {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Ödüllerin ektedir."
         else:
             rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": 1, "items": [], "mats": kanat_roll("raid_kayip")}
             title = f"Lonca Raidi · {rd['name']} · Yenilgi"
@@ -5302,7 +5346,7 @@ def _order_close(r, status, keep_offer=None):
         for o in offs:
             db.execute("UPDATE order_offers SET status = 'iade' WHERE id = ?", (o["id"],))
         db.commit()
-    why = {"iptal": "sipariş sahibi siparişi iptal etti", "sure": f"sipariş {OR_DAYS} günlük süresini doldurdu", "tamam": "sipariş sahibi başka bir teklifi seçti"}[status]
+    why = {"eko": "Pazar yeni altın ekonomisine göre sıfırlandı", "iptal": "sipariş sahibi siparişi iptal etti", "sure": f"sipariş {OR_DAYS} günlük süresini doldurdu", "tamam": "sipariş sahibi başka bir teklifi seçti"}[status]
     for o in offs:
         send_mail(o["seller_id"], "pazar", f"Sipariş teklifin iade edildi: {of_name(o)}", f"{r['buyer']} oyuncusunun siparişine koyduğun ürün geri geldi: {why}. Ürün ekte.", of_rew(o))
 
@@ -5401,6 +5445,33 @@ def orders_expire(now):
     q("DELETE FROM orders WHERE status != 'aktif' AND done_ts < ?", (now - 7 * 86400,), commit=True)
 
 
+def pazar_eko_sifirla():
+    """Tek seferlik (altın %5 ekonomisi): Pazar'daki tüm aktif ilanlar kapatılır, ürünler satıcılara postayla döner;
+    açık siparişler kapatılır, bekleyen teklifler satıcılara döner; botların öğrendiği eski piyasa fiyatları silinir.
+    Böylece fiyatlar yeni ekonomide sıfırdan oluşur."""
+    key = "mig:pazar_eko1"
+    if kv_get(key):
+        return 0
+    now = time.time()
+    with LOCK:
+        rows = db.execute("SELECT * FROM market WHERE status = 'aktif'").fetchall()
+        for r in rows:
+            db.execute("UPDATE market SET status = 'sure' WHERE id = ?", (r["id"],))
+        db.execute("DELETE FROM kv WHERE k = 'piyasa'")
+        db.commit()
+    for r in rows:
+        send_mail(r["seller_id"], "pazar", f"İlanın geri geldi: {mk_name(r)}",
+                  "Altın artık çok daha değerli: Pazar yeni ekonomiye göre sıfırlandı ve tüm ilanlar kapatıldı. Ürünün ekte; yeni fiyatlarla tekrar satışa koyabilirsin.", mk_rew(r))
+    ords = q("SELECT * FROM orders WHERE status = 'aktif'")
+    for r in ords:
+        _order_close(r, "eko")
+    kv_set("eko_ts", now)
+    kv_set(key, json.dumps({"ts": now, "ilan": len(rows), "siparis": len(ords)}))
+    print("[pazar-eko] %d ilan ve %d sipariş kapatıldı, ürünler postayla iade edildi; piyasa hafızası sıfırlandı" % (len(rows), len(ords)), flush=True)
+    yedek.kick()
+    return len(rows)
+
+
 def market_expire(now):
     with LOCK:
         rows = db.execute("SELECT * FROM market WHERE status = 'aktif' AND expires <= ?", (now,)).fetchall()
@@ -5453,7 +5524,7 @@ def make_round(players, start, idx):
 
 
 def tourn_reward(L, r):
-    return {"gold": round((300 + L * 45) * (1 + 0.6 * r)), "exp": round((400 + L * 70) * (1 + 0.6 * r))}
+    return {"gold": max(1, round((300 + L * 45) * (1 + 0.6 * r) * GOLD_K)), "exp": round((400 + L * 70) * (1 + 0.6 * r))}
 
 
 def tourn_resolve_round(rec, now):
@@ -6417,7 +6488,7 @@ def kw_resolve(s, now):
         m = meta_of(uid) or {}
         L = int(m.get("l", 1) or 1)
         f = 2.0 if won else 1.0
-        rew = {"exp": round((600 + L * 90) * f), "gold": round((800 + L * 120) * f), "mats": {"sp": RT_SP_KW_WIN if won else RT_SP_KW}}   # krallık savaşı: en çok savaş puanı
+        rew = {"exp": round((600 + L * 90) * f), "gold": max(1, round((800 + L * 120) * f * GOLD_K)), "mats": {"sp": RT_SP_KW_WIN if won else RT_SP_KW}}   # krallık savaşı: en çok savaş puanı
         cn = KW_CASTLES[ck]["n"]
         if side == "att":
             title = f"Krallık Savaşı · {cn}: {'Fethedildi' if won else 'Saldırı püskürtüldü'}"
@@ -7390,6 +7461,8 @@ if __name__ == "__main__":
     duyuru_postala()
     hediye_onar()
     kostum_iade()
+    altin_gecis()
+    pazar_eko_sifirla()
     se_kostum_gonder()
     kanat_iade()
     meslek_kaldir()
