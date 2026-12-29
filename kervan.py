@@ -13,7 +13,7 @@ ROTA = [("stoneage", "demirkapi"), ("demirkapi", "yesilsu"), ("yesilsu", "stonea
         ("ana", "stoneage"), ("ana", "demirkapi"), ("ana", "yesilsu")]
 PAZAR = {                        # sikke marketi: ürün -> (ödül, fiyat)
     "gt1": ({"mats": {"gt1": 1}}, 500), "gt2": ({"mats": {"gt2": 1}}, 1000), "gt3": ({"mats": {"gt3": 1}}, 1500),
-    "muhur": ({"mats": {"muhur": 1}}, 700), "kostum": (None, 10000),
+    "kostum": (None, 10000),
 }
 
 

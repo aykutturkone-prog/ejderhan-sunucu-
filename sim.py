@@ -13,141 +13,141 @@ SK_MAX = 10
 SK_ACT = 4   # aktif yetenek yuvası
 SK_PAS = 1   # pasif (güçlendirme) yuvası: yalnızca "bs" işaretli yetenekler
 SKILLS = [
-    {"id": "kutsal_kalkan", "cls": "muhafiz", "name": "Kutsal Kalkan", "lv": 1, "cd": 5, "color": "#ffd27a", "fx": "holyshield", "shield": {"p": 0.24, "t": 4}},
-    {"id": "yikici_darbe", "cls": "muhafiz", "name": "Yıkıcı Darbe", "lv": 8, "cd": 4, "color": "#ffb24a", "fx": "crush", "mul": 1.95, "stun": 1},
+    {"id": "kutsal_kalkan", "cls": "muhafiz", "name": "Kutsal Kalkan", "lv": 1, "cd": 5, "color": "#ffd27a", "fx": "holyshield", "shield": {"p": 0.24, "t": 4}, "el": "buyu"},
+    {"id": "yikici_darbe", "cls": "muhafiz", "name": "Yıkıcı Darbe", "lv": 8, "cd": 4, "color": "#ffb24a", "fx": "crush", "mul": 1.342, "stun": 1, "el": "fiz", "hpd": 0.032},
     {"id": "demir_duvar", "cls": "muhafiz", "name": "Demir Duvar", "lv": 12, "cd": 5, "color": "#b8c4cf", "fx": "ironwall", "dr": {"p": 0.24, "t": 3}},
-    {"id": "kasirga", "cls": "muhafiz", "name": "Kasırga Kılıcı", "lv": 20, "cd": 4, "color": "#ffe08a", "fx": "whirl", "mul": 1.15, "hits": 2, "aoe": 1},
-    {"id": "lider_kalkani", "cls": "muhafiz", "name": "Lider Kalkanı", "lv": 24, "cd": 6, "color": "#8fd8ff", "fx": "teamshield", "shield": {"p": 0.21, "t": 3, "all": 1}},
-    {"id": "misilleme", "cls": "muhafiz", "name": "Misilleme", "lv": 28, "cd": 5, "color": "#ff8a5a", "fx": "counter", "dr": {"p": 0.12, "t": 3}, "thorns": {"p": 0.22, "t": 3}, "heal": {"p": 0.05}},
-    {"id": "titan_darbesi", "cls": "muhafiz", "name": "Titan Darbesi", "lv": 36, "cd": 5, "color": "#ffcf6b", "fx": "titan", "mul": 2.85, "ign": 0.35},
+    {"id": "kasirga", "cls": "muhafiz", "name": "Kasırga Kılıcı", "lv": 20, "cd": 4, "color": "#ffe08a", "fx": "whirl", "mul": 0.533, "hits": 2, "aoe": 1, "el": "fiz", "hpd": 0.0127},
+    {"id": "lider_kalkani", "cls": "muhafiz", "name": "Lider Kalkanı", "lv": 24, "cd": 6, "color": "#8fd8ff", "fx": "teamshield", "shield": {"p": 0.21, "t": 3, "all": 1}, "el": "buyu"},
+    {"id": "misilleme", "cls": "muhafiz", "name": "Misilleme", "lv": 28, "cd": 5, "color": "#ff8a5a", "fx": "counter", "dr": {"p": 0.12, "t": 3}, "thorns": {"p": 0.22, "t": 3}, "heal": {"p": 0.05}, "el": "fiz"},
+    {"id": "titan_darbesi", "cls": "muhafiz", "name": "Titan Darbesi", "lv": 36, "cd": 5, "color": "#ffcf6b", "fx": "titan", "mul": 1.802, "ign": 0.35, "el": "fiz", "hpd": 0.0429},
     {"id": "kudretli_muhafiz", "cls": "muhafiz", "name": "Kudretli Muhafız", "lv": 40, "cd": 8, "color": "#fff0a0", "fx": "bastion", "dr": {"p": 0.25, "t": 3, "all": 1}, "heal": {"p": 0.06, "all": 1}},
-    {"id": "ok_yagmuru", "cls": "akinci", "name": "Ok Yağmuru", "lv": 1, "cd": 3, "color": "#7cc0ff", "fx": "arrowrain", "mul": 0.84, "hits": 3},
-    {"id": "keskin_ok", "cls": "akinci", "name": "Keskin Ok", "lv": 8, "cd": 4, "color": "#e8f4ff", "fx": "sharparrow", "mul": 2.3, "ign": 0.2, "crit": 15},
-    {"id": "anka_vurusu", "cls": "akinci", "name": "Anka Ruhu", "lv": 12, "cd": 5, "color": "#ff7a2a", "fx": "flamearrow", "mul": 1.95, "splash": 0.4, "sdot": 1, "dot": {"k": 0.24, "t": 3, "kind": "burn"}},
-    {"id": "zehir_ok", "cls": "akinci", "name": "Zehir Ok", "lv": 20, "cd": 4, "color": "#86ff4a", "fx": "poisonarrow", "mul": 1.55, "dot": {"k": 0.32, "t": 3, "kind": "poison"}},
-    {"id": "seri_atis", "cls": "akinci", "name": "Seri Atış", "lv": 24, "cd": 4, "color": "#ffe9a8", "fx": "volley", "mul": 0.68, "hits": 5},
+    {"id": "ok_yagmuru", "cls": "akinci", "name": "Ok Yağmuru", "lv": 1, "cd": 3, "color": "#7cc0ff", "fx": "arrowrain", "mul": 0.722, "hits": 3, "el": "fiz"},
+    {"id": "keskin_ok", "cls": "akinci", "name": "Keskin Ok", "lv": 8, "cd": 4, "color": "#e8f4ff", "fx": "sharparrow", "mul": 2.183, "ign": 0.2, "crit": 15, "el": "fiz"},
+    {"id": "anka_vurusu", "cls": "akinci", "name": "Anka Ruhu", "lv": 12, "cd": 5, "color": "#ff7a2a", "fx": "flamearrow", "mul": 1.913, "splash": 0.4, "sdot": 1, "dot": {"k": 0.24, "t": 3, "kind": "burn"}, "el": "ates"},
+    {"id": "zehir_ok", "cls": "akinci", "name": "Zehir Ok", "lv": 20, "cd": 4, "color": "#86ff4a", "fx": "poisonarrow", "mul": 1.925, "dot": {"k": 0.32, "t": 3, "kind": "poison"}, "el": "zehir"},
+    {"id": "seri_atis", "cls": "akinci", "name": "Seri Atış", "lv": 24, "cd": 4, "color": "#ffe9a8", "fx": "volley", "mul": 0.536, "hits": 5, "el": "fiz"},
     {"id": "kartal_gozu", "cls": "akinci", "name": "Kartal Gözü", "lv": 28, "cd": 6, "color": "#ffd24a", "fx": "eagle", "buff": {"atk": 0.16, "crit": 16, "t": 4}},
-    {"id": "delici_ok", "cls": "akinci", "name": "Delici Ok", "lv": 36, "cd": 5, "color": "#9fd0ff", "fx": "pierce", "mul": 3.15, "ign": 0.5, "brk": 1},
-    {"id": "gok_firtinasi", "cls": "akinci", "name": "Gök Fırtınası", "lv": 40, "cd": 7, "color": "#b9d8ff", "fx": "skystorm", "mul": 1.0, "hits": 4, "aoe": 1},
-    {"id": "ates_topu", "cls": "buyucu", "name": "Ateş Topu", "lv": 1, "cd": 3, "color": "#ff6a2a", "fx": "fireball", "mul": 2.5, "ign": 0.262},
-    {"id": "buz_yagmuru", "cls": "buyucu", "name": "Buz Yağmuru", "lv": 8, "cd": 5, "color": "#8fd8ff", "fx": "icerain", "mul": 0.74, "hits": 3, "aoe": 1, "stun": 1},
-    {"id": "yildirim", "cls": "buyucu", "name": "Zincir Yıldırım", "lv": 12, "cd": 4, "color": "#cfe2ff", "fx": "chain", "mul": 1.85, "ign": 0.24, "aoe": 1},
-    {"id": "meteor", "cls": "buyucu", "name": "Meteor", "lv": 20, "cd": 5, "color": "#ff5a1a", "fx": "meteor", "mul": 2.65, "ign": 0.188, "splash": 0.5, "dot": {"k": 0.17, "t": 3, "kind": "burn"}},
-    {"id": "alev_halkasi", "cls": "buyucu", "name": "Alev Halkası", "lv": 24, "cd": 5, "color": "#ff9a3a", "fx": "firering", "mul": 0.78, "aoe": 1, "dot": {"k": 0.22, "t": 4, "kind": "burn"}},
+    {"id": "delici_ok", "cls": "akinci", "name": "Delici Ok", "lv": 36, "cd": 5, "color": "#9fd0ff", "fx": "pierce", "mul": 2.456, "ign": 0.5, "brk": 1, "el": "fiz"},
+    {"id": "gok_firtinasi", "cls": "akinci", "name": "Gök Fırtınası", "lv": 40, "cd": 7, "color": "#b9d8ff", "fx": "skystorm", "mul": 0.609, "hits": 4, "aoe": 1, "el": "simsek"},
+    {"id": "ates_topu", "cls": "buyucu", "name": "Ateş Topu", "lv": 1, "cd": 3, "color": "#ff6a2a", "fx": "fireball", "mul": 2.084, "ign": 0.262, "el": "ates"},
+    {"id": "buz_yagmuru", "cls": "buyucu", "name": "Buz Yağmuru", "lv": 8, "cd": 5, "color": "#8fd8ff", "fx": "icerain", "mul": 0.545, "hits": 3, "aoe": 1, "stun": 1, "el": "buyu"},
+    {"id": "yildirim", "cls": "buyucu", "name": "Zincir Yıldırım", "lv": 12, "cd": 4, "color": "#cfe2ff", "fx": "chain", "mul": 1.561, "ign": 0.24, "aoe": 1, "el": "simsek"},
+    {"id": "meteor", "cls": "buyucu", "name": "Meteor", "lv": 20, "cd": 5, "color": "#ff5a1a", "fx": "meteor", "mul": 2.016, "ign": 0.188, "splash": 0.5, "dot": {"k": 0.17, "t": 3, "kind": "burn"}, "el": "ates"},
+    {"id": "alev_halkasi", "cls": "buyucu", "name": "Alev Halkası", "lv": 24, "cd": 5, "color": "#ff9a3a", "fx": "firering", "mul": 1.248, "aoe": 1, "dot": {"k": 0.22, "t": 4, "kind": "burn"}, "el": "ates"},
     {"id": "buyu_kalkani", "cls": "buyucu", "name": "Büyü Kalkanı", "lv": 28, "cd": 6, "color": "#b89cff", "fx": "manashield", "shield": {"p": 0.24, "t": 3}, "buff": {"atk": 0.16, "t": 4}},
-    {"id": "zaman_durdur", "cls": "buyucu", "name": "Zaman Durdur", "lv": 36, "cd": 6, "color": "#d8c4ff", "fx": "timestop", "mul": 1.65, "stun": 2},
-    {"id": "kiyamet", "cls": "buyucu", "name": "Kıyamet", "lv": 40, "cd": 8, "color": "#ff3a6a", "fx": "doom", "mul": 3.45, "ign": 0.285, "splash": 0.4, "drp": 1.0, "hb": {"p": 0.6, "t": 3}},
-    {"id": "ruh_sifasi", "cls": "mistik", "name": "Kutsal Şifa", "lv": 1, "cd": 4, "color": "#ffe9a0", "fx": "spiritheal", "mul": 1.4, "heal": {"p": 0.14}},
+    {"id": "zaman_durdur", "cls": "buyucu", "name": "Zaman Durdur", "lv": 36, "cd": 6, "color": "#d8c4ff", "fx": "timestop", "mul": 2.64, "stun": 2, "el": "buyu"},
+    {"id": "kiyamet", "cls": "buyucu", "name": "Kıyamet", "lv": 40, "cd": 8, "color": "#ff3a6a", "fx": "doom", "mul": 2.534, "ign": 0.285, "splash": 0.4, "drp": 1.0, "hb": {"p": 0.6, "t": 3}, "el": "ates"},
+    {"id": "ruh_sifasi", "cls": "mistik", "name": "Kutsal Şifa", "lv": 1, "cd": 4, "color": "#ffe9a0", "fx": "spiritheal", "mul": 1.72, "heal": {"p": 0.14}, "el": "buyu"},
     {"id": "sifa_ruzgari", "cls": "mistik", "name": "Işık Rüzgârı", "lv": 8, "cd": 5, "color": "#fff2b8", "fx": "healwind", "heal": {"p": 0.14, "all": 1}},
-    {"id": "ruh_oku", "cls": "mistik", "name": "Işık Oku", "lv": 12, "cd": 3, "color": "#ffd24a", "fx": "spiritbolt", "mul": 2.05, "ign": 0.15, "ls": 0.15},
+    {"id": "ruh_oku", "cls": "mistik", "name": "Işık Oku", "lv": 12, "cd": 3, "color": "#ffd24a", "fx": "spiritbolt", "mul": 1.693, "ign": 0.15, "ls": 0.15, "el": "buyu"},
     {"id": "atalar_gucu", "cls": "mistik", "name": "Kutsama", "lv": 20, "cd": 6, "color": "#ffd27a", "fx": "ancestors", "buff": {"atk": 0.18, "crit": 10, "t": 4, "all": 1}},
     {"id": "simsek_totemi", "cls": "mistik", "name": "Işık Savaşçısı", "lv": 24, "cd": 6, "color": "#ffe27a", "fx": "mnsummon", "mn": {"k": "isik", "n": "Işık Savaşçısı", "slot": "isik", "hp": 0, "mag": 5.0, "atk": 0, "tf": 0.38, "dt": 0.9, "t": 3}},
-    {"id": "lanet_bulutu", "cls": "mistik", "name": "Kutsal Ateş", "lv": 28, "cd": 5, "color": "#ffb347", "fx": "curse", "mul": 0.72, "aoe": 1, "dot": {"k": 0.3, "t": 4, "kind": "burn"}},
+    {"id": "lanet_bulutu", "cls": "mistik", "name": "Kutsal Ateş", "lv": 28, "cd": 5, "color": "#ffb347", "fx": "curse", "mul": 0.745, "aoe": 1, "dot": {"k": 0.3, "t": 4, "kind": "burn"}, "el": "buyu"},
     {"id": "koruyucu_ruh", "cls": "mistik", "name": "Koruyucu Melek", "lv": 36, "cd": 7, "color": "#fff0b0", "fx": "guardspirit", "shield": {"p": 0.13, "t": 3, "all": 1}, "heal": {"p": 0.06, "all": 1}},
-    {"id": "ruh_firtinasi", "cls": "mistik", "name": "Işık Fırtınası", "lv": 40, "cd": 8, "color": "#ffd860", "fx": "spiritstorm", "mul": 2.5, "ign": 0.15, "aoe": 1, "heal": {"p": 0.09, "all": 1}},
+    {"id": "ruh_firtinasi", "cls": "mistik", "name": "Işık Fırtınası", "lv": 40, "cd": 8, "color": "#ffd860", "fx": "spiritstorm", "mul": 1.962, "ign": 0.15, "aoe": 1, "heal": {"p": 0.09, "all": 1}, "el": "buyu"},
     {"id": "golge", "cls": "fedai", "name": "Gölge", "lv": 1, "cd": 5, "color": "#a58cff", "fx": "shadow", "stealth": {"t": 1, "b": 0.01}},
-    {"id": "hancer_sapla", "cls": "fedai", "name": "Hançer Sapla", "lv": 8, "cd": 4, "color": "#dcd6ff", "fx": "backstab", "mul": 0.84, "hits": 3, "crit": 10},
-    {"id": "zehirli_bicak", "cls": "fedai", "name": "Zehirli Bıçaklar", "lv": 12, "cd": 4, "color": "#7dff5a", "fx": "poisonblade", "mul": 0.68, "hits": 2, "dot": {"k": 0.34, "t": 3, "kind": "poison"}},
-    {"id": "duman_bombasi", "cls": "fedai", "name": "Duman Bombası", "lv": 20, "cd": 6, "color": "#b8b0d0", "fx": "smoke", "mul": 0.65, "aoe": 1, "stun": 1},
-    {"id": "kan_kesigi", "cls": "fedai", "name": "Kan Kesiği", "lv": 24, "cd": 5, "color": "#ff3a4a", "fx": "bleedcut", "mul": 1.95, "dot": {"k": 0.32, "t": 3, "kind": "bleed"}},
+    {"id": "hancer_sapla", "cls": "fedai", "name": "Hançer Sapla", "lv": 8, "cd": 4, "color": "#dcd6ff", "fx": "backstab", "mul": 0.841, "hits": 3, "crit": 10, "el": "fiz"},
+    {"id": "zehirli_bicak", "cls": "fedai", "name": "Zehirli Bıçaklar", "lv": 12, "cd": 4, "color": "#7dff5a", "fx": "poisonblade", "mul": 0.972, "hits": 2, "dot": {"k": 0.34, "t": 3, "kind": "poison"}, "el": "zehir"},
+    {"id": "duman_bombasi", "cls": "fedai", "name": "Duman Bombası", "lv": 20, "cd": 6, "color": "#b8b0d0", "fx": "smoke", "mul": 1.04, "aoe": 1, "stun": 1, "el": "fiz"},
+    {"id": "kan_kesigi", "cls": "fedai", "name": "Kan Kesiği", "lv": 24, "cd": 5, "color": "#ff3a4a", "fx": "bleedcut", "mul": 2.455, "dot": {"k": 0.32, "t": 3, "kind": "bleed"}, "el": "fiz"},
     {"id": "olum_isareti", "cls": "fedai", "name": "Ölüm İşareti", "lv": 28, "cd": 6, "color": "#ff5a7a", "fx": "deathmark", "buff": {"atk": 0.22, "crit": 20, "t": 4}},
-    {"id": "golge_dansi", "cls": "fedai", "name": "Gölge Dansı", "lv": 36, "cd": 7, "color": "#9a7cff", "fx": "shadowdance", "mul": 0.88, "hits": 4, "aoe": 1},
-    {"id": "suikast", "cls": "fedai", "name": "Suikast", "lv": 40, "cd": 7, "color": "#ff2a3a", "fx": "assassinate", "mul": 3.4, "ign": 0.3, "crit": 12},
-    {"id": "olum_oku", "cls": "ruhban", "name": "Ölüm Oku", "lv": 8, "cd": 3, "color": "#7dffb0", "fx": "deathbolt", "mul": 1.65, "ign": 0.2, "wk": {"p": 0.12, "t": 2}},
+    {"id": "golge_dansi", "cls": "fedai", "name": "Gölge Dansı", "lv": 36, "cd": 7, "color": "#9a7cff", "fx": "shadowdance", "mul": 0.632, "hits": 4, "aoe": 1, "el": "lanet"},
+    {"id": "suikast", "cls": "fedai", "name": "Suikast", "lv": 40, "cd": 7, "color": "#ff2a3a", "fx": "assassinate", "mul": 3.456, "ign": 0.3, "crit": 12, "el": "fiz"},
+    {"id": "olum_oku", "cls": "ruhban", "name": "Ölüm Oku", "lv": 8, "cd": 3, "color": "#7dffb0", "fx": "deathbolt", "mul": 1.206, "ign": 0.2, "wk": {"p": 0.12, "t": 2}, "el": "lanet"},
     {"id": "kemik_golem", "cls": "ruhban", "name": "Kemik Golem", "lv": 1, "cd": 5, "color": "#bff5e0", "fx": "mnsummon", "excl": "bk", "mn": {"k": "ayi", "n": "Kemik Golem", "slot": "bk", "hp": 0.72, "atk": 0.31, "tf": 0.34, "dt": 0.85}},
     {"id": "olum_sovalyesi", "cls": "ruhban", "name": "Ölüm Şövalyesi", "lv": 24, "cd": 5, "color": "#7fe8ff", "fx": "mnsummon", "excl": "bk", "mn": {"k": "kaplan", "n": "Ölüm Şövalyesi", "slot": "bk", "hp": 0.36, "atk": 0.48, "tf": 0.12, "dt": 1.5}},
     {"id": "kemik_zirh", "cls": "ruhban", "name": "Kemik Zırh", "lv": 12, "cd": 7, "color": "#d8f0e0", "fx": "bonearmor", "shield": {"p": 0.12, "t": 3, "all": 1}, "heal": {"p": 0.05, "all": 1}},
     {"id": "les_devi", "cls": "ruhban", "name": "Leş Devi", "lv": 20, "cd": 7, "color": "#8affd8", "fx": "mnsummon", "mn": {"k": "tepegoz", "n": "Leş Devi", "slot": "ruh", "hp": 0.45, "atk": 0.26, "tf": 0.18, "dt": 1.0, "t": 6}},
     {"id": "lich", "cls": "ruhban", "name": "Lich", "lv": 28, "cd": 7, "color": "#7fe8ff", "fx": "mnsummon", "mn": {"k": "erlik", "n": "Lich", "slot": "ruh", "hp": 0.36, "atk": 0.45, "tf": 0.12, "dt": 1.2, "t": 6}},
-    {"id": "ruh_emme", "cls": "ruhban", "name": "Ruh Emme", "lv": 36, "cd": 6, "color": "#6affc0", "fx": "souldrain", "mul": 1.45, "ign": 0.2, "ls": 0.25, "hb": {"p": 0.5, "t": 2}},
-    {"id": "kurt_surusu", "cls": "ruhban", "name": "Kurt Sürüsü", "lv": 40, "cd": 7, "color": "#8affd8", "fx": "wolfpack", "mul": 0.26, "hits": 8, "aoe": 1},
-    {"id": "ejder_ruhu", "cls": "binici", "name": "Ejder Ruhu", "lv": 1, "cd": 99, "color": "#ff3a2a", "fx": "dragonspirit", "mul": 1.2, "spirit": {"atk": 0.15, "cd": 15, "ls": 6, "hh": 0.012}},
-    {"id": "gok_darbesi", "cls": "binici", "name": "Gök Darbesi", "lv": 8, "cd": 4, "color": "#ffb24a", "fx": "skyleap", "mul": 1.65, "stun": 1},
-    {"id": "intikam", "cls": "binici", "name": "İntikam", "lv": 12, "cd": 6, "color": "#ff2a4a", "fx": "vengeance", "mul": 1.45, "sac": 0.08, "buff": {"atk": 0.55, "crit": 15, "t": 3}},
-    {"id": "kanli_yarma", "cls": "binici", "name": "Kanlı Yarma", "lv": 20, "cd": 4, "color": "#ff3a3a", "fx": "bleedcut", "mul": 1.35, "dot": {"k": 0.14, "t": 3, "kind": "bleed"}},
-    {"id": "donen_kilic", "cls": "binici", "name": "Kızıl Kasırga", "lv": 24, "cd": 4, "color": "#ff3a2a", "fx": "redstorm", "mul": 0.84, "hits": 3, "aoe": 1},
-    {"id": "ejder_nefesi", "cls": "binici", "name": "Ejder Nefesi", "lv": 28, "cd": 5, "color": "#ff6a1a", "fx": "dragonbreath", "mul": 1.35, "aoe": 1, "dot": {"k": 0.24, "t": 3, "kind": "burn"}},
-    {"id": "yer_sarsan", "cls": "binici", "name": "Ejder Mızrağı", "lv": 36, "cd": 5, "color": "#ff3a2a", "fx": "dragonspear", "mul": 2.65, "ign": 0.35},
-    {"id": "imha", "cls": "binici", "name": "İmha", "lv": 40, "cd": 8, "color": "#ff1a1a", "fx": "annihilate", "mul": 1.75, "ign": 0.25, "exe": 0.1},
-    {"id": "kalkan_hucumu", "cls": "muhafiz", "name": "Kalkan Hücumu", "lv": 44, "cd": 5, "color": "#ffd27a", "fx": "sx", "mul": 2.43, "stun": 1, "sx": ["kalkan_hucumu", "hit", 0, 1.05, 6, None]},
-    {"id": "goksel_kilic", "cls": "muhafiz", "name": "Göksel Kılıç", "lv": 52, "cd": 5, "color": "#fff0a0", "fx": "sx", "mul": 2.835, "ign": 0.3, "sx": ["goksel_kilic", "drop", 0, 1.3, 6, 0.9]},
-    {"id": "deprem_darbesi", "cls": "muhafiz", "name": "Dikenli Sur", "lv": 56, "cd": 7, "color": "#c8a060", "fx": "sx", "sx": ["deprem_darbesi", "self", 0, 1.45, 6, 0.9, 0, None, None], "shield": {"p": 0.4, "t": 3, "cap": 0.45}, "thorns": {"p": 0.12, "t": 3}},   # eski Deprem Darbesi: kimlik aynı · yerden dikenli toprak sur yükselir, hasarı emer ve kırılınca yok olur
-    {"id": "kan_yemini", "cls": "muhafiz", "name": "Kan Yemini", "lv": 60, "cd": 5, "color": "#ff4a4a", "fx": "sx", "mul": 2.857, "ls": 0.3, "sx": ["kan_yemini", "hit", 0, 1.15, 6, None]},
-    {"id": "adalet_cekici", "cls": "muhafiz", "name": "Adalet Çekici", "lv": 68, "cd": 6, "color": "#ffe08a", "fx": "sx", "mul": 2.981, "brk": 1, "vu": {"p": 0.12, "t": 3}, "sx": ["adalet_cekici", "drop", 0, 1.35, 6, 0.68]},
-    {"id": "isik_patlamasi", "cls": "muhafiz", "name": "Işık Patlaması", "lv": 72, "cd": 7, "color": "#fff6c8", "fx": "sx", "mul": 0.678, "hits": 3, "aoe": 1, "heal": {"p": 0.06}, "sx": ["isik_patlamasi", "aoe", 0, 1.2, 6, None]},
-    {"id": "muhafiz_hukmu", "cls": "muhafiz", "name": "Muhafızın Hükmü", "lv": 76, "cd": 7, "color": "#ffcf6b", "fx": "sx", "mul": 3.24, "ign": 0.5, "stun": 1, "sx": ["muhafiz_hukmu", "drop", 0, 1.45, 6, 0.8]},
+    {"id": "ruh_emme", "cls": "ruhban", "name": "Ruh Emme", "lv": 36, "cd": 6, "color": "#6affc0", "fx": "souldrain", "mul": 1.884, "ign": 0.2, "ls": 0.25, "hb": {"p": 0.5, "t": 2}, "el": "lanet"},
+    {"id": "kurt_surusu", "cls": "ruhban", "name": "Hayalet Sürüsü", "lv": 40, "cd": 7, "color": "#8affd8", "fx": "wolfpack", "mul": 0.25, "hits": 8, "aoe": 1, "el": "lanet"},
+    {"id": "ejder_ruhu", "cls": "binici", "name": "Ejder Ruhu", "lv": 1, "cd": 99, "color": "#ff3a2a", "fx": "dragonspirit", "mul": 1.2, "spirit": {"atk": 0.15, "cd": 15, "ls": 6, "hh": 0.012}, "el": "ates"},
+    {"id": "gok_darbesi", "cls": "binici", "name": "Gök Darbesi", "lv": 8, "cd": 4, "color": "#ffb24a", "fx": "skyleap", "mul": 2.324, "stun": 1, "el": "fiz"},
+    {"id": "intikam", "cls": "binici", "name": "İntikam", "lv": 12, "cd": 6, "color": "#ff2a4a", "fx": "vengeance", "mul": 0.87, "sac": 0.08, "buff": {"atk": 0.55, "crit": 15, "t": 3}, "el": "fiz"},
+    {"id": "kanli_yarma", "cls": "binici", "name": "Kanlı Yarma", "lv": 20, "cd": 4, "color": "#ff3a3a", "fx": "bleedcut", "mul": 2.16, "dot": {"k": 0.14, "t": 3, "kind": "bleed"}, "el": "fiz"},
+    {"id": "donen_kilic", "cls": "binici", "name": "Kızıl Kasırga", "lv": 24, "cd": 4, "color": "#ff3a2a", "fx": "redstorm", "mul": 0.597, "hits": 3, "aoe": 1, "el": "fiz"},
+    {"id": "ejder_nefesi", "cls": "binici", "name": "Ejder Nefesi", "lv": 28, "cd": 5, "color": "#ff6a1a", "fx": "dragonbreath", "mul": 1.507, "aoe": 1, "dot": {"k": 0.24, "t": 3, "kind": "burn"}, "el": "ates"},
+    {"id": "yer_sarsan", "cls": "binici", "name": "Ejder Kılıcı", "lv": 36, "cd": 5, "color": "#ff3a2a", "fx": "dragonspear", "mul": 2.989, "ign": 0.35, "el": "fiz"},
+    {"id": "imha", "cls": "binici", "name": "İmha", "lv": 40, "cd": 8, "color": "#ff1a1a", "fx": "annihilate", "mul": 2.8, "ign": 0.25, "exe": 0.1, "el": "fiz"},
+    {"id": "kalkan_hucumu", "cls": "muhafiz", "name": "Kalkan Hücumu", "lv": 44, "cd": 5, "color": "#ffd27a", "fx": "sx", "mul": 1.771, "stun": 1, "sx": ["kalkan_hucumu", "hit", 0, 1.05, 6, None], "el": "fiz", "hpd": 0.0422},
+    {"id": "goksel_kilic", "cls": "muhafiz", "name": "Göksel Kılıç", "lv": 52, "cd": 5, "color": "#fff0a0", "fx": "sx", "mul": 1.918, "ign": 0.3, "sx": ["goksel_kilic", "drop", 0, 1.3, 6, 0.9], "el": "buyu", "hpd": 0.0457},
+    {"id": "deprem_darbesi", "cls": "muhafiz", "name": "Dikenli Sur", "lv": 56, "cd": 7, "color": "#c8a060", "fx": "sx", "sx": ["deprem_darbesi", "self", 0, 1.45, 6, 0.9, 0, None, None], "shield": {"p": 0.4, "t": 3, "cap": 0.45}, "thorns": {"p": 0.12, "t": 3}},
+    {"id": "kan_yemini", "cls": "muhafiz", "name": "Kan Yemini", "lv": 60, "cd": 5, "color": "#ff4a4a", "fx": "sx", "mul": 1.942, "ls": 0.3, "sx": ["kan_yemini", "hit", 0, 1.15, 6, None], "el": "fiz", "hpd": 0.0462},
+    {"id": "adalet_cekici", "cls": "muhafiz", "name": "Adalet Çekici", "lv": 68, "cd": 6, "color": "#ffe08a", "fx": "sx", "mul": 1.687, "brk": 1, "vu": {"p": 0.12, "t": 3}, "sx": ["adalet_cekici", "drop", 0, 1.35, 6, 0.68], "el": "buyu", "hpd": 0.0402},
+    {"id": "isik_patlamasi", "cls": "muhafiz", "name": "Işık Patlaması", "lv": 72, "cd": 7, "color": "#fff6c8", "fx": "sx", "mul": 0.545, "hits": 3, "aoe": 1, "heal": {"p": 0.06}, "sx": ["isik_patlamasi", "aoe", 0, 1.2, 6, None], "el": "buyu", "hpd": 0.013},
+    {"id": "muhafiz_hukmu", "cls": "muhafiz", "name": "Muhafızın Hükmü", "lv": 76, "cd": 7, "color": "#ffcf6b", "fx": "sx", "mul": 2.111, "ign": 0.5, "stun": 1, "sx": ["muhafiz_hukmu", "drop", 0, 1.45, 6, 0.8], "el": "buyu", "hpd": 0.0503},
     {"id": "savas_narasi", "cls": "muhafiz", "name": "Savaş Narası", "lv": 16, "cd": 7, "color": "#ffb24a", "fx": "sx", "bs": 1, "buff": {"atk": 0.1, "crit": 6, "t": 4}, "sx": ["savas_narasi", "self", 0, 1.3, 1, 0.92, 1]},
     {"id": "tas_deri", "cls": "muhafiz", "name": "Taş Deri", "lv": 32, "cd": 7, "color": "#c8b89a", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3}, "sx": ["tas_deri", "self", 0, 1.3, 1, 0.88]},
     {"id": "kutsal_hale", "cls": "muhafiz", "name": "Kutsal Hale", "lv": 48, "cd": 7, "color": "#ffe9a8", "fx": "sx", "bs": 1, "shield": {"p": 0.18, "t": 3}, "sx": ["kutsal_hale", "self", 0, 1.35, 1, 0.86]},
     {"id": "dikenli_zirh", "cls": "muhafiz", "name": "Dikenli Zırh", "lv": 64, "cd": 7, "color": "#d0a070", "fx": "sx", "bs": 1, "thorns": {"p": 0.14, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["dikenli_zirh", "self", 0, 1.3, 1, 0.84]},
     {"id": "sovalye_yemini", "cls": "muhafiz", "name": "Şövalye Yemini", "lv": 80, "cd": 6, "color": "#fff0a0", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["sovalye_yemini", "self", 0, 1.25, 1, 0.86]},
-    {"id": "firtina_oku", "cls": "akinci", "name": "Fırtına Oku", "lv": 44, "cd": 5, "color": "#9fd8ff", "fx": "sx", "mul": 3.0, "crit": 15, "sx": ["firtina_oku", "proj", 0, 1.15, 1, None, 0, "pop", "firtina_oku_ok"]},
-    {"id": "kanli_ok", "cls": "akinci", "name": "Kanlı Ok", "lv": 52, "cd": 5, "color": "#ff3a4a", "fx": "sx", "mul": 2.331, "dot": {"k": 0.26, "t": 3, "kind": "bleed"}, "ls": 0.2, "sx": ["kanli_ok", "proj", 0, 1.15, 1, None, 0, "pop", "kanli_ok_ok"]},
-    {"id": "ok_kasirgasi", "cls": "akinci", "name": "Yıldız Oku", "lv": 56, "cd": 6, "color": "#d0f0ff", "fx": "sx", "mul": 0.577, "hits": 4, "aoe": 1, "sx": ["ok_kasirgasi", "aoe", 0, 1.45, 1, 0.93, 0, "rise", None]},
-    {"id": "ruh_avcisi", "cls": "akinci", "name": "Ruh Avcısı", "lv": 60, "cd": 6, "color": "#a0ffe0", "fx": "sx", "mul": 3.45, "ign": 0.4, "exe": 0.12, "sx": ["ruh_avcisi", "proj", 0, 1.3, 1, None, 0, "pop", "ruh_avcisi_ok"]},
-    {"id": "zehir_bulutu", "cls": "akinci", "name": "Zehir Bulutu", "lv": 68, "cd": 6, "color": "#86ff4a", "fx": "sx", "mul": 1.033, "hits": 2, "aoe": 1, "dot": {"k": 0.2, "t": 3, "kind": "poison"}, "sx": ["zehir_bulutu", "aoe", 0, 1.45, 1, 0.86, 0, "rise", None]},
-    {"id": "goktasi_oku", "cls": "akinci", "name": "Göktaşı Oku", "lv": 72, "cd": 6, "color": "#ff8a3a", "fx": "sx", "mul": 2.66, "splash": 0.5, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["goktasi_oku", "drop", 0, 1.5, 1, 0.86, 0, "fall", None]},
-    {"id": "bin_ok", "cls": "akinci", "name": "Bin Ok", "lv": 76, "cd": 7, "color": "#ffe9a8", "fx": "binok", "mul": 0.4, "hits": 7, "crit": 10, "aoe": 1},
+    {"id": "firtina_oku", "cls": "akinci", "name": "Fırtına Oku", "lv": 44, "cd": 5, "color": "#9fd8ff", "fx": "sx", "mul": 2.946, "crit": 15, "sx": ["firtina_oku", "proj", 0, 1.15, 1, None, 0, "pop", "firtina_oku_ok"], "el": "simsek"},
+    {"id": "kanli_ok", "cls": "akinci", "name": "Kanlı Ok", "lv": 52, "cd": 5, "color": "#ff3a4a", "fx": "sx", "mul": 2.5, "dot": {"k": 0.26, "t": 3, "kind": "bleed"}, "ls": 0.2, "sx": ["kanli_ok", "proj", 0, 1.15, 1, None, 0, "pop", "kanli_ok_ok"], "el": "fiz"},
+    {"id": "ok_kasirgasi", "cls": "akinci", "name": "Yıldız Oku", "lv": 56, "cd": 6, "color": "#d0f0ff", "fx": "sx", "mul": 0.579, "hits": 4, "aoe": 1, "sx": ["ok_kasirgasi", "aoe", 0, 1.45, 1, 0.93, 0, "rise", None], "el": "fiz"},
+    {"id": "ruh_avcisi", "cls": "akinci", "name": "Ruh Avcısı", "lv": 60, "cd": 6, "color": "#a0ffe0", "fx": "sx", "mul": 2.863, "ign": 0.4, "exe": 0.12, "sx": ["ruh_avcisi", "proj", 0, 1.3, 1, None, 0, "pop", "ruh_avcisi_ok"], "el": "lanet"},
+    {"id": "zehir_bulutu", "cls": "akinci", "name": "Zehir Bulutu", "lv": 68, "cd": 6, "color": "#86ff4a", "fx": "sx", "mul": 0.971, "hits": 2, "aoe": 1, "dot": {"k": 0.2, "t": 3, "kind": "poison"}, "sx": ["zehir_bulutu", "aoe", 0, 1.45, 1, 0.86, 0, "rise", None], "el": "zehir"},
+    {"id": "goktasi_oku", "cls": "akinci", "name": "Göktaşı Oku", "lv": 72, "cd": 6, "color": "#ff8a3a", "fx": "sx", "mul": 2.595, "splash": 0.5, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["goktasi_oku", "drop", 0, 1.5, 1, 0.86, 0, "fall", None], "el": "ates"},
+    {"id": "bin_ok", "cls": "akinci", "name": "Bin Ok", "lv": 76, "cd": 7, "color": "#ffe9a8", "fx": "binok", "mul": 0.363, "hits": 7, "crit": 10, "aoe": 1, "el": "fiz"},
     {"id": "avci_odagi", "cls": "akinci", "name": "Avcı Odağı", "lv": 16, "cd": 7, "color": "#ffd24a", "fx": "sx", "bs": 1, "buff": {"atk": 0.1, "crit": 10, "t": 4}, "sx": ["avci_odagi", "self", 0, 1.3, 1, 0.9, 1, "breath", None]},
     {"id": "ruzgar_adimi", "cls": "akinci", "name": "Rüzgâr Adımı", "lv": 32, "cd": 7, "color": "#c8f0ff", "fx": "sx", "bs": 1, "dr": {"p": 0.16, "t": 3}, "sx": ["ruzgar_adimi", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "doga_kalkani", "cls": "akinci", "name": "Doğa Kalkanı", "lv": 48, "cd": 7, "color": "#8aff9a", "fx": "sx", "bs": 1, "shield": {"p": 0.16, "t": 3}, "sx": ["doga_kalkani", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "dikenli_sarmasik", "cls": "akinci", "name": "Dikenli Sarmaşık", "lv": 64, "cd": 7, "color": "#7acf5a", "fx": "sx", "bs": 1, "thorns": {"p": 0.12, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["dikenli_sarmasik", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "orman_sifasi", "cls": "akinci", "name": "Orman Şifası", "lv": 80, "cd": 6, "color": "#9affb0", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["orman_sifasi", "self", 0, 1.25, 1, 0.86, 0, "breath", None]},
-    {"id": "kristal_mizrak", "cls": "buyucu", "name": "Kristal Mızrak", "lv": 44, "cd": 5, "color": "#8fe0ff", "fx": "sx", "mul": 2.7, "ign": 0.225, "stun": 1, "sx": ["kristal_mizrak", "proj", 0, 1.25, 1, 0.8, 0, "pop", "kristal_mizrak_ok"]},
-    {"id": "alev_seli", "cls": "buyucu", "name": "Alev Seli", "lv": 52, "cd": 6, "color": "#ff6a2a", "fx": "sx", "mul": 0.904, "hits": 2, "aoe": 1, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["alev_seli", "aoe", 0, 1.6, 1, 0.76, 0, "rise", None]},
-    {"id": "yildirim_firtinasi", "cls": "buyucu", "name": "Tipi", "lv": 56, "cd": 6, "color": "#cfefff", "fx": "sx", "mul": 1.1, "hits": 2, "aoe": 1, "stun": 1, "sx": ["yildirim_firtinasi", "aoe", 0, 1.6, 6, 0.95, 0, None, None]},   # eski Yıldırım Fırtınası: kimlik aynı kaldı (kitapla alınan seviyeler korunur)
-    {"id": "ruh_yakan", "cls": "buyucu", "name": "Ruh Yakan", "lv": 60, "cd": 5, "color": "#c890ff", "fx": "sx", "mul": 3.174, "ls": 0.25, "sx": ["ruh_yakan", "proj", 0, 1.2, 1, None, 0, "pop", "ruh_yakan_ok"]},
-    {"id": "kara_delik", "cls": "buyucu", "name": "Kara Delik", "lv": 68, "cd": 7, "color": "#8a4aff", "fx": "sx", "mul": 1.159, "hits": 2, "aoe": 1, "vu": {"p": 0.15, "t": 3}, "sx": ["kara_delik", "aoe", 0, 1.35, 1, None, 0, "spin", None]},
-    {"id": "ejder_atesi", "cls": "buyucu", "name": "Ejder Ateşi", "lv": 72, "cd": 6, "color": "#4aa8ff", "fx": "sx", "mul": 1.8, "aoe": 1, "dot": {"k": 0.28, "t": 3, "kind": "burn"}, "sx": ["ejder_atesi", "proj", 0, 1.4, 1, None, 0, "pop", "ejder_atesi_ok"]},
-    {"id": "kiyamet_meteoru", "cls": "buyucu", "name": "Kıyamet Meteoru", "lv": 76, "cd": 8, "color": "#ff3a2a", "fx": "sx", "mul": 1.26, "hits": 2, "aoe": 1, "stun": 1, "sx": ["kiyamet_meteoru", "drop", 0, 1.6, 1, 0.84, 0, "fall", None]},
+    {"id": "kristal_mizrak", "cls": "buyucu", "name": "Kristal Mızrak", "lv": 44, "cd": 5, "color": "#8fe0ff", "fx": "sx", "mul": 2.754, "ign": 0.225, "stun": 1, "sx": ["kristal_mizrak", "proj", 0, 1.25, 1, 0.8, 0, "pop", "kristal_mizrak_ok"], "el": "buyu"},
+    {"id": "alev_seli", "cls": "buyucu", "name": "Alev Seli", "lv": 52, "cd": 6, "color": "#ff6a2a", "fx": "sx", "mul": 0.954, "hits": 2, "aoe": 1, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["alev_seli", "aoe", 0, 1.6, 1, 0.76, 0, "rise", None], "el": "ates"},
+    {"id": "yildirim_firtinasi", "cls": "buyucu", "name": "Tipi", "lv": 56, "cd": 6, "color": "#cfefff", "fx": "sx", "mul": 1.09, "hits": 2, "aoe": 1, "stun": 1, "sx": ["yildirim_firtinasi", "aoe", 0, 1.6, 6, 0.95, 0, None, None], "el": "simsek"},
+    {"id": "ruh_yakan", "cls": "buyucu", "name": "Ruh Yakan", "lv": 60, "cd": 5, "color": "#c890ff", "fx": "sx", "mul": 3.278, "ls": 0.25, "sx": ["ruh_yakan", "proj", 0, 1.2, 1, None, 0, "pop", "ruh_yakan_ok"], "el": "lanet"},
+    {"id": "kara_delik", "cls": "buyucu", "name": "Kara Delik", "lv": 68, "cd": 7, "color": "#8a4aff", "fx": "sx", "mul": 1.075, "hits": 2, "aoe": 1, "vu": {"p": 0.15, "t": 3}, "sx": ["kara_delik", "aoe", 0, 1.35, 1, None, 0, "spin", None], "el": "buyu"},
+    {"id": "ejder_atesi", "cls": "buyucu", "name": "Ejder Ateşi", "lv": 72, "cd": 6, "color": "#4aa8ff", "fx": "sx", "mul": 1.909, "aoe": 1, "dot": {"k": 0.28, "t": 3, "kind": "burn"}, "sx": ["ejder_atesi", "proj", 0, 1.4, 1, None, 0, "pop", "ejder_atesi_ok"], "el": "ates"},
+    {"id": "kiyamet_meteoru", "cls": "buyucu", "name": "Kıyamet Meteoru", "lv": 76, "cd": 8, "color": "#ff3a2a", "fx": "sx", "mul": 1.421, "hits": 2, "aoe": 1, "stun": 1, "sx": ["kiyamet_meteoru", "drop", 0, 1.6, 1, 0.84, 0, "fall", None], "el": "ates"},
     {"id": "buyu_odagi", "cls": "buyucu", "name": "Büyü Odağı", "lv": 16, "cd": 7, "color": "#c890ff", "fx": "sx", "bs": 1, "buff": {"atk": 0.12, "crit": 6, "t": 4}, "sx": ["buyu_odagi", "self", 0, 1.3, 1, 0.9, 1, "breath", None]},
     {"id": "buz_zirhi", "cls": "buyucu", "name": "Buz Zırhı", "lv": 32, "cd": 7, "color": "#9fe4ff", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3}, "sx": ["buz_zirhi", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "mana_kalkani", "cls": "buyucu", "name": "Mana Kalkanı", "lv": 48, "cd": 7, "color": "#8fb8ff", "fx": "sx", "bs": 1, "shield": {"p": 0.18, "t": 3}, "sx": ["mana_kalkani", "self", 0, 1.25, 1, 0.88, 0, "breath", None]},
     {"id": "alev_halesi", "cls": "buyucu", "name": "Alev Halesi", "lv": 64, "cd": 7, "color": "#ff7a3a", "fx": "sx", "bs": 1, "thorns": {"p": 0.14, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["alev_halesi", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "zaman_bukulmesi", "cls": "buyucu", "name": "Zaman Bükülmesi", "lv": 80, "cd": 6, "color": "#d8c8ff", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["zaman_bukulmesi", "self", 0, 1.25, 1, 0.9, 0, "breath", None]},
-    {"id": "isik_mizragi", "cls": "mistik", "name": "Işık Mızrağı", "lv": 44, "cd": 5, "color": "#fff3b0", "fx": "sx", "mul": 1.989, "heal": {"p": 0.08}, "sx": ["isik_mizragi", "proj", 0, 1.25, 1, None, 0, "pop", "isik_mizragi_ok"]},
-    {"id": "kutsal_ates", "cls": "mistik", "name": "Arındırıcı Alev", "lv": 52, "cd": 5, "color": "#ffb84a", "fx": "sx", "mul": 2.015, "dot": {"k": 0.24, "t": 3, "kind": "burn"}, "hb": {"p": 0.3, "t": 3}, "sx": ["kutsal_ates", "aoe", 0, 1.4, 1, 0.9, 0, "rise", None]},
-    {"id": "arinma_dalgasi", "cls": "mistik", "name": "Arınma Dalgası", "lv": 56, "cd": 6, "color": "#a0fff0", "fx": "sx", "mul": 0.766, "hits": 2, "aoe": 1, "heal": {"p": 0.07, "all": 1}, "sx": ["arinma_dalgasi", "aoe", 0, 1.6, 1, 0.78, 0, "rise", None]},
-    {"id": "ruh_bagi", "cls": "mistik", "name": "Ruh Bağı", "lv": 60, "cd": 5, "color": "#9affc8", "fx": "sx", "mul": 2.476, "ls": 0.35, "sx": ["ruh_bagi", "proj", 0, 1.3, 1, None, 0, "pop", "ruh_bagi_ok"]},
-    {"id": "goksel_yargi", "cls": "mistik", "name": "Göksel Yargı", "lv": 68, "cd": 6, "color": "#ffe08a", "fx": "sx", "mul": 2.527, "ign": 0.4, "stun": 1, "sx": ["goksel_yargi", "drop", 0, 1.6, 1, 0.9, 0, "rain", None]},
-    {"id": "safak_patlamasi", "cls": "mistik", "name": "Şafak Patlaması", "lv": 72, "cd": 7, "color": "#ffd27a", "fx": "sx", "mul": 0.588, "hits": 3, "aoe": 1, "heal": {"p": 0.08, "all": 1}, "sx": ["safak_patlamasi", "aoe", 0, 1.5, 1, 0.78, 0, "rise", None]},
-    {"id": "melek_gazabi", "cls": "mistik", "name": "Melek Gazabı", "lv": 76, "cd": 7, "color": "#fff6c8", "fx": "sx", "mul": 2.87, "vu": {"p": 0.12, "t": 3}, "sx": ["melek_gazabi", "drop", 0, 1.7, 1, 0.9, 0, "rain", None]},
+    {"id": "isik_mizragi", "cls": "mistik", "name": "Işık Mızrağı", "lv": 44, "cd": 5, "color": "#fff3b0", "fx": "sx", "mul": 2.521, "heal": {"p": 0.08}, "sx": ["isik_mizragi", "proj", 0, 1.25, 1, None, 0, "pop", "isik_mizragi_ok"], "el": "buyu"},
+    {"id": "kutsal_ates", "cls": "mistik", "name": "Arındırıcı Alev", "lv": 52, "cd": 5, "color": "#ffb84a", "fx": "sx", "mul": 1.745, "dot": {"k": 0.24, "t": 3, "kind": "burn"}, "hb": {"p": 0.3, "t": 3}, "sx": ["kutsal_ates", "aoe", 0, 1.4, 1, 0.9, 0, "rise", None], "el": "buyu"},
+    {"id": "arinma_dalgasi", "cls": "mistik", "name": "Arınma Dalgası", "lv": 56, "cd": 6, "color": "#a0fff0", "fx": "sx", "mul": 0.908, "hits": 2, "aoe": 1, "heal": {"p": 0.07, "all": 1}, "sx": ["arinma_dalgasi", "aoe", 0, 1.6, 1, 0.78, 0, "rise", None], "el": "buyu"},
+    {"id": "ruh_bagi", "cls": "mistik", "name": "Ruh Bağı", "lv": 60, "cd": 5, "color": "#9affc8", "fx": "sx", "mul": 2.54, "ls": 0.35, "sx": ["ruh_bagi", "proj", 0, 1.3, 1, None, 0, "pop", "ruh_bagi_ok"], "el": "buyu"},
+    {"id": "goksel_yargi", "cls": "mistik", "name": "Göksel Yargı", "lv": 68, "cd": 6, "color": "#ffe08a", "fx": "sx", "mul": 2.536, "ign": 0.4, "stun": 1, "sx": ["goksel_yargi", "drop", 0, 1.6, 1, 0.9, 0, "rain", None], "el": "simsek"},
+    {"id": "safak_patlamasi", "cls": "mistik", "name": "Şafak Patlaması", "lv": 72, "cd": 7, "color": "#ffd27a", "fx": "sx", "mul": 0.698, "hits": 3, "aoe": 1, "heal": {"p": 0.08, "all": 1}, "sx": ["safak_patlamasi", "aoe", 0, 1.5, 1, 0.78, 0, "rise", None], "el": "buyu"},
+    {"id": "melek_gazabi", "cls": "mistik", "name": "Melek Gazabı", "lv": 76, "cd": 7, "color": "#fff6c8", "fx": "sx", "mul": 2.916, "vu": {"p": 0.12, "t": 3}, "sx": ["melek_gazabi", "drop", 0, 1.7, 1, 0.9, 0, "rain", None], "el": "buyu"},
     {"id": "kutsama", "cls": "mistik", "name": "Kutsal Lütuf", "lv": 16, "cd": 7, "color": "#ffe08a", "fx": "sx", "bs": 1, "buff": {"atk": 0.1, "crit": 6, "t": 4, "all": 1}, "sx": ["kutsama", "self", 0, 1.3, 1, 0.92, 1, "breath", None]},
     {"id": "isik_pecesi", "cls": "mistik", "name": "Işık Peçesi", "lv": 32, "cd": 7, "color": "#fff3c8", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3, "all": 1}, "sx": ["isik_pecesi", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "melek_kanadi", "cls": "mistik", "name": "Melek Kanadı", "lv": 48, "cd": 7, "color": "#fff6e0", "fx": "sx", "bs": 1, "shield": {"p": 0.18, "t": 3, "all": 1}, "sx": ["melek_kanadi", "self", 0, 1.45, 1, 0.88, 1, "breath", None]},
     {"id": "kutsal_diken", "cls": "mistik", "name": "Kutsal Diken", "lv": 64, "cd": 7, "color": "#ffd27a", "fx": "sx", "bs": 1, "thorns": {"p": 0.12, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["kutsal_diken", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "yeniden_dogus", "cls": "mistik", "name": "Yeniden Doğuş", "lv": 80, "cd": 6, "color": "#a0fff0", "fx": "sx", "bs": 1, "heal": {"p": 0.14, "all": 1}, "sx": ["yeniden_dogus", "self", 0, 1.4, 1, 0.92, 1, "breath", None]},
-    {"id": "golge_pencesi", "cls": "fedai", "name": "Kanlı Düşüş", "lv": 44, "cd": 6, "color": "#ff3a4a", "fx": "sx", "mul": 0.6, "hits": 3, "crit": 12, "aoe": 1, "sx": ["golge_pencesi", "hit", 0, 1.25, 1, None, 0, "pop", None]},
-    {"id": "kan_dansi", "cls": "fedai", "name": "Kan Dansı", "lv": 52, "cd": 5, "color": "#ff3a4a", "fx": "sx", "mul": 2.331, "dot": {"k": 0.26, "t": 3, "kind": "bleed"}, "ls": 0.25, "sx": ["kan_dansi", "hit", 0, 1.35, 1, None, 0, "spin", None]},
-    {"id": "zehir_yagmuru", "cls": "fedai", "name": "Gölge Klonu", "lv": 56, "cd": 8, "color": "#b48cff", "fx": "mnsummon", "mn": {"k": "klon", "n": "Gölge Klonu", "slot": "klon", "hp": 0.5, "atk": 0.45, "tf": 1.0, "dt": 1.0, "t": 99, "cl": 1}},   # eski Zehir Yağmuru: kimlik aynı (kitap seviyeleri korunur) · yerine kopyasını bırakıp düşmanın arkasına geçer
-    {"id": "bogaz_kesen", "cls": "fedai", "name": "Boğaz Kesen", "lv": 60, "cd": 6, "color": "#ff5a5a", "fx": "sx", "mul": 3.45, "exe": 0.15, "sx": ["bogaz_kesen", "hit", 0, 1.3, 1, None, 0, "pop", None]},
-    {"id": "golge_firtinasi", "cls": "fedai", "name": "Gölge Fırtınası", "lv": 68, "cd": 7, "color": "#9a5cff", "fx": "sx", "mul": 0.504, "hits": 5, "aoe": 1, "sx": ["golge_firtinasi", "aoe", 0, 1.5, 1, 0.9, 0, "rise", None]},
-    {"id": "olumcul_hancer", "cls": "fedai", "name": "Ölümcül Hançer", "lv": 72, "cd": 6, "color": "#e0d0ff", "fx": "sx", "mul": 3.8, "crit": 25, "ign": 0.3, "sx": ["olumcul_hancer", "proj", 0, 1.25, 1, None, 0, "pop", "olumcul_hancer_ok"]},
-    {"id": "karanlik_infaz", "cls": "fedai", "name": "Karanlık İnfaz", "lv": 76, "cd": 7, "color": "#6a2aff", "fx": "sx", "mul": 4.0, "ign": 0.5, "exe": 0.18, "sx": ["karanlik_infaz", "drop", 0, 1.6, 1, 0.88, 0, "rain", None]},
+    {"id": "golge_pencesi", "cls": "fedai", "name": "Kanlı Düşüş", "lv": 44, "cd": 6, "color": "#ff3a4a", "fx": "sx", "mul": 0.73, "hits": 3, "crit": 12, "aoe": 1, "sx": ["golge_pencesi", "hit", 0, 1.25, 1, None, 0, "pop", None], "el": "lanet"},
+    {"id": "kan_dansi", "cls": "fedai", "name": "Kan Dansı", "lv": 52, "cd": 5, "color": "#ff3a4a", "fx": "sx", "mul": 2.615, "dot": {"k": 0.26, "t": 3, "kind": "bleed"}, "ls": 0.25, "sx": ["kan_dansi", "hit", 0, 1.35, 1, None, 0, "spin", None], "el": "fiz"},
+    {"id": "zehir_yagmuru", "cls": "fedai", "name": "Gölge Klonu", "lv": 56, "cd": 8, "color": "#b48cff", "fx": "mnsummon", "mn": {"k": "klon", "n": "Gölge Klonu", "slot": "klon", "hp": 0.5, "atk": 0.45, "tf": 1.0, "dt": 1.0, "t": 99, "cl": 1}},
+    {"id": "bogaz_kesen", "cls": "fedai", "name": "Boğaz Kesen", "lv": 60, "cd": 6, "color": "#ff5a5a", "fx": "sx", "mul": 3.331, "exe": 0.15, "sx": ["bogaz_kesen", "hit", 0, 1.3, 1, None, 0, "pop", None], "el": "fiz"},
+    {"id": "golge_firtinasi", "cls": "fedai", "name": "Gölge Fırtınası", "lv": 68, "cd": 7, "color": "#9a5cff", "fx": "sx", "mul": 0.554, "hits": 5, "aoe": 1, "sx": ["golge_firtinasi", "aoe", 0, 1.5, 1, 0.9, 0, "rise", None], "el": "lanet"},
+    {"id": "olumcul_hancer", "cls": "fedai", "name": "Ölümcül Hançer", "lv": 72, "cd": 6, "color": "#e0d0ff", "fx": "sx", "mul": 3.197, "crit": 25, "ign": 0.3, "sx": ["olumcul_hancer", "proj", 0, 1.25, 1, None, 0, "pop", "olumcul_hancer_ok"], "el": "fiz"},
+    {"id": "karanlik_infaz", "cls": "fedai", "name": "Karanlık İnfaz", "lv": 76, "cd": 7, "color": "#6a2aff", "fx": "sx", "mul": 3.24, "ign": 0.5, "exe": 0.18, "sx": ["karanlik_infaz", "drop", 0, 1.6, 1, 0.88, 0, "rain", None], "el": "lanet"},
     {"id": "kan_hirsi", "cls": "fedai", "name": "Kan Hırsı", "lv": 16, "cd": 7, "color": "#ff3a4a", "fx": "sx", "bs": 1, "buff": {"atk": 0.12, "crit": 10, "t": 4}, "sx": ["kan_hirsi", "self", 0, 1.3, 1, 0.92, 1, "breath", None]},
     {"id": "duman_perdesi", "cls": "fedai", "name": "Duman Perdesi", "lv": 32, "cd": 7, "color": "#a8a0b8", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3}, "sx": ["duman_perdesi", "self", 0, 1.3, 1, 0.86, 0, "breath", None]},
     {"id": "golge_zirhi", "cls": "fedai", "name": "Gölge Zırhı", "lv": 48, "cd": 7, "color": "#9a5cff", "fx": "sx", "bs": 1, "shield": {"p": 0.16, "t": 3}, "sx": ["golge_zirhi", "self", 0, 1.3, 1, 0.86, 0, "breath", None]},
     {"id": "zehirli_diken", "cls": "fedai", "name": "Zehirli Diken", "lv": 64, "cd": 7, "color": "#86ff4a", "fx": "sx", "bs": 1, "thorns": {"p": 0.14, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["zehirli_diken", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "karanlik_yenilenme", "cls": "fedai", "name": "Karanlık Yenilenme", "lv": 80, "cd": 6, "color": "#c890ff", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["karanlik_yenilenme", "self", 0, 1.3, 1, 0.9, 0, "breath", None]},
-    {"id": "ruh_zinciri", "cls": "ruhban", "name": "Ruh Zinciri", "lv": 44, "cd": 5, "color": "#7dffb0", "fx": "sx", "mul": 1.711, "wk": {"p": 0.14, "t": 3}, "sx": ["ruh_zinciri", "proj", 0, 1.25, 1, None, 0, "pop", "ruh_zinciri_ok"]},
-    {"id": "veba_bulutu", "cls": "ruhban", "name": "Veba Bulutu", "lv": 52, "cd": 6, "color": "#9aff6a", "fx": "sx", "mul": 0.561, "hits": 2, "aoe": 1, "dot": {"k": 0.18, "t": 3, "kind": "poison"}, "hb": {"p": 0.3, "t": 2}, "sx": ["veba_bulutu", "aoe", 0, 1.5, 1, 0.86, 0, "rise", None]},
-    {"id": "kemik_mizrak", "cls": "ruhban", "name": "İblis Paktı", "lv": 56, "cd": 8, "color": "#ff4a3a", "fx": "pakt", "buff": {"atk": 0.3, "t": 4}, "dr": {"p": 0.2, "t": 4}, "heal": {"p": 0.12}, "pakt": {"p": 0.35, "t": 4}},   # eski Kemik Mızrak: kimlik aynı · iblise dönüşür, kendisi ve yaratıkları güçlenir
-    {"id": "can_hasadi", "cls": "ruhban", "name": "Can Hasadı", "lv": 60, "cd": 6, "color": "#6affc0", "fx": "sx", "mul": 1.3, "ls": 0.2, "aoe": 1, "sx": ["can_hasadi", "hit", 0, 1.35, 1, None, 0, "pop", None]},
-    {"id": "lanet_cemberi", "cls": "ruhban", "name": "Lanet Çemberi", "lv": 68, "cd": 7, "color": "#8aff9a", "fx": "sx", "mul": 0.719, "hits": 2, "aoe": 1, "wk": {"p": 0.12, "t": 3}, "vu": {"p": 0.1, "t": 3}, "sx": ["lanet_cemberi", "aoe", 0, 1.3, 6, None, 0, None, None]},
-    {"id": "olum_dalgasi", "cls": "ruhban", "name": "Ölüm Dalgası", "lv": 72, "cd": 7, "color": "#5affa0", "fx": "sx", "mul": 0.825, "hits": 2, "aoe": 1, "sx": ["olum_dalgasi", "aoe", 0, 1.6, 1, 0.84, 0, "rise", None]},
-    {"id": "ruh_kiyameti", "cls": "ruhban", "name": "Ruh Kıyameti", "lv": 76, "cd": 7, "color": "#3aff8a", "fx": "sx", "mul": 1.835, "dot": {"k": 0.24, "t": 3, "kind": "poison"}, "ls": 0.2, "sx": ["ruh_kiyameti", "aoe", 0, 1.55, 1, 0.88, 0, "rise", None]},
+    {"id": "ruh_zinciri", "cls": "ruhban", "name": "Ruh Zinciri", "lv": 44, "cd": 5, "color": "#7dffb0", "fx": "sx", "mul": 1.709, "wk": {"p": 0.14, "t": 3}, "sx": ["ruh_zinciri", "proj", 0, 1.25, 1, None, 0, "pop", "ruh_zinciri_ok"], "el": "lanet"},
+    {"id": "veba_bulutu", "cls": "ruhban", "name": "Veba Bulutu", "lv": 52, "cd": 6, "color": "#9aff6a", "fx": "sx", "mul": 0.623, "hits": 2, "aoe": 1, "dot": {"k": 0.18, "t": 3, "kind": "poison"}, "hb": {"p": 0.3, "t": 2}, "sx": ["veba_bulutu", "aoe", 0, 1.5, 1, 0.86, 0, "rise", None], "el": "zehir"},
+    {"id": "kemik_mizrak", "cls": "ruhban", "name": "İblis Paktı", "lv": 56, "cd": 8, "color": "#ff4a3a", "fx": "pakt", "buff": {"atk": 0.3, "t": 4}, "dr": {"p": 0.2, "t": 4}, "heal": {"p": 0.12}, "pakt": {"p": 0.35, "t": 4}},
+    {"id": "can_hasadi", "cls": "ruhban", "name": "Can Hasadı", "lv": 60, "cd": 6, "color": "#6affc0", "fx": "sx", "mul": 1.794, "ls": 0.2, "aoe": 1, "sx": ["can_hasadi", "hit", 0, 1.35, 1, None, 0, "pop", None], "el": "lanet"},
+    {"id": "lanet_cemberi", "cls": "ruhban", "name": "Lanet Çemberi", "lv": 68, "cd": 7, "color": "#8aff9a", "fx": "sx", "mul": 0.628, "hits": 2, "aoe": 1, "wk": {"p": 0.12, "t": 3}, "vu": {"p": 0.1, "t": 3}, "sx": ["lanet_cemberi", "aoe", 0, 1.3, 6, None, 0, None, None], "el": "lanet"},
+    {"id": "olum_dalgasi", "cls": "ruhban", "name": "Ölüm Dalgası", "lv": 72, "cd": 7, "color": "#5affa0", "fx": "sx", "mul": 1.093, "hits": 2, "aoe": 1, "sx": ["olum_dalgasi", "aoe", 0, 1.6, 1, 0.84, 0, "rise", None], "el": "lanet"},
+    {"id": "ruh_kiyameti", "cls": "ruhban", "name": "Ruh Kıyameti", "lv": 76, "cd": 7, "color": "#3aff8a", "fx": "sx", "mul": 2.795, "dot": {"k": 0.24, "t": 3, "kind": "poison"}, "ls": 0.2, "sx": ["ruh_kiyameti", "aoe", 0, 1.55, 1, 0.88, 0, "rise", None], "el": "zehir"},
     {"id": "karanlik_pakt", "cls": "ruhban", "name": "Karanlık Pakt", "lv": 16, "cd": 7, "color": "#7dffb0", "fx": "sx", "bs": 1, "buff": {"atk": 0.12, "crit": 6, "t": 4}, "sx": ["karanlik_pakt", "self", 0, 1.3, 1, 0.92, 1, "breath", None]},
     {"id": "kemik_kafes", "cls": "ruhban", "name": "Kemik Kafes", "lv": 32, "cd": 7, "color": "#e8e0c8", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3}, "sx": ["kemik_kafes", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
     {"id": "ruh_kalkani", "cls": "ruhban", "name": "Ruh Kalkanı", "lv": 48, "cd": 7, "color": "#6affc0", "fx": "sx", "bs": 1, "shield": {"p": 0.18, "t": 3}, "sx": ["ruh_kalkani", "self", 0, 1.3, 1, 0.86, 0, "breath", None]},
     {"id": "kemik_dikenleri", "cls": "ruhban", "name": "Kemik Dikenleri", "lv": 64, "cd": 7, "color": "#d8d0b0", "fx": "sx", "bs": 1, "thorns": {"p": 0.14, "t": 3}, "dr": {"p": 0.06, "t": 3}, "sx": ["kemik_dikenleri", "self", 0, 1.25, 1, 0.6, 0, "breath", None]},
     {"id": "olumsuzluk", "cls": "ruhban", "name": "Ölümsüzlük", "lv": 80, "cd": 6, "color": "#3aff8a", "fx": "sx", "bs": 1, "heal": {"p": 0.12}, "sx": ["olumsuzluk", "self", 0, 1.3, 1, 0.88, 0, "breath", None]},
-    {"id": "ejder_pencesi", "cls": "binici", "name": "Ejder Pençesi", "lv": 44, "cd": 5, "color": "#ff6a3a", "fx": "sx", "mul": 1.08, "hits": 2, "crit": 10, "sx": ["ejder_pencesi", "hit", 0, 1.3, 1, None, 0, "pop", None]},
-    {"id": "alev_kanadi", "cls": "binici", "name": "Alev Kanadı", "lv": 52, "cd": 6, "color": "#ff7a2a", "fx": "sx", "mul": 0.651, "hits": 2, "aoe": 1, "dot": {"k": 0.18, "t": 3, "kind": "burn"}, "sx": ["alev_kanadi", "aoe", 0, 1.5, 1, 0.82, 0, "rise", None]},
-    {"id": "gok_gurultusu", "cls": "binici", "name": "Gök Gürültüsü", "lv": 56, "cd": 6, "color": "#b9d8ff", "fx": "sx", "mul": 2.138, "stun": 1, "sx": ["gok_gurultusu", "drop", 0, 1.55, 1, 0.88, 0, "rain", None]},
-    {"id": "kan_ejderi", "cls": "binici", "name": "Kan Ejderi", "lv": 60, "cd": 5, "color": "#ff2a3a", "fx": "sx", "mul": 2.285, "ls": 0.3, "sx": ["kan_ejderi", "hit", 0, 1.4, 1, None, 0, "pop", None]},
-    {"id": "ejder_kasirgasi", "cls": "binici", "name": "Ejder Kasırgası", "lv": 68, "cd": 7, "color": "#ff9a5a", "fx": "sx", "mul": 0.363, "hits": 5, "aoe": 1, "sx": ["ejder_kasirgasi", "aoe", 0, 1.55, 1, 0.9, 0, "rise", None]},
-    {"id": "lav_yarigi", "cls": "binici", "name": "Lav Yarığı", "lv": 72, "cd": 6, "color": "#ff5a1a", "fx": "sx", "mul": 1.915, "splash": 0.5, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["lav_yarigi", "aoe", 0, 1.6, 1, 0.66, 0, "rise", None]},
-    {"id": "kadim_ejder", "cls": "binici", "name": "Kadim Ejder", "lv": 76, "cd": 8, "color": "#ff3a1a", "fx": "sx", "mul": 2.88, "ign": 0.4, "sx": ["kadim_ejder", "drop", 0, 1.7, 1, 0.9, 0, "rain", None]},
+    {"id": "ejder_pencesi", "cls": "binici", "name": "Ejder Pençesi", "lv": 44, "cd": 5, "color": "#ff6a3a", "fx": "sx", "mul": 1.62, "hits": 2, "crit": 10, "sx": ["ejder_pencesi", "hit", 0, 1.3, 1, None, 0, "pop", None], "el": "fiz"},
+    {"id": "alev_kanadi", "cls": "binici", "name": "Alev Kanadı", "lv": 52, "cd": 6, "color": "#ff7a2a", "fx": "sx", "mul": 1.022, "hits": 2, "aoe": 1, "dot": {"k": 0.18, "t": 3, "kind": "burn"}, "sx": ["alev_kanadi", "aoe", 0, 1.5, 1, 0.82, 0, "rise", None], "el": "ates"},
+    {"id": "gok_gurultusu", "cls": "binici", "name": "Gök Gürültüsü", "lv": 56, "cd": 6, "color": "#b9d8ff", "fx": "sx", "mul": 3.421, "stun": 1, "sx": ["gok_gurultusu", "drop", 0, 1.55, 1, 0.88, 0, "rain", None], "el": "simsek"},
+    {"id": "kan_ejderi", "cls": "binici", "name": "Kan Ejderi", "lv": 60, "cd": 5, "color": "#ff2a3a", "fx": "sx", "mul": 3.295, "ls": 0.3, "sx": ["kan_ejderi", "hit", 0, 1.4, 1, None, 0, "pop", None], "el": "fiz"},
+    {"id": "ejder_kasirgasi", "cls": "binici", "name": "Ejder Kasırgası", "lv": 68, "cd": 7, "color": "#ff9a5a", "fx": "sx", "mul": 0.564, "hits": 5, "aoe": 1, "sx": ["ejder_kasirgasi", "aoe", 0, 1.55, 1, 0.9, 0, "rise", None], "el": "fiz"},
+    {"id": "lav_yarigi", "cls": "binici", "name": "Lav Yarığı", "lv": 72, "cd": 6, "color": "#ff5a1a", "fx": "sx", "mul": 2.804, "splash": 0.5, "dot": {"k": 0.22, "t": 3, "kind": "burn"}, "sx": ["lav_yarigi", "aoe", 0, 1.6, 1, 0.66, 0, "rise", None], "el": "ates"},
+    {"id": "kadim_ejder", "cls": "binici", "name": "Kadim Ejder", "lv": 76, "cd": 8, "color": "#ff3a1a", "fx": "sx", "mul": 4.423, "ign": 0.4, "sx": ["kadim_ejder", "drop", 0, 1.7, 1, 0.9, 0, "rain", None], "el": "ates"},
     {"id": "ejder_ofkesi", "cls": "binici", "name": "Ejder Öfkesi", "lv": 16, "cd": 7, "color": "#ff5a2a", "fx": "sx", "bs": 1, "buff": {"atk": 0.12, "crit": 8, "t": 4}, "sx": ["ejder_ofkesi", "self", 0, 1.3, 1, 0.92, 1, "breath", None]},
     {"id": "pul_zirh", "cls": "binici", "name": "Pul Zırh", "lv": 32, "cd": 7, "color": "#d8a060", "fx": "sx", "bs": 1, "dr": {"p": 0.18, "t": 3}, "sx": ["pul_zirh", "self", 0, 1.3, 1, 0.86, 0, "breath", None]},
     {"id": "ejder_kalkani", "cls": "binici", "name": "Ejder Kalkanı", "lv": 48, "cd": 7, "color": "#ff9a5a", "fx": "sx", "bs": 1, "shield": {"p": 0.18, "t": 3}, "sx": ["ejder_kalkani", "self", 0, 1.3, 1, 0.86, 0, "breath", None]},
@@ -160,9 +160,9 @@ SK_PREF = {"ruhban": ["kemik_golem", "olum_oku", "kemik_zirh", "les_devi", "olum
 
 
 # PvP sınıf dengesi (düello: arena, lonca savaşı): [hasar çarpanı, alınan hasar çarpanı] · istemcideki CLS_BAL ile aynı olmalı
-CLS_BAL = {"muhafiz": [1.053, 0.95], "akinci": [1.097, 0.911], "buyucu": [0.963, 1.039], "mistik": [0.935, 1.069], "ruhban": [0.999, 1.001], "fedai": [0.982, 1.018], "binici": [0.98, 1.021]}
+CLS_BAL = {"muhafiz": [1.0, 1.0], "akinci": [1.0, 1.0], "buyucu": [1.0, 1.0], "mistik": [1.0, 1.0], "ruhban": [1.0, 1.0], "fedai": [1.0, 1.0], "binici": [1.0, 1.0]}
 # Seviyeye göre ek denge çarpanı (eşit ekipman gücünde her seviye kademesinde sınıflar eşit kazansın): [seviye, k] · hasar ×k, alınan hasar ÷k
-CLS_BAL_LV = {"muhafiz": [[5, 0.973], [6, 0.982], [7, 0.984], [8, 0.948], [9, 0.941], [10, 0.939], [11, 0.935], [12, 1.077], [13, 1.082], [14, 1.076], [15, 1.079], [16, 1.091], [17, 1.085], [18, 1.083], [19, 1.092], [20, 1.037], [21, 1.03], [22, 1.034], [23, 1.031], [24, 1.04], [25, 1.034], [26, 1.04], [27, 1.037], [28, 1.087], [29, 1.08], [30, 1.119], [31, 1.112], [32, 1.02], [33, 1.02], [34, 1.016], [35, 1.02], [36, 0.962], [37, 0.96], [38, 0.962], [39, 0.956], [40, 0.979], [41, 0.98], [42, 0.983], [43, 0.98], [44, 0.976], [45, 0.974], [46, 0.984], [47, 0.981], [48, 0.894], [49, 0.892], [50, 0.909], [51, 0.9], [52, 0.977], [53, 0.992], [54, 0.987], [55, 0.988], [56, 1.036], [57, 1.035], [58, 1.041], [59, 1.036], [60, 0.99], [61, 0.999], [62, 0.999], [63, 0.998], [64, 0.969], [65, 0.975], [66, 0.98], [67, 0.985], [68, 0.988], [69, 0.989], [70, 1.054], [71, 1.056], [72, 1.074], [73, 1.077], [74, 1.079], [75, 1.075], [76, 1.118], [77, 1.138], [78, 1.134], [79, 1.13], [80, 1.075]], "akinci": [[5, 0.829], [6, 0.819], [7, 0.812], [8, 0.85], [9, 0.85], [10, 0.843], [11, 0.844], [12, 0.856], [13, 0.848], [14, 0.854], [15, 0.854], [16, 0.858], [17, 0.86], [18, 0.858], [19, 0.852], [20, 0.886], [21, 0.888], [22, 0.888], [23, 0.893], [24, 0.825], [25, 0.826], [26, 0.822], [27, 0.828], [28, 0.866], [29, 0.877], [30, 0.874], [31, 0.869], [32, 0.951], [33, 0.95], [34, 0.948], [35, 0.949], [36, 0.849], [37, 0.855], [38, 0.856], [39, 0.863], [40, 0.856], [41, 0.857], [42, 0.863], [43, 0.862], [44, 0.901], [45, 0.892], [46, 0.901], [47, 0.892], [48, 0.879], [49, 0.881], [50, 0.865], [51, 0.854], [52, 0.883], [53, 0.879], [54, 0.88], [55, 0.877], [56, 0.89], [57, 0.887], [58, 0.883], [59, 0.885], [60, 0.885], [61, 0.873], [62, 0.882], [63, 0.883], [64, 0.837], [65, 0.833], [66, 0.833], [67, 0.83], [68, 0.972], [69, 0.966], [70, 0.912], [71, 0.904], [72, 0.883], [73, 0.886], [74, 0.889], [75, 0.885], [76, 0.83], [77, 0.843], [78, 0.846], [79, 0.83], [80, 0.848]], "buyucu": [[5, 0.994], [6, 0.983], [7, 0.978], [8, 0.999], [9, 1.003], [10, 0.994], [11, 0.994], [12, 1.031], [13, 1.027], [14, 1.033], [15, 1.029], [16, 1.036], [17, 1.037], [18, 1.021], [19, 1.032], [20, 1.063], [21, 1.059], [22, 1.048], [23, 1.06], [24, 1.021], [25, 1.032], [26, 1.02], [27, 1.019], [28, 1.075], [29, 1.073], [30, 1.062], [31, 1.066], [32, 1.07], [33, 1.063], [34, 1.065], [35, 1.07], [36, 1.094], [37, 1.096], [38, 1.085], [39, 1.089], [40, 1.054], [41, 1.061], [42, 1.077], [43, 1.078], [44, 0.813], [45, 0.81], [46, 0.801], [47, 0.812], [48, 1.0], [49, 0.992], [50, 0.952], [51, 0.946], [52, 0.903], [53, 0.894], [54, 0.887], [55, 0.891], [56, 0.859], [57, 0.857], [58, 0.865], [59, 0.864], [60, 0.884], [61, 0.882], [62, 0.872], [63, 0.879], [64, 1.013], [65, 1.036], [66, 1.012], [67, 1.013], [68, 0.853], [69, 0.856], [70, 0.948], [71, 0.955], [72, 0.958], [73, 0.961], [74, 0.946], [75, 0.957], [76, 1.067], [77, 1.06], [78, 1.06], [79, 1.07], [80, 0.987]], "mistik": [[5, 1.046], [6, 1.047], [7, 1.047], [8, 1.256], [9, 1.252], [10, 1.244], [11, 1.245], [12, 1.165], [13, 1.165], [14, 1.158], [15, 1.168], [16, 1.179], [17, 1.179], [18, 1.168], [19, 1.167], [20, 1.228], [21, 1.231], [22, 1.233], [23, 1.235], [24, 1.282], [25, 1.277], [26, 1.289], [27, 1.285], [28, 1.219], [29, 1.214], [30, 1.204], [31, 1.22], [32, 1.199], [33, 1.201], [34, 1.201], [35, 1.211], [36, 1.217], [37, 1.214], [38, 1.22], [39, 1.218], [40, 1.196], [41, 1.192], [42, 1.199], [43, 1.2], [44, 1.206], [45, 1.196], [46, 1.209], [47, 1.213], [48, 1.096], [49, 1.112], [50, 0.963], [51, 0.98], [52, 1.098], [53, 1.095], [54, 1.099], [55, 1.096], [56, 1.112], [57, 1.12], [58, 1.119], [59, 1.105], [60, 1.116], [61, 1.124], [62, 1.12], [63, 1.111], [64, 1.053], [65, 1.054], [66, 1.059], [67, 1.053], [68, 1.117], [69, 1.133], [70, 0.991], [71, 0.989], [72, 1.07], [73, 1.071], [74, 1.064], [75, 1.057], [76, 1.076], [77, 1.082], [78, 1.077], [79, 1.081], [80, 1.021]], "ruhban": [[5, 1.083], [6, 1.09], [7, 1.093], [8, 1.045], [9, 1.047], [10, 1.029], [11, 1.032], [12, 1.067], [13, 1.068], [14, 1.073], [15, 1.071], [16, 1.065], [17, 1.066], [18, 1.064], [19, 1.072], [20, 0.971], [21, 0.972], [22, 0.973], [23, 0.965], [24, 1.076], [25, 1.072], [26, 1.082], [27, 1.074], [28, 0.902], [29, 0.901], [30, 0.917], [31, 0.917], [32, 0.88], [33, 0.884], [34, 0.884], [35, 0.884], [36, 0.969], [37, 0.97], [38, 0.965], [39, 0.963], [40, 1.013], [41, 1.022], [42, 1.01], [43, 1.018], [44, 1.092], [45, 1.103], [46, 1.094], [47, 1.09], [48, 1.201], [49, 1.198], [50, 1.298], [51, 1.291], [52, 1.085], [53, 1.095], [54, 1.097], [55, 1.098], [56, 1.057], [57, 1.055], [58, 1.05], [59, 1.056], [60, 1.066], [61, 1.072], [62, 1.057], [63, 1.066], [64, 1.048], [65, 1.053], [66, 1.043], [67, 1.045], [68, 0.971], [69, 0.964], [70, 0.954], [71, 0.954], [72, 1.118], [73, 1.115], [74, 1.124], [75, 1.127], [76, 1.002], [77, 0.983], [78, 0.977], [79, 0.976], [80, 1.087]], "fedai": [[5, 1.117], [6, 1.123], [7, 1.126], [8, 1.014], [9, 1.018], [10, 1.039], [11, 1.043], [12, 0.946], [13, 0.958], [14, 0.958], [15, 0.952], [16, 0.946], [17, 0.942], [18, 0.968], [19, 0.947], [20, 0.994], [21, 0.999], [22, 0.996], [23, 0.995], [24, 0.932], [25, 0.931], [26, 0.921], [27, 0.932], [28, 0.973], [29, 0.976], [30, 0.937], [31, 0.935], [32, 1.026], [33, 1.03], [34, 1.033], [35, 1.021], [36, 0.993], [37, 1.0], [38, 1.007], [39, 1.003], [40, 0.984], [41, 0.997], [42, 0.98], [43, 0.974], [44, 1.002], [45, 1.013], [46, 1.013], [47, 1.005], [48, 0.935], [49, 0.939], [50, 1.01], [51, 1.019], [52, 1.013], [53, 1.005], [54, 1.011], [55, 1.016], [56, 1.0], [57, 1.0], [58, 1.005], [59, 1.0], [60, 0.982], [61, 0.982], [62, 1.001], [63, 0.989], [64, 1.023], [65, 0.991], [66, 1.015], [67, 1.004], [68, 1.089], [69, 1.088], [70, 1.115], [71, 1.116], [72, 0.933], [73, 0.93], [74, 0.936], [75, 0.938], [76, 0.908], [77, 0.905], [78, 0.906], [79, 0.922], [80, 0.865]], "binici": [[5, 0.985], [6, 0.986], [7, 0.994], [8, 0.935], [9, 0.935], [10, 0.955], [11, 0.951], [12, 0.895], [13, 0.89], [14, 0.885], [15, 0.886], [16, 0.868], [17, 0.873], [18, 0.875], [19, 0.879], [20, 0.864], [21, 0.864], [22, 0.869], [23, 0.864], [24, 0.888], [25, 0.89], [26, 0.893], [27, 0.888], [28, 0.924], [29, 0.922], [30, 0.929], [31, 0.929], [32, 0.891], [33, 0.888], [34, 0.888], [35, 0.883], [36, 0.956], [37, 0.945], [38, 0.945], [39, 0.947], [40, 0.951], [41, 0.924], [42, 0.923], [43, 0.922], [44, 1.06], [45, 1.062], [46, 1.052], [47, 1.06], [48, 1.035], [49, 1.025], [50, 1.059], [51, 1.065], [52, 1.064], [53, 1.066], [54, 1.066], [55, 1.059], [56, 1.074], [57, 1.074], [58, 1.065], [59, 1.082], [60, 1.105], [61, 1.099], [62, 1.099], [63, 1.102], [64, 1.078], [65, 1.082], [66, 1.079], [67, 1.093], [68, 1.034], [69, 1.03], [70, 1.041], [71, 1.043], [72, 0.987], [73, 0.982], [74, 0.985], [75, 0.982], [76, 1.031], [77, 1.021], [78, 1.032], [79, 1.025], [80, 1.159]]}
+CLS_BAL_LV = {"muhafiz": [[1, 0.909], [10, 0.909], [20, 1.095], [30, 1.095], [40, 0.905], [50, 0.828], [60, 0.907], [70, 0.826], [80, 0.923]], "akinci": [[1, 0.992], [10, 0.992], [20, 0.955], [30, 0.991], [40, 0.953], [50, 0.987], [60, 0.958], [70, 0.939], [80, 1.063]], "buyucu": [[1, 1.225], [10, 1.225], [20, 1.307], [30, 1.312], [40, 1.126], [50, 1.154], [60, 1.19], [70, 0.99], [80, 1.091]], "mistik": [[1, 1.224], [10, 1.224], [20, 1.28], [30, 1.279], [40, 1.418], [50, 1.244], [60, 1.233], [70, 1.085], [80, 1.364]], "ruhban": [[1, 1.296], [10, 1.296], [20, 1.171], [30, 1.095], [40, 1.134], [50, 1.407], [60, 1.251], [70, 0.976], [80, 1.433]], "fedai": [[1, 1.039], [10, 1.039], [20, 0.927], [30, 0.93], [40, 0.956], [50, 1.014], [60, 0.99], [70, 1.054], [80, 0.93]], "binici": [[1, 0.883], [10, 0.883], [20, 0.875], [30, 0.946], [40, 0.962], [50, 0.983], [60, 1.032], [70, 1.099], [80, 0.959]]}
 
 
 def cls_bal(c, L):
@@ -775,8 +775,14 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
                 else:
                     ae.append([e["id"], 0, e["cur"]])
                 continue
-            for _ in range(d.get("hits", 1) + (1 if d.get("ech") and e is prim and rng.random() * 100 < d["ech"] else 0)):
-                x = _hit(rng, atk * d["mul"] * pot * frac, _pen(u, e["def"]) * (1 - d.get("ign", 0)), d.get("ign", 0) >= 1)
+            nh_ = d.get("hits", 1) + (1 if d.get("ech") and e is prim and rng.random() * 100 < d["ech"] else 0)
+            if d.get("hits", 1) > 1 and rng.random() * 100 < aspd_x(u):   # Çabukluk: çok vuruşlu yetenekte bir vuruş daha
+                nh_ += 1
+            em = elm(e, d.get("el"))
+            for _ in range(nh_):
+                x = _hit(rng, atk * d["mul"] * pot * frac, _pen(u, e["def"]) * (1 - d.get("ign", 0)), d.get("ign", 0) >= 1) * em
+                if d.get("hpd"):   # Dayanıklılıkla büyüyen vuruş: azami canın bir kısmı kadar ek hasar
+                    x += u["hp"] * d["hpd"] * pot * em
                 k = 0
                 if rng.random() * 100 < crit_ch - (e.get("critRes", 0) or 0):
                     x *= (1 + u["cd"] / 100) * (1 + sure_b)
@@ -808,7 +814,7 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
                 e["hbT"] = d["hb"]["t"]
                 act["hb"] = e["id"]
             if d.get("dot") and e["cur"] > 0:
-                _add_dot(e, max(1, round(atk * d["dot"]["k"] * pot)), d["dot"]["t"], d["dot"]["kind"])
+                _add_dot(e, max(1, round(atk * d["dot"]["k"] * pot * elm(e, d.get("el") if d["dot"]["kind"] != "bleed" else "fiz"))), d["dot"]["t"], d["dot"]["kind"])
                 act.setdefault("dk", d["dot"]["kind"])
             st_ = d.get("stun") or (1 if d.get("stc") and rng.random() * 100 < d["stc"] else 0)
             if st_ and e["cur"] > 0:
@@ -821,14 +827,14 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
             for e in enemies:
                 if e is prim or e["cur"] <= 0:
                     continue
-                x = round(_hit(rng, atk * d["mul"] * pot * d["splash"], _pen(u, e["def"]) * (1 - d.get("ign", 0)), d.get("ign", 0) >= 1))
+                x = round(_hit(rng, atk * d["mul"] * pot * d["splash"], _pen(u, e["def"]) * (1 - d.get("ign", 0)), d.get("ign", 0) >= 1) * elm(e, d.get("el")))
                 x, _ = _absorb(e, x, d.get("drp", 0))
                 x = round(x)
                 e["cur"] = max(0, e["cur"] - x)
                 tot_all += x
                 ae.append([e["id"], x, e["cur"]])
                 if d.get("sdot") and d.get("dot") and e["cur"] > 0:  # Anka Ruhu: patlama tüm düşmanları yakar
-                    _add_dot(e, max(1, round(atk * d["dot"]["k"] * pot)), d["dot"]["t"], d["dot"]["kind"])
+                    _add_dot(e, max(1, round(atk * d["dot"]["k"] * pot * elm(e, d.get("el")))), d["dot"]["t"], d["dot"]["kind"])
         act["h"] = hits_main
         act["tg"] = prim["id"]
         if ae:
@@ -922,6 +928,24 @@ def cast(rng, u, d, lv, allies, enemies, tgt, stun_cap=True):
     u["dealt"] += tot_all
     act["php"] = u["cur"]
     return act, tot_all
+
+
+DOT_EL = {"burn": "ates", "poison": "zehir", "bleed": "fiz"}
+
+
+def elm(e, el):
+    """Element direnci: hasar × 200 / (200 + direnç). Fiziksel hasar dirençten etkilenmez (savunma ile azalır)."""
+    if not el or el == "fiz":
+        return 1.0
+    r = float((e.get("rs") or {}).get(el, 0) or 0)
+    return 200.0 / (200.0 + max(0.0, r))
+
+
+def aspd_x(u):
+    """Çabukluk → ek vuruş şansı (%): 10 Çabukluk = %1, en çok %35. Ruhban düz vuruş yapmaz."""
+    if u.get("noatk"):
+        return 0.0
+    return min(35.0, float(u.get("aspd", 0) or 0) / 10.0)
 
 
 def basic(rng, u, e):
@@ -1285,7 +1309,9 @@ def duel(a, b, seed=None, max_turns=30, pre=None):
     X["id"], Y["id"] = "q", "q"
     if pre:
         pre(X, Y)
-    order = [X, Y] if rng.random() < 0.5 else [Y, X]
+    # Çabukluk: yüksek olan önce davranır, eşitse rastgele
+    ax, ay = X.get("aspd", 0) or 0, Y.get("aspd", 0) or 0
+    order = [X, Y] if (ax > ay or (ax == ay and rng.random() < 0.5)) else [Y, X]
     t = 0
     for t in range(1, max_turns + 1):
         for P, Q in (order[0], order[1]), (order[1], order[0]):
@@ -1326,6 +1352,8 @@ def duel(a, b, seed=None, max_turns=30, pre=None):
                 cast(rng, P, d, lv, [P], [Q], Q)
                 fresh = "summon" in d
             else:
+                basic(rng, P, Q)
+            if Q["cur"] > 0 and rng.random() * 100 < aspd_x(P):   # Çabukluk: ek düz vuruş
                 basic(rng, P, Q)
             if (P["sumT"] > 0 and not fresh or P["mn"]) and Q["cur"] > 0:
                 summon_hit(rng, P, Q, spirit=not fresh)
@@ -1514,6 +1542,8 @@ def run(players, stages, *, stage_turns=26, seed=None, rest=0.12):
                     if p["c"] in ("ruhban", "fedai"):  # izlemede çağrılan yaratıklar ve Gölge Klonu görünsün: [tür, can, azami can]
                         a["ml"] = [[m["k"], round(m["cur"]), round(m["hp"])] for m in p.get("mn", ()) if m["cur"] > 0]
                     acts.append(a)
+                    if tgt["cur"] > 0 and rng.random() * 100 < aspd_x(p):   # Çabukluk: ek düz vuruş
+                        acts.append({"a": "p", "i": i, "tg": tgt["id"], "h": [basic(rng, p, tgt)], "thp": tgt["cur"], "php": p["cur"], "ex": 1})
             if done():
                 turns.append({"t": t, "s": si, "ml": 0, "acts": acts})
                 cleared = True
@@ -1736,17 +1766,22 @@ def summon_hit(rng, u, e, spirit=True):
     return [e["id"], tot, e["cur"]]
 
 
+RS_KEYS = ("ates", "buz", "simsek", "buyu", "zehir", "lanet")
+
+
 def player_from_meta(m):
     out = {"n": m.get("n", "?"), "c": m.get("c", "muhafiz"), "sk": m.get("sk", ""), "l": int(m.get("l", 1)),
            "hp": max(50, int(m.get("hp", 100))), "atk": max(5, int(m.get("atk", 10))), "def": int(m.get("def", 0)),
            "crit": min(60, float(m.get("crit", 5))), "block": min(50, float(m.get("block", 3))),
            "dodge": min(25, float(m.get("dg", 0) or 0)), "pen": min(40, float(m.get("pn", 0) or 0)), "red": min(25, float(m.get("rd", 0) or 0)),
-           "mdmg": max(0.0, float(m.get("md", 0) or 0)), "pdmg": max(0.0, float(m.get("pd", 0) or 0)), "mcrit": min(30, float(m.get("mc", 0) or 0)), "healP": min(50, float(m.get("hl", 0) or 0)), "aspd": 0, "regen": min(3, float(m.get("rg", 0) or 0)),
+           "mdmg": max(0.0, float(m.get("md", 0) or 0)), "pdmg": max(0.0, float(m.get("pd", 0) or 0)), "mcrit": min(30, float(m.get("mc", 0) or 0)), "healP": min(50, float(m.get("hl", 0) or 0)), "aspd": max(0.0, min(350.0, float(m.get("as", 0) or 0))), "regen": min(3, float(m.get("rg", 0) or 0)),
            "cdr": 0, "critRes": min(30, float(m.get("kr", 0) or 0)), "ccres": 0, "sumP": 0, "sumH": 0,   # Sersemletme Direnci ve Ruh (Çağrı Gücü/Canı) kaldırıldı
           
            "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "kn": m.get("kn", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
            "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else "",
            "pb": m.get("pb") if isinstance(m.get("pb"), list) else None, "petP": min(60.0, float(m.get("pp", 0) or 0)), "petS": min(60.0, float(m.get("ps", 0) or 0))}
+    rs = m.get("rs") if isinstance(m.get("rs"), list) else []
+    out["rs"] = {k: max(0, min(500, int(rs[i] or 0))) if i < len(rs) and isinstance(rs[i], (int, float)) else 0 for i, k in enumerate(RS_KEYS)}
     if m.get("sk3"):
         out["skl"] = m["sk3"]
     if isinstance(m.get("mh"), dict):

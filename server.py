@@ -99,7 +99,7 @@ except Exception:
 db.execute("UPDATE users SET login = username WHERE login IS NULL OR login = ''")
 db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_login ON users (login COLLATE NOCASE)")
 db.commit()
-KINGDOMS = {"lejyon", "bozkir", "ejder"}
+KINGDOMS = {"lejyon", "ejder"}   # iki krallık (Bozkır Hanlığı kaldırıldı)
 CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici"}
 ONLINE_SEC = 45
 LAST_MSG = {}
@@ -289,8 +289,19 @@ KANAT_DROP = {"wb_top": ((18, 30), 0.02), "wb": ((8, 15), 0.004), "raid": ((25, 
 ASTRO_DROP = {"wb_top": (3, 6), "wb": (1, 3), "raid": (5, 9), "raid_kayip": (1, 2)}
 
 
-def kanat_roll(kind, mats=None):
+# Matkap: ekipmana taş yuvası açar. Dünya bossu, grup zindanı ve lonca raidinden düşük şansla düşer.
+MATKAP_DROP = {"wb_top": 0.12, "wb": 0.03, "raid": 0.10, "raid_kayip": 0.0, "dg": 0.05}
+
+
+def matkap_roll(kind, mats=None):
     mats = dict(mats or {})
+    if R.random() < MATKAP_DROP.get(kind, 0):
+        mats["matkap"] = mats.get("matkap", 0) + 1
+    return mats
+
+
+def kanat_roll(kind, mats=None):
+    mats = matkap_roll(kind, mats)
     (lo, hi), kr = KANAT_DROP[kind]
     mats["kp"] = mats.get("kp", 0) + R.randint(lo, hi)
     if R.random() < kr:
@@ -316,6 +327,8 @@ def gt_roll(tbl, mats=None):
 # ve imkânsız eşyalar (efsun değeri, yükseltme, nadirlik) reddedilir; oyuncu sunucudaki son kayda döner.
 # PvP'de kullanılan statlar seviyeye göre ulaşılabilecek en yüksek değerle sınırlanır.
 GUARD_ON = os.environ.get("GUARD_OFF") != "1"
+EFS_NEW = {"st_str": (3, .6), "st_vit": (3, .6), "st_agi": (3, .6), "st_int": (3, .6), "st_wis": (3, .6), "atk": (14, 1.1), "hp": (100, 1.1), "def": (12, 1.1),
+           "crit": (3, 0), "ls": (1.5, 0), "dodge": (2.5, 0), "aspd": (8, .3), "resF": (7, .6), "resL": (7, .6), "resP": (7, .6), "resM": (7, .6), "resC": (7, .6)}
 EFS_MAX = {"atkP": 8, "pdmg": 8, "mdmg": 8, "hpP": 9, "defP": 9, "crit": 4, "critD": 15, "block": 3, "ls": 3, "dodge": 3, "red": 3, "pen": 6, "mcrit": 4, "healP": 10, "regen": 0.8, "critRes": 6, "ccres": 9, "sumP": 10, "sumH": 10, "expP": 8, "goldP": 10}
 TIER_ILVL = [1, 10, 20, 30, 40, 50, 60, 70, 80]
 GT_RATE = {"gt1": (30, 400), "gt2": (12, 120), "gt3": (5, 30), "gt4": (2, 8), "gt5": (1, 3)}   # (taban, saatlik)
@@ -481,15 +494,23 @@ def item_ok(it, L):
         return "efsun sayısı"
     scale = 1 + tier * 0.15 + rar * 0.08
     for e in efs:
-        if not isinstance(e, dict) or e.get("k") not in EFS_MAX:
+        if not isinstance(e, dict) or (e.get("k") not in EFS_MAX and e.get("k") not in EFS_NEW):
             return "efsun türü"
         v = e.get("v")
-        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0 or v > EFS_MAX[e["k"]] * scale * 1.05 + 1:
+        if e["k"] in EFS_NEW:
+            mx, g = EFS_NEW[e["k"]]
+            lim = mx * (1 + tier * g) * (1 + rar * 0.12) * 1.05 + 1
+        else:
+            lim = EFS_MAX[e["k"]] * scale * 1.05 + 1
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0 or v > lim:
             return "efsun değeri"
     so = it.get("sockets")
     smax = 4 if rar == 6 else 3     # İlahi: 1 ekstra taş yuvası
     if so is not None and (not isinstance(so, (int, float)) or so > smax):
         return "yuva sayısı"
+    op = it.get("so")   # matkapla açılmış yuva sayısı
+    if op is not None and (not isinstance(op, (int, float)) or isinstance(op, bool) or op < 0 or op > smax):
+        return "açık yuva"
     if len(it.get("stones") or []) > smax:
         return "yuva taşı"
     return None
@@ -1191,13 +1212,13 @@ def _clean_meta(m: dict, username: str) -> dict:
     return {
         "n": username,
         "c": m.get("c") if m.get("c") in CLASSES else "muhafiz",
-        "kd": m.get("kd") if m.get("kd") in KINGDOMS else "bozkir",
+        "kd": m.get("kd") if m.get("kd") in KINGDOMS else kd_assign_name(username),
         "l": num("l", 1, 80), "p": num("p"), "a": num("a"), "k": num("k"),
         "hp": num("hp", 1), "atk": num("atk", 1), "def": num("def"),
         "crit": num("crit", 0, 100), "block": num("block", 0, 100),
         "cd": num("cd", 0, 500), "ls": num("ls", 0, 100),
         "dg": mfnum(m, "dg", 25), "pn": mfnum(m, "pn", 40), "rd": mfnum(m, "rd", 25), "md": mfnum(m, "md", 10000), "pd": mfnum(m, "pd", 10000), "mc": mfnum(m, "mc", 30), "hl": mfnum(m, "hl", 50),
-        "as": 0, "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": 0, "su": 0, "sh": 0,
+        "as": mfnum(m, "as", 350), "rs": [max(0, min(500, int(v or 0))) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0 for v in (m.get("rs") if isinstance(m.get("rs"), list) else [])[:6]], "rg": mfnum(m, "rg", 3), "cr": 0, "kr": mfnum(m, "kr", 30), "cc": 0, "su": 0, "sh": 0,
         "pt": str(m.get("pt") or "") if re.match(r"^[a-z]{2,10}[1-3]$", str(m.get("pt") or "")) else "",
         "sk": skin_ok(str(m.get("sk") or "")[:24], username),
         "g": str(m.get("g") or "")[:24],
@@ -1347,7 +1368,7 @@ def chat_ranks(names):
 
 
 def visible_ch(meta, uid=None):
-    chs = ["dunya", "savas", "krallik:" + meta.get("kd", "bozkir")]
+    chs = ["dunya", "savas", "krallik:" + kd_of(meta)]
     if uid:
         gm = q("SELECT guild_id FROM gmembers WHERE user_id = ?", (uid,), one=True)
         if gm:
@@ -1360,7 +1381,7 @@ def online_list():
     out = []
     for r in rows:
         m = json.loads(r["meta"] or "{}")
-        out.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "kd": m.get("kd", "bozkir")})
+        out.append({"n": r["username"], "c": m.get("c", "muhafiz"), "l": m.get("l", 1), "kd": kd_of(m)})
     return out
 
 
@@ -1538,14 +1559,12 @@ def orman_level(u):
 def orman_mob_loot(L, boss):
     """Yaratık sandığı: altın, az elmas, güçlendirme taşı (nadiren V), parşömenler, ekipman taşı, efsun tozu; ekipman şansı maceradan çok daha yüksek."""
     m = 2.5 if boss else 1.0
-    rw = {"gold": int((400 + L * 140) * random.uniform(0.8, 1.2) * m), "mats": {}}
+    rw = {"gold": int((400 + L * 140) * random.uniform(0.8, 1.2) * m * GOLD_K), "mats": {}}
     # elmas düşmez (ücretsiz elmas yalnızca Yeraltı Tüneli ve etkinliklerden)
     if random.random() < 0.30 * min(1.6, m):
         x = random.random() * 100
         lv = 5 if x < (4 if boss else 1.2) else 4 if x < 8 else 3 if x < 24 else 2 if x < 52 else 1
         rw["mats"]["gt%d" % lv] = 1 if lv >= 4 else random.randint(1, 6 if boss else 3)
-    if random.random() < 0.10 * m:
-        rw["mats"]["muhur"] = 1
     if random.random() < 0.35 * m:
         rw["mats"]["toz"] = random.randint(1, 8 if boss else 4)
     if random.random() < 0.15 * m:
@@ -2078,7 +2097,7 @@ def orman_saldir(b, authorization):
     pk_txt = f"{wn}, Karanlık Orman'da {ln} adlı oyuncuyu öldürdü ve {OR_ONUR_W} onur kazandı!"
     sys_chat("dunya", pk_txt, red=True)   # PK öldürmeleri genel sohbette ve savaş sekmesinde kırmızı görünür
     sys_chat("savas", pk_txt, red=True)
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
@@ -2101,7 +2120,7 @@ def dostluk(b, authorization):
         raise HTTPException(409, "Bu oyuncu henüz düelloya hazır değil")
     ma["n"], mb["n"] = u["username"], t["username"]
     res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(u["id"], t["id"], time.time()))
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "cr", "kn", "pt", "pb", "pr", "mh", "pp", "ps")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "cr", "kn", "pt", "pb", "pr", "mh", "pp", "ps")}
     return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb),
             "me": {"n": u["username"]}, "foe": {"n": t["username"]}}
 
@@ -2336,7 +2355,7 @@ def chat_post(c, authorization):
     if c.sys and u["username"].lower() not in text.lower():
         raise HTTPException(400, "Geçersiz sistem mesajı")
     LAST_MSG[key] = now
-    ch = gch or (c.ch if c.ch in ("dunya", "savas") else "krallik:" + meta.get("kd", "bozkir"))
+    ch = gch or (c.ch if c.ch in ("dunya", "savas") else "krallik:" + kd_of(meta))
     q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, ?, ?)", (ch, "Sistem" if c.sys else u["username"], meta.get("kd"), text, 1 if c.sys else 0, now), commit=True)
     q("DELETE FROM messages WHERE id < (SELECT MAX(id) - 5000 FROM messages)", commit=True)
     if not c.sys:
@@ -2499,7 +2518,7 @@ def ab_tickets(uid, now, use=0):
     return n, t0
 
 
-AR_PUB = ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")
+AR_PUB = ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "pb", "pr", "mh", "pp", "ps", "pt", "kn")
 
 
 def arena_fight(aid, bid, now, onur=True):
@@ -2593,7 +2612,7 @@ def arena_hafta(authorization):
 def ah_roll(L):
     """Bir Arena Sandığı: altın her zaman; güçlendirme taşı; çok düşük şansla 50–100 elmas, Taş V ve Ejder Mührü."""
     R = secrets.SystemRandom()
-    rw = {"gold": int((3000 + L * 1200) * R.uniform(0.8, 1.2)), "mats": {}}
+    rw = {"gold": int((3000 + L * 1200) * R.uniform(0.8, 1.2) * GOLD_K), "mats": {}}
     for i in range(2):
         if i and R.random() >= 0.5:
             break
@@ -2794,11 +2813,11 @@ YR_UP = [
     ("yurek", "Dev Yürek", ("hp", .12, .18), ("atk", .05, .08)),
     ("ofke", "Öfke", ("atk", .16, .22), ("hp", .07, .10)),
     ("kartal", "Kartal Gözü", ("crit", 3, 6), ("hp", .04, .07)),
-    ("olum", "Ölümcül Vuruş", ("cd", 12, 22), ("def", .05, .08)),
-    ("duvar", "Kalkan Duvarı", ("block", 3, 6), ("atk", .04, .07)),
+    ("olum", "Ölümcül Vuruş", ("crit", 4, 7), ("def", .05, .08)),
+    ("duvar", "Kalkan Duvarı", ("def", .14, .20), ("atk", .04, .07)),
     ("kan", "Kan Emici", ("ls", 3, 6), ("hp", .05, .08)),
     ("golge", "Gölge Adım", ("dg", 2, 4), ("hp", .04, .07)),
-    ("demir", "Demir Deri", ("rd", 2, 4), ("atk", .05, .08)),
+    ("demir", "Demir Deri", ("hp", .10, .15), ("atk", .05, .08)),
     ("kanbagi", "Kan Bağı", ("ls", 4, 7), ("def", .07, .10)),
     ("kalkan", "Ruh Kalkanı", ("sh", .07, .11), ("atk", .05, .08)),
     ("diken", "Diken Zırhı", ("th", .04, .07), ("hp", .04, .07)),
@@ -2807,11 +2826,11 @@ YR_UP = [
 YR_UPD = {o[0]: o for o in YR_UP}
 # Güç kapısı: küçük ve saf güçlendirme (şifa çok nadir: 100 katta ortalama 2-3 kez)
 YR_BUFF = [("atk", .02, .04, "Savaşçının Lütfu", 14), ("hp", .02, .04, "Yaşam Kıvılcımı", 14), ("def", .03, .05, "Taş Muska", 14),
-           ("crit", 1, 2, "Keskin Göz", 12), ("block", 1, 2, "Kalkan Tılsımı", 12), ("ls", 1, 2, "Kan Damlası", 12), ("cd", 3, 6, "Öfke Kıvılcımı", 12),
+           ("crit", 1, 2, "Keskin Göz", 12), ("def", .02, .04, "Kalkan Tılsımı", 12), ("ls", 1, 2, "Kan Damlası", 12), ("dg", 1, 2, "Rüzgâr Tılsımı", 12),
            ("heal", .10, .10, "Şifa Pınarı", 8)]
 # Lanet kapısı: güçlendirmeden yaklaşık iki kat ağır
 YR_CURSE = [("atk", .05, .08, "Zayıflık Laneti", 14), ("hp", .05, .08, "Çürüme Laneti", 14), ("def", .07, .11, "Kırık Zırh Laneti", 14),
-            ("crit", 2, 4, "Bulanık Göz Laneti", 10), ("block", 2, 4, "Kırık Kalkan Laneti", 10),
+            ("crit", 2, 4, "Bulanık Göz Laneti", 10), ("dg", 2, 3, "Ağır Adım Laneti", 10),
             ("hurt", .08, .14, "Diken Tuzağı", 12), ("bleed", 4, 6, "Kara Kan", 12), ("wk", 4, 6, "Halsizlik", 12)]
 YR_FLD = {"atk": "saldırı", "hp": "can", "def": "savunma", "crit": "kritik şansı", "block": "blok", "cd": "kritik hasarı", "ls": "can çalma",
           "dg": "kaçınma", "rd": "hasar azaltma", "sh": "savaş başı kalkan (canına göre)", "th": "hasar yansıtma", "gold": "ganimet"}
@@ -2863,6 +2882,7 @@ def yr_state(uid):
         st["on"], st["phase"] = False, "kapandi"
     st["open"], st["end"], st["next"] = is_open, end, nxt
     st["d"] = wid
+    yr_fix_b(st.setdefault("b", {}))
     return st
 
 
@@ -2942,8 +2962,20 @@ def yr_me(u):
     return me
 
 
+YR_OLD = {"block": ("def", 0.02), "cd": ("crit", 0.15), "rd": ("hp", 0.012)}   # kaldırılan eski statlar → yenileri
+
+
+def yr_fix_b(b):
+    for o, (n, k) in YR_OLD.items():
+        if o in b:
+            v = float(b.pop(o) or 0) * k
+            b[n] = round(float(b.get(n, 0)) + v, 4)
+    return b
+
+
 def yr_build(me, b):
     """Oyuncunun Yarık içindeki gücü: kalıcı güçlendirme ve lanetler uygulanmış hali."""
+    yr_fix_b(b)
     a = dict(me)
     for f in ("atk", "hp", "def"):
         a[f] = max(1, round(float(a.get(f, 0) or 0) * max(0.25, 1 + float(b.get(f, 0)))))
@@ -4060,11 +4092,13 @@ def eski_kanat_kaldir():
 # Tüm oyuncuların ilerlemesi sıfırlanır; giriş bilgileri (kullanıcı adı, şifre) korunur, herkes yeni karakter oluşturur.
 # Güvenlik: yalnızca Render'da SIFIRLA_ONAY ortam değişkeni SIFIRLAMA değerine eşitse çalışır ve önce tam yedek alır
 # (GitHub'da yedek/sifirlama_oncesi_<SIFIRLAMA>.db.gz + veri klasöründe kopya). Yedek yazılamazsa hiçbir şey silinmez.
-SIFIRLAMA = "2026_12"
-SIFIR_TABLO = ("saves", "sessions", "messages", "slog", "mail", "wb_reg", "dg_queue", "dg_daily", "guilds", "gmembers", "raids", "market", "orders",
-               "order_offers", "tourn_reg", "raid_regs", "dm", "gwreg", "gwmem", "gwar", "gwp", "gdon", "kw_cand", "kw_vote", "kw_reg", "kervan", "yagma")
-SIFIR_KV = ("ruler", "kw", "el", "wb_cyc", "wb_last", "piyasa")
-SIFIR_KV_ON = ("han:", "mclaim:", "grant:", "sikke:", "kostum:", "stam:", "denetim:", "tn:", "natg:")
+SIFIRLAMA = "2026_12_ko"   # KO statları + yeni ekipman sistemi: herkes 1. seviyeden başlar (loncalar ve özel mesajlar korunur)
+SIFIR_TABLO = ("saves", "sessions", "messages", "slog", "mail", "wb_reg", "dg_queue", "dg_daily", "raids", "market", "orders",
+               "order_offers", "tourn_reg", "raid_regs", "gwreg", "gwmem", "gwar", "gwp", "gdon", "kw_cand", "kw_vote", "kw_reg", "kervan", "yagma")
+SIFIR_KV = ("ruler", "kw", "el", "wb_cyc", "wb_last", "piyasa", "ahafta", "ahafta_son")
+SIFIR_KV_ON = ("han:", "mclaim:", "grant:", "sikke:", "kostum:", "stam:", "denetim:", "tn:", "natg:",
+               "apuan:", "abilet:", "aen:", "asand:", "arap:", "akalp:", "tunel:", "ark:", "arkt:", "kardes:", "kteklif:", "kbgun:", "kbozcd:",
+               "osand:", "oen:", "oceza:", "okes:", "obotpk:", "msp:", "mhak:", "mshak:", "giris:", "gob:", "yarik:")
 
 
 def sezon_sifirla():
@@ -4096,6 +4130,7 @@ def sezon_sifirla():
         for p_ in SIFIR_KV_ON:
             db.execute("DELETE FROM kv WHERE k LIKE ?", (p_ + "%",))
         db.execute("UPDATE users SET meta = '{}'")
+        db.execute("UPDATE gmembers SET contrib = 0")   # loncalar kalır, katkı puanları sıfırlanır
         # botlar: hepsi 1. seviyeden yeniden başlar ve oyuna günde ~10 tane, yavaş yavaş katılır
         r = db.execute("SELECT v FROM kv WHERE k = 'bots'").fetchone()
         ids = [int(x) for x in (json.loads(r[0]) if r else [])]
@@ -4105,7 +4140,22 @@ def sezon_sifirla():
                 db.execute("UPDATE kv SET v = ? WHERE k = ?", (json.dumps(botlar.bot_sifir(json.loads(rb[0])), ensure_ascii=False), "bot:%d" % uid))
         db.execute("UPDATE users SET last_seen = 0 WHERE id IN (%s)" % ",".join("?" * len(ids)), tuple(ids)) if ids else None
         db.execute("INSERT OR REPLACE INTO kv (k, v) VALUES ('bot_rel', ?)", (json.dumps(botlar.rel_plan(ids, now)),))
-        db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "bots": len(ids)})))
+        # sıfırlama anında kayıtlı her gerçek hesaba (botlar hariç) bir kez yeni dönem hediyesi
+        nh = 0
+        try:
+            import guncelleme
+            sh = getattr(guncelleme, "SIFIRLAMA_HEDIYESI", None)
+        except Exception:
+            sh = None
+        if sh:
+            bset = set(ids)
+            rj = json.dumps(sh["rew"], ensure_ascii=False)
+            for (uid_,) in db.execute("SELECT id FROM users").fetchall():
+                if uid_ in bset:
+                    continue
+                db.execute("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, NULL)", (uid_, now, "guncelleme", sh["title"], sh["body"], rj))
+                nh += 1
+        db.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (key, json.dumps({"ts": now, "bots": len(ids), "hediye": nh})))
         db.commit()
     print("[sifirlama] Tüm hesaplar sıfırlandı; %d bot sırayla oyuna katılacak." % len(ids), flush=True)
 
@@ -4122,7 +4172,7 @@ def duyuru_postala():
     toplam = 0
     for d in liste:
         key = "upd_mail:" + str(d["id"])
-        if d.get("sifirlama") and not kv_get("sifirlama:" + SIFIRLAMA):
+        if d.get("sifirlama") and not kv_get("sifirlama:" + (d["sifirlama"] if isinstance(d["sifirlama"], str) else SIFIRLAMA)):
             continue   # sıfırlama duyurusu: hesaplar gerçekten sıfırlanmadıysa gönderilmez
         with LOCK:
             if db.execute("SELECT 1 FROM kv WHERE k = ?", (key,)).fetchone():
@@ -4201,7 +4251,8 @@ def noel_on():
 
 fnum = lambda n: f"{int(n):,}".replace(",", ".")
 exp_unit = lambda L: 14 + L * 8
-gold_unit = lambda L: 8 + L * 6
+GOLD_K = 0.5   # oyunda kazanılan tüm altın %50 azaltıldı
+gold_unit = lambda L: round((8 + L * 6) * GOLD_K)
 tier_of = lambda L: max(0, min(MAX_TIER, L // 10))
 R = random.SystemRandom()
 
@@ -4604,7 +4655,7 @@ def dg_run(d, uids, bots=False):
                 rew["items"].append({"r": rr, "t": MAX_TIER if rr == 6 else t, "p": 0})
                 if rr == 6:
                     ilahi_duyur(p.get("n"), d["name"])
-            rew["mats"] = kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats")))
+            rew["mats"] = matkap_roll("dg", kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats"))))
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
             gc = gob_cash_win(p["uid"])   # Goblin Tüccar etkinliği: başarılı zindan 5-10 Goblin Cash
@@ -4878,21 +4929,23 @@ def raid_run(r):
 # ======================= zamanlayıcı =======================
 
 # ======================= pazar =======================
-MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk"]}
+MK_CATS = {"silah": ["silah"], "zirh": ["kask", "zirh", "pantolon", "eldiven", "cizme", "kalkan"], "kolye": ["kolye"], "kupe": ["kupe", "bilezik", "yuzuk", "kemer"]}
 MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
-               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası", "ptoz": "Peri Tozu",
+               "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası", "ptoz": "Peri Tozu", "matkap": "Matkap",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
-TIER_NAME = ["Bozkır", "Börü", "Ayaz", "Kül", "Serap", "Şahmeran", "Erlik", "Ejder", "Tengri"]
-SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan"}
-WEAPON_NAME = {"kilic": "Kılıç", "yay": "Yay", "asa": "Asa", "hancer": "Hançer"}
+TIER_NAME = ["Çırak", "Demir", "Çelik", "Kristal", "Obsidyen", "Ejder Pulu", "Kızıl Ejder", "Gök Ejder", "Kadim Ejder"]
+SLOT_NAME = {"kask": "Kask", "zirh": "Zırh", "eldiven": "Eldiven", "cizme": "Çizme", "kolye": "Kolye", "kupe": "Küpe", "bilezik": "Bilezik", "yuzuk": "Yüzük", "silah": "Silah", "kalkan": "Kalkan", "pantolon": "Pantolon", "kemer": "Kemer"}
+WEAPON_NAME = {"kilic": "Kılıç", "cift": "Çift El Kılıcı", "yay": "Yay", "asa": "Asa", "hancer": "Hançer"}
+ARMOR_NAME = {"a": "Ağır", "d": "Deri", "h": "Hafif"}
+ARMOR_SLOTS = ("kask", "zirh", "pantolon", "eldiven", "cizme")
 # ekipman setleri (istemcideki ITEM_SETS ile aynı): kimlik → (kademe, ad)
-SET_INFO = {"bozkurt": (1, "Bozkurt"), "boru": (1, "Börü"), "ayaz": (2, "Ayaz"), "akdogan": (2, "Akdoğan"), "kul": (3, "Kül"), "alaz": (3, "Alaz"),
-            "serap": (4, "Serap"), "turan": (4, "Turan"), "sahmeran": (5, "Şahmeran"), "sigin": (5, "Sığın"), "erlik": (6, "Erlik"), "kizilhan": (6, "Kızılhan"),
-            "ejder": (7, "Ejder"), "ulker": (7, "Ülker"), "tengri": (8, "Tengri"), "umay": (8, "Umay"), "kayra": (8, "Kayra"), "tunga": (8, "Alp Er Tunga")}
+SET_INFO = {"bozkurt": (1, "Demir Savaşçı"), "boru": (1, "Demir Bekçi"), "ayaz": (2, "Buzlu Çelik"), "akdogan": (2, "Çelik Kartal"), "kul": (3, "Kor Kristal"), "alaz": (3, "Alev Kristal"),
+            "serap": (4, "Serap Obsidyen"), "turan": (4, "Akıncı Obsidyen"), "sahmeran": (5, "Yılan Pulu"), "sigin": (5, "Orman Pulu"), "erlik": (6, "Kızıl Cellat"), "kizilhan": (6, "Kızıl Kan"),
+            "ejder": (7, "Gök Ejder"), "ulker": (7, "Yıldız Ejder"), "tengri": (8, "Kadim Gök"), "umay": (8, "Kadim Melek"), "kayra": (8, "Kadim Kader"), "tunga": (8, "Kadim Hükümdar")}
 KEY_RE = re.compile(r"^[a-z0-9_]{1,16}$")
 
 
@@ -4908,7 +4961,7 @@ def clean_item(it):
     efs = []
     for e in (it.get("efs") or [])[: (6 if rar == 6 else 5 if rar == 5 else 4)]:
         if isinstance(e, dict) and KEY_RE.match(str(e.get("k", ""))):
-            efs.append({"k": str(e["k"]), "v": max(0, min(999, int(e.get("v", 0))))})
+            efs.append({"k": str(e["k"]), "v": max(0, min(9999, round(float(e.get("v", 0) or 0), 1)))})
     stones = []
     for st in (it.get("stones") or [])[:(4 if rar == 6 else 3)]:
         if isinstance(st, dict) and KEY_RE.match(str(st.get("t", ""))):
@@ -4917,8 +4970,7 @@ def clean_item(it):
             stones.append(None)
     out = {"id": re.sub(r"[^A-Za-z0-9]", "", str(it.get("id", "")))[:24] or secrets.token_hex(4), "slot": slot, "tier": tier, "rar": rar, "plus": plus,
            "efs": efs, "sockets": max(1, min(4 if rar == 6 else 3, int(it.get("sockets", 1)))), "stones": stones}
-    if str(it.get("set") or "") in SET_INFO and SET_INFO[str(it["set"])][0] == tier:
-        out["set"] = str(it["set"])
+    out["so"] = max(len([x for x in stones if x]), min(out["sockets"], int(it.get("so", 0) or 0)))   # açılan yuvalar eşyada kalır (pazarda da)
     try:
         ec = max(0, min(5, int(it.get("ec", 0) or 0)))
     except (TypeError, ValueError):
@@ -4927,6 +4979,8 @@ def clean_item(it):
         out["ec"] = ec
     if slot == "silah":
         out["w"] = it.get("w") if it.get("w") in WEAPON_NAME else "kilic"
+    if slot in ARMOR_SLOTS and it.get("at") in ARMOR_NAME:
+        out["at"] = it["at"]
     out["plus"] = 0   # yuva güçlendirmesi: eşyanın kendi artısı yoktur, kuşanınca yuvanın seviyesini alır
     return out
 
@@ -4934,7 +4988,8 @@ def clean_item(it):
 def item_label(it):
     base = WEAPON_NAME.get(it.get("w"), "Silah") if it["slot"] == "silah" else SLOT_NAME[it["slot"]]
     pre = SET_INFO[it["set"]][1] if it.get("set") in SET_INFO else TIER_NAME[it["tier"]]
-    return f"{'+' + str(it['plus']) + ' ' if it['plus'] else ''}{pre} {base}"
+    at = ARMOR_NAME.get(it.get("at")) + " " if it["slot"] in ARMOR_SLOTS and it.get("at") in ARMOR_NAME else ""
+    return f"{'+' + str(it['plus']) + ' ' if it['plus'] else ''}{pre} {at}{base}"
 
 
 def mk_row(r, uid=None):
@@ -5370,7 +5425,7 @@ def tourn_resolve_round(rec, now):
         wid, wn = winners[0]
         L = int((meta_of(wid) or {}).get("l", 1))
         send_mail(wid, "turnuva", "Turnuva Şampiyonu: Hükümdar!", "Turnuvayı kazandın ve Hükümdar unvanını aldın. Unvan bir sonraki turnuvaya kadar sende kalır.",
-                  {"gold": 20000 + L * 1500, "exp": 20000 + L * 1000})
+                  {"gold": round((20000 + L * 1500) * GOLD_K), "exp": 20000 + L * 1000})
         kv_set("ruler", {"uid": wid, "n": wn, "start": rec["start"]})
         sys_chat("dunya", f"{wn} turnuvayı kazandı ve Hükümdar unvanını aldı")
         rec["status"], rec["champ"] = "bitti", wn
@@ -5619,7 +5674,7 @@ def gm_act(c, authorization):
     raise HTTPException(400, "Geçersiz işlem")
 
 
-GM_MAT_KEYS = ("toz", "kagit", "muhur", "gt1", "gt2", "gt3", "gt4", "gt5", "iksir", "onur", "bilet", "yesil", "sifirla", "sus")
+GM_MAT_KEYS = ("toz", "muhur", "gt1", "gt2", "gt3", "gt4", "gt5", "iksir", "onur", "bilet", "yesil", "sifirla", "sus")
 
 
 def gm_gift(b, authorization):
@@ -5934,7 +5989,7 @@ def war_attack(authorization):
         db.commit()
     gn = w["nb"] if w["ga"] == m["guild_id"] else w["na"]
     sys_chat(f"lonca:{m['guild_id']}", f"{u['username']}, {f['username']} ({gn}) karşısında " + (f"kazandı: +{pts} puan." if pts else "kaybetti."))
-    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
+    pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
     return {"ok": True, "win": res["win"], "pts": pts, "sp": spw, "left": WAR_ATT - me["att"] - 1, "t": res["t"], "pa": res["pa"], "pb": res["pb"], "bg": random.choice(WAR_BGS),
             "a": pub(ma), "b": pub(mb),
             "foe": {"n": f["username"], "c": mb.get("c"), "l": mb.get("l", 1), "p": mb.get("p", 0), "g": gn},
@@ -6066,16 +6121,49 @@ KW_CASTLES = {
     "demirkapi": {"n": "Demirkapı Kalesi", "b": {"expP": 3, "goldP": 3, "defP": 3}},
     "yesilsu": {"n": "Yeşilsu Kalesi", "b": {"expP": 3, "goldP": 3, "hpP": 3}},
 }
-KD_NAMES = {"lejyon": "Lejyon İmparatorluğu", "bozkir": "Bozkır Hanlığı", "ejder": "Ejder Hanedanı"}
+KD_NAMES = {"lejyon": "Lejyon İmparatorluğu", "ejder": "Ejder Hanedanı"}
 KW_REG = int(os.environ.get("KW_REG_SEC") or 6 * 3600)        # kayıt / emir süresi
 KW_COOL = int(os.environ.get("KW_COOL_SEC") or 2 * 86400)     # savaş sonrası barış
 EL_COUNT = int(os.environ.get("EL_COUNT_SEC") or 600)         # oy sayımı
 EL_BOOT = int(os.environ.get("EL_BOOT_SEC") or 86400)         # ilk seçim süresi
 
 
+def kd_assign(uid):
+    """Krallığı olmayan / eski Bozkır oyuncusunu az kalabalık krallığa atar (sonuç saklanır, tekrar sorulunca aynı)."""
+    key = "kd_ata:%d" % uid
+    k = kv_get(key)
+    if k in KINGDOMS:
+        return k
+    cnt = {kd: 0 for kd in KINGDOMS}
+    for r in q("SELECT meta FROM users WHERE meta IS NOT NULL AND id != ?", (uid,)):
+        try:
+            kd = json.loads(r["meta"] or "{}").get("kd")
+        except Exception:
+            kd = None
+        if kd in cnt:
+            cnt[kd] += 1
+    k = min(sorted(cnt), key=lambda x: (cnt[x], (uid + len(x)) % 2))
+    kv_set(key, k)
+    return k
+
+
+def kd_assign_name(username):
+    r = q("SELECT id FROM users WHERE username = ? OR login = ?", (username, username), one=True)
+    return kd_assign(r["id"]) if r else "lejyon"
+
+
+def krallik_ata(authorization):
+    u = auth(authorization)
+    try:
+        kd = json.loads(u["meta"] or "{}").get("kd")
+    except Exception:
+        kd = None
+    return {"kd": kd if kd in KINGDOMS else kd_assign(u["id"])}
+
+
 def kd_of(meta):
     k = (meta or {}).get("kd")
-    return k if k in KINGDOMS else "bozkir"
+    return k if k in KINGDOMS else "lejyon"
 
 
 def kw_state():
@@ -6083,6 +6171,9 @@ def kw_state():
     if not s:
         now = time.time()
         s = {"id": 1, "open": now, "reg_end": now + KW_REG, "phase": "kayit", "own": {k: None for k in KW_CASTLES}, "orders": {}, "last": None}
+        kv_set("kw", s)
+    if any(v not in KINGDOMS and v is not None for v in (s.get("own") or {}).values()):   # Bozkır'ın kaleleri tarafsız olur
+        s["own"] = {k: (v if v in KINGDOMS else None) for k, v in (s.get("own") or {}).items()}
         kv_set("kw", s)
     return s
 
@@ -6998,6 +7089,7 @@ ROUTES = {
     ("GET", "/"): lambda b, a, qs: {"ok": True, "mesaj": "Ejderhan sunucusu çalışıyor. Durum: /api/health"},
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
     ("POST", "/api/login"): lambda b, a, qs: login(Obj(b, username="", password="")),
+    ("POST", "/api/krallik/ata"): lambda b, a, qs: krallik_ata(a),
     ("GET", "/api/google/basla"): lambda b, a, qs: google_basla(qs),
     ("GET", "/api/google/donus"): lambda b, a, qs: google_donus(qs),
     ("GET", "/api/google/sonuc"): lambda b, a, qs: google_sonuc(qs),

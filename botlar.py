@@ -154,12 +154,14 @@ CLASSES = ["muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban"]
 # Ejder Binici sonradan eklendi: mevcut botların sınıfı değişmesin diye CLASSES listesine değil, yeni botlara ayrıca dağıtılır
 CLASSES_NEW = CLASSES + ["binici"]
 CLS_EN = {"muhafiz": "muhafiz", "akinci": "akinci", "buyucu": "buyucu", "mistik": "mistik", "fedai": "fedai", "ruhban": "ruhban", "binici": "binici"}
-WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa", "binici": "kilic"}
+WEAPON = {"muhafiz": "kilic", "akinci": "yay", "buyucu": "asa", "mistik": "asa", "fedai": "hancer", "ruhban": "asa", "binici": "cift"}
+ARMOR_OF = {"muhafiz": "a", "binici": "a", "akinci": "d", "fedai": "d", "buyucu": "h", "mistik": "h", "ruhban": "h"}
+ARMOR_SLOTS = ("kask", "zirh", "pantolon", "eldiven", "cizme")
 PETS = ["rengeyigi", "panda", "penguen", "maymun", "leopar", "kirkurt", "grifon", "bozayi", "koc", "yaban", "tuncejder", "ateskurt", "buzejder", "gecepars", "ateskusu", "deve", "kartal", "kizilpanda", "baykus", "vasak", "tosbaga"]
 MOUNTS = ["karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg", "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan"]
 SETS_BY_TIER = {1: ["bozkurt", "boru"], 2: ["ayaz", "akdogan"], 3: ["kul", "alaz"], 4: ["serap", "turan"], 5: ["sahmeran", "sigin"],
                 6: ["erlik", "kizilhan"], 7: ["ejder", "ulker"], 8: ["tengri", "umay", "kayra", "tunga", "lotus", "ejderruh", "titan", "simsek", "ayana", "golge", "kartal", "demirdag", "yanardag", "kut"]}
-SLOTS = ["kask", "zirh", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "silah", "kalkan"]
+SLOTS = ["kask", "zirh", "pantolon", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "kemer", "silah", "kalkan"]
 
 GREET = {
     "tr": ["selam", "slm", "sa", "selamlar", "merhaba"], "zh": ["你好", "大家好", "嗨", "hi", "hello"],
@@ -219,7 +221,11 @@ def ist_now():
 
 
 def bot_get(uid):
-    return S.kv_get("bot:%d" % uid)
+    b = S.kv_get("bot:%d" % uid)
+    if isinstance(b, dict) and b.get("kd") not in ("lejyon", "ejder"):   # Bozkır kaldırıldı: botlar iki krallığa bölünür
+        b["kd"] = ["lejyon", "ejder"][uid % 2]
+        S.kv_set("bot:%d" % uid, b)
+    return b
 
 
 def bot_put(uid, b):
@@ -481,7 +487,7 @@ def _ensure_bots_v1():
         # sıra aynı kalsın diye (sınıf eşlemesi) rastgele değerler her durumda çekilir
         created_off = rng.uniform(3, 40) * 86400
         lv0 = rng.gauss(26, 12)
-        b = {"n": nick, "id0": name, "lang": nlang, "c": rng.choice(CLASSES), "kd": rng.choice(["lejyon", "bozkir", "ejder"]), "lv": rng.random(),
+        b = {"n": nick, "id0": name, "lang": nlang, "c": rng.choice(CLASSES), "kd": rng.choice(["lejyon", "ejder"]), "lv": rng.random(),
              "gear": round(rng.uniform(0.88, 1.18), 3), "chat": round(rng.uniform(0.2, 1.0), 2), "guildy": rng.random() < 0.55,
              "pet": rng.choice(PETS) if rng.random() < 0.7 else "", "mt": rng.choice(MOUNTS) if rng.random() < 0.45 else "",
              "cos": rng.random() < 0.25, "arena": rng.randint(900, 1600), "seed": rng.randint(1, 10**9), "plus": {}}
@@ -508,14 +514,14 @@ def _ensure_bots_v1():
             S.db.commit()
             uid = cur.lastrowid
         start_values(b, random.Random(b["seed"]))
-        b["kd"] = ["lejyon", "bozkir", "ejder"][len(have) % 3]
+        b["kd"] = ["lejyon", "ejder"][len(have) % 2]
         bot_put(uid, b)
         have.add(uid)
         refresh_bot(uid, b, now)
     # Türkçe nickli sessiz botlar (ayrı rastgele dizi: diğer botların sınıf eşlemesi değişmez)
     trng = random.Random(9090)
     for nick, cls in TR_BOTS:
-        b = {"n": nick, "id0": "tr:" + nick, "lang": "tr", "mute": True, "c": cls, "kd": "bozkir", "lv": 0, "gear": round(trng.uniform(0.9, 1.15), 3), "chat": 0,
+        b = {"n": nick, "id0": "tr:" + nick, "lang": "tr", "mute": True, "c": cls, "kd": "lejyon", "lv": 0, "gear": round(trng.uniform(0.9, 1.15), 3), "chat": 0,
              "guildy": trng.random() < 0.6, "pet": "kirkurt", "mt": "", "cos": trng.random() < 0.25, "arena": 1000, "seed": trng.randint(1, 10**9), "plus": {}}
         if b["id0"] in known or taken(nick):
             row = S.q("SELECT id FROM users WHERE username = ?", (nick,), one=True)
@@ -530,7 +536,7 @@ def _ensure_bots_v1():
             S.db.commit()
             uid = cur.lastrowid
         start_values(b, random.Random(b["seed"]))
-        b["kd"] = ["lejyon", "bozkir", "ejder"][len(have) % 3]
+        b["kd"] = ["lejyon", "ejder"][len(have) % 2]
         bot_put(uid, b)
         have.add(uid)
         refresh_bot(uid, b, now)
@@ -539,7 +545,7 @@ def _ensure_bots_v1():
     for lang, (cty, gname, gtag, members) in NAT_BOTS.items():
         uids = []
         for i, (nick, cls) in enumerate(members):
-            b = {"n": nick, "id0": "nat:" + nick, "lang": lang, "cty": cty, "c": cls, "kd": "bozkir", "lv": 0, "gear": round(nrng.uniform(0.9, 1.15), 3),
+            b = {"n": nick, "id0": "nat:" + nick, "lang": lang, "cty": cty, "c": cls, "kd": "lejyon", "lv": 0, "gear": round(nrng.uniform(0.9, 1.15), 3),
                  "chat": round(nrng.uniform(0.15, 0.6), 2), "guildy": False, "nat": lang, "lead": i == 0, "pet": "kirkurt", "mt": "", "cos": nrng.random() < 0.25,
                  "arena": 1000, "seed": nrng.randint(1, 10**9), "plus": {}}
             lv0 = 16 if i == 0 else nrng.choice(NAT_LV)
@@ -557,7 +563,7 @@ def _ensure_bots_v1():
                 uid = cur.lastrowid
             start_values(b, random.Random(b["seed"]))
             b["lv"] = float(lv0)
-            b["kd"] = ["lejyon", "bozkir", "ejder"][len(have) % 3]
+            b["kd"] = ["lejyon", "ejder"][len(have) % 2]
             bot_put(uid, b)
             have.add(uid)
             refresh_bot(uid, b, now)
@@ -608,7 +614,7 @@ def _ensure_bots_v1():
         for i, uid in enumerate(ids):
             b = bot_get(uid)
             if b:
-                b["kd"] = ["lejyon", "bozkir", "ejder"][i % 3]
+                b["kd"] = ["lejyon", "ejder"][i % 2]
                 if b.get("rel", True):
                     refresh_bot(uid, b, time.time())
                 bot_put(uid, b)
@@ -731,6 +737,8 @@ def can_use(b, it):
         return False
     if it["slot"] == "silah" and it.get("w", "kilic") != WEAPON[b["c"]]:
         return False
+    if it["slot"] in ARMOR_SLOTS and it.get("at", ARMOR_OF[b["c"]]) != ARMOR_OF[b["c"]]:
+        return False
     return True
 
 
@@ -741,11 +749,10 @@ def new_item(b, rng, slot=None, tier=None, rar=None):
     if rar is None:
         rar = rng.choices(range(6), [30, 34, 24, 9, 2.6, 0.4])[0]
     it = {"id": "b%x" % rng.randint(1, 16**9), "slot": slot, "tier": t, "rar": rar, "plus": 0, "efs": [], "sockets": 2 if rar >= 2 else 1, "stones": []}
-    sets = SETS_BY_TIER.get(t, [])
-    if sets:
-        it["set"] = rng.choice(sets)
     if slot == "silah":
-        it["w"] = WEAPON[b["c"]] if rng.random() < 0.8 else rng.choice(["kilic", "yay", "asa", "hancer"])
+        it["w"] = WEAPON[b["c"]] if rng.random() < 0.8 else rng.choice(["kilic", "cift", "yay", "asa", "hancer"])
+    if slot in ARMOR_SLOTS:   # Knight tarzı: zırh türü sınıfa bağlı
+        it["at"] = ARMOR_OF[b["c"]] if rng.random() < 0.8 else rng.choice(["a", "d", "h"])
     return it
 
 
@@ -767,7 +774,35 @@ def make_eq(b, rng):
     return eq
 
 
-EFS = [("pdmg", 2, 8), ("mdmg", 2, 8), ("hpP", 2, 9), ("defP", 2, 9), ("crit", 1, 4), ("critD", 4, 15), ("block", 1, 3), ("ls", 1, 3), ("expP", 2, 8), ("goldP", 3, 10)]
+# Efsun (oyundaki EFSUN_POOL ile aynı): (stat, en az, en çok, kademe büyümesi, grup w=silah a=zırh/kalkan j=takı)
+EFS = [("st_main", 1, 3, .6, "w"), ("atk", 6, 14, 1.1, "wj"), ("crit", 1, 3, 0, "wj"), ("ls", .5, 1.5, 0, "w"), ("aspd", 3, 8, .3, "wj"),
+       ("hp", 40, 100, 1.1, "aj"), ("def", 5, 12, 1.1, "a"), ("st_vit", 1, 3, .6, "aj"), ("dodge", 1, 2.5, 0, "a"),
+       ("resF", 3, 7, .6, "a"), ("resL", 3, 7, .6, "a"), ("resP", 3, 7, .6, "a"), ("resM", 3, 7, .6, "a"), ("resC", 3, 7, .6, "a"),
+       ("st_str", 1, 3, .6, "j"), ("st_agi", 1, 3, .6, "j"), ("st_int", 1, 3, .6, "j"), ("st_wis", 1, 3, .6, "j")]
+EFS_KEYS = {"st_str", "st_vit", "st_agi", "st_int", "st_wis", "atk", "crit", "ls", "aspd", "hp", "def", "dodge", "resF", "resL", "resP", "resM", "resC"}
+EFS_MAIN = {"kilic": "st_str", "cift": "st_str", "yay": "st_agi", "hancer": "st_agi", "asa": "st_int"}
+
+
+def efs_slots(rar):
+    return max(1, min(6, int(rar or 0)))
+
+
+def efs_roll(rng, it):
+    g = "w" if it.get("slot") == "silah" else "a" if it.get("slot") in ARMOR_SLOTS or it.get("slot") == "kalkan" else "j"
+    k, lo, hi, gr, _ = rng.choice([e for e in EFS if g in e[4]])
+    if k == "st_main":
+        k = EFS_MAIN.get(it.get("w"), "st_str")
+    v = rng.uniform(lo, hi) * (1 + int(it.get("tier", 0) or 0) * gr) * (1 + int(it.get("rar", 0) or 0) * 0.12)
+    return {"k": k, "v": round(v, 1) if k in ("crit", "ls", "dodge") else max(1, round(v))}
+
+
+def efs_fix(rng, it):
+    """Eski statlı efsunları yeni statlardan yeniden çeker (satır sayısı korunur)."""
+    e = it.get("efs") or []
+    if e and any((not isinstance(x, dict)) or x.get("k") not in EFS_KEYS for x in e):
+        it["efs"] = [efs_roll(rng, it) for _ in range(min(len(e), efs_slots(it.get("rar"))))]
+        return True
+    return False
 
 
 def load_state(uid):
@@ -840,6 +875,16 @@ def refresh_bot(uid, b, now, st=None):
             st.update({"name": b["n"], "eq": make_eq(b, rng), "bag": [], "gold": 2000 + L * 400, "mats": {"iksir": rng.randint(5, 40)}})
         st.update({"name": b["n"], "level": L, "cls": b["c"], "kingdom": b["kd"]})
         eq = st["eq"]
+        for _it in list(eq.values()) + list(st.get("bag") or []):   # Knight tarzı eşyaya geçiş: zırh türü, Binici çift el kılıcı
+            if isinstance(_it, dict):
+                if _it.get("slot") in ARMOR_SLOTS and not _it.get("at"):
+                    _it["at"] = ARMOR_OF.get(b["c"], "a")
+                if _it.get("slot") == "silah" and b["c"] == "binici" and _it.get("w", "kilic") == "kilic":
+                    _it["w"] = "cift"
+                _it.pop("set", None)
+        for _s in ("pantolon", "kemer"):   # yeni yuvalar boşsa doldur
+            if _s not in eq:
+                eq[_s] = new_item(b, rng, slot=_s)
         avg = sum(score(it) for it in eq.values()) / max(1, len(eq))
         q_ = 1 + (avg - tier_of(L) * 10 - 2) * 0.03          # ekipman kalitesi
         pl = b.setdefault("plus", {})
@@ -849,6 +894,7 @@ def refresh_bot(uid, b, now, st=None):
         pm = 1 + 0.18 * pavg + 0.008 * pavg * pavg             # güçlendirme çarpanı (oyundaki gibi)
         efs = {}
         for it in eq.values():
+            efs_fix(rng, it)
             for e in it.get("efs") or []:
                 efs[e["k"]] = efs.get(e["k"], 0) + e["v"]
         r = S.sim.ref_hero(L)
@@ -858,10 +904,10 @@ def refresh_bot(uid, b, now, st=None):
         _rm = [RAR_NEW[min(6, max(0, int(it.get("rar", 0) or 0)))] / RAR_OLD[min(6, max(0, int(it.get("rar", 0) or 0)))] for it in eq.values()]
         g *= 1 + 0.7 * (sum(_rm) / max(1, len(_rm)) - 1)
         cls = b["c"]
-        hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 1.1 if cls == "binici" else 0.9 if cls in ("buyucu", "fedai") else 1.0) * (1 + efs.get("hpP", 0) / 100)
+        hp = r["hp"] * g * (1.25 if cls == "muhafiz" else 1.1 if cls == "binici" else 0.9 if cls in ("buyucu", "fedai") else 1.0) + efs.get("hp", 0) + 14 * efs.get("st_vit", 0)
         dmg_k = "mdmg" if cls in ("buyucu", "mistik", "ruhban") else "pdmg"
-        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) * (1 + (efs.get(dmg_k, 0) + efs.get("atkP", 0)) / 100)
-        df = r["def"] * g * (1.3 if cls == "muhafiz" else 0.9) * (1 + efs.get("defP", 0) / 100)
+        atk = r["atk"] * g * (1.15 if cls in ("buyucu", "fedai", "akinci", "binici") else 0.9 if cls == "muhafiz" else 1.0) + efs.get("atk", 0) + 1.2 * (efs.get("st_str", 0) + efs.get("st_agi", 0) + efs.get("st_int", 0))
+        df = r["def"] * g * (1.3 if cls == "muhafiz" else 0.9) + efs.get("def", 0) + efs.get("st_vit", 0)
         # stat puanları (oyuncuların önerilen dağılımı gibi): Güç/Zeka %0,12 hasar, Dayanıklılık %0,1 can + %0,06 savunma
         _pts = 5 * max(0, L - 1)
         _dm, _vt = BOT_PT.get(cls, (30, 20))
@@ -869,8 +915,8 @@ def refresh_bot(uid, b, now, st=None):
         hp *= 1 + _pts * _vt / 100 * 0.001
         df *= 1 + _pts * _vt / 100 * 0.0006
         crit = round(8 + L * 0.25 + (6 if cls in ("fedai", "akinci") else 0) + efs.get("crit", 0))
-        block = round(4 + (10 if cls == "muhafiz" else 2) + L * 0.1 + efs.get("block", 0))
-        cd = 60 + round(L * 0.6) + efs.get("critD", 0)
+        block = 0          # Blok ve Kritik Hasarı oyundan kaldırıldı
+        cd = 60
         ls = round(L * 0.06) + efs.get("ls", 0)
         wp = pl.get("silah", 0) if pl.get("silah", 0) >= 5 else 0
         low = min((pl.get(s, 0) for s in eq), default=0)
@@ -887,12 +933,12 @@ def refresh_bot(uid, b, now, st=None):
         atk *= 1 + _tp * 0.14 / 100
         hp *= 1 + _tp * 0.14 / 100
         df *= 1 + _tp * 0.10 / 100
-        power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + block * 10 + (cd - 60) * 1.5 + ls * 20
+        power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + ls * 20
         sets = {}
         for it in eq.values():
             if it.get("set"):
                 sets[it["set"]] = sets.get(it["set"], 0) + 1
-        sp = next((k for k, n in sets.items() if n >= 8), "")
+        sp = ""   # eski set pasifleri kaldırıldı (Knight tarzı setler yalnızca stat bonusu verir)
         sk = f"{cls}_ejder" if b.get("cos") and f"{cls}_ejder" in S.EJDER_KOSTUM and L >= 30 else ""
         fix_old(b)
         pt = f"{ {'rengeyigi': 'ren'}.get(b['pet'], b['pet'])}{1 + min(2, L // 25)}" if b.get("pet") else ""
@@ -903,9 +949,13 @@ def refresh_bot(uid, b, now, st=None):
         kn = "ev_%s_%d" % (S.EVK_TYPES[_kh % len(S.EVK_TYPES)], max(1, min(10, 1 + (L - 10) // 8 + (_kh // 7) % 2))) if L >= 10 and _kh % 3 else ""   # evrimleşen kanat
         st["wings"] = {"owned": [kn] if kn else [], "on": kn or None}
         meta = {"c": cls, "kd": b["kd"], "l": L, "p": round(power), "a": int(b.get("arena", 1000)), "k": max(1, int(L * 0.8)),
-                "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls,
+                "hp": round(hp), "atk": round(atk), "def": round(df), "crit": crit, "block": block, "cd": cd, "ls": ls, "dg": round(min(25, 2 + efs.get("dodge", 0)), 1),
+                "rs": [round(efs.get(k_, 0)) for k_ in ("resF", "resI", "resL", "resM", "resP", "resC")],
                 "sk": sk, "pt": pt, "pb": [b["pet"], max(1, min(30, int(L * 0.4)))] if b.get("pet") in S.sim.PET_SK else None, "mt": b.get("mt", ""), "wp": wp, "au": au, "g": b.get("gtag", ""), "sp": sp, "tt": tt, "rk": max(1, int(b.get("rk", 1) or 1)), "kn": kn,
-                "sk3": bot_skl(b, st)}
+                "sk3": bot_skl(b, st),
+                # Çabukluk: silah tabanı + önerilen dağılımdaki Çeviklik payı (oyuncudaki PT_REC ile aynı, seviye başına 3 puan)
+                "as": round({"fedai": 120, "akinci": 80, "muhafiz": 50, "buyucu": 30, "mistik": 30, "ruhban": 30, "binici": 0}.get(cls, 0)
+                            + 3 * max(0, L - 1) * {"akinci": .60, "fedai": .45, "muhafiz": .15, "binici": .15, "buyucu": .10}.get(cls, 0) + efs.get("aspd", 0))}
         m = S.clean_meta(meta, b["n"])
         store_state(uid, st, now)
         S.q("UPDATE users SET meta = ? WHERE id = ?", (json.dumps(m), uid), commit=True)
@@ -1150,8 +1200,6 @@ def tower_try(uid, b, now):
         b["gems"] = int(b.get("gems", 0)) + 3 + (f // 5) * 2
         if f % 5 == 0:
             mats["toz"] = mats.get("toz", 0) + 1
-        if f % 10 == 0:
-            mats["muhur"] = mats.get("muhur", 0) + 1
         store_state(uid, st, now)
     b["tw"] = f + 1
     quest(b, "tower")
@@ -1174,7 +1222,7 @@ def act_online(uid, b, now, online_ids):
         # macera: enerjisi oldukça kendi seviyesine uygun bölgede savaşır (gerçek oyunun kuralları)
         fought = adventure(uid, b, st, now, rng) if play_mode(b, now, rng) == "savas" else False
         quests_check(b, st)
-        # güçlendirme (Demirci): 3 Güçlendirme Taşı ile yuva basar; Şans Parşömeni (+şans), Koruma Parşömeni (+5 üstünde düşmeyi önler)
+        # güçlendirme (Demirci): 3 Güçlendirme Taşı ile yuva basar; Şans Parşömeni (+şans); başarısızlıkta 1 kademe düşer, eşya kaybolmaz
         mats = st.setdefault("mats", {})
         pl = b.setdefault("plus", {})
         stones = sum(mats.get(f"gt{i}", 0) for i in range(1, 6))
@@ -1198,7 +1246,7 @@ def act_online(uid, b, now, online_ids):
                 val = sum([1, 4, 16, 64, 256][t - 1] for t in best)
                 luck = 0.25 if mats.get("muhur", 0) > 0 and lv >= 4 else 0
                 chance = min(1.0, val / need * (1 + luck))
-                risky = lv >= 5 and mats.get("kagit", 0) <= 0
+                risky = lv >= 3
                 # şans çok düşükse ya da +5 üstünde koruma parşömeni yoksa çoğu zaman bekler, taş biriktirir (bazen sabırsızlanıp dener)
                 if len(best) == 3 and (chance >= (0.45 if risky else 0.3) or rng.random() < 0.08):
                     quest(b, "upg")
@@ -1208,23 +1256,16 @@ def act_online(uid, b, now, online_ids):
                         mats["muhur"] -= 1
                     if rng.random() < chance:
                         pl[s_] = lv + 1
-                    elif lv >= 5:
-                        if mats.get("kagit", 0) > 0:
-                            mats["kagit"] -= 1
-                        else:
-                            pl[s_] = lv - 1
+                    elif lv >= 1:
+                        pl[s_] = lv - 1
                     b["dirty"] = True
         # efsun: Efsun Tozu harcar
         if rng.random() < 0.01 and st["eq"] and mats.get("toz", 0) > 0:
             it = rng.choice(list(st["eq"].values()))
-            cap = 5 if it.get("rar") == 5 else 4
-            k, lo, hi = rng.choice(EFS)
-            efs = [e for e in (it.get("efs") or []) if e["k"] != k]
-            if len(efs) < cap:
-                mats["toz"] -= 1
-                efs.append({"k": k, "v": rng.randint(lo, hi)})
-                it["efs"] = efs
-                b["dirty"] = True
+            n = min(efs_slots(it.get("rar")), len(it.get("efs") or []) + 1)
+            mats["toz"] -= 1
+            it["efs"] = [efs_roll(rng, it) for _ in range(n)]
+            b["dirty"] = True
         store_state(uid, st, now)
     if int(b["lv"]) != b.get("metaL") or b.get("dirty"):
         lvup = int(b["lv"]) != b.get("metaL")
@@ -1550,7 +1591,7 @@ def arena_try(uid, b, now):
 
 
 def mat_shop_try(uid, b, now):
-    """Yükseltme malzemeleri: onurla Dükkân'dan (Koruma Parşömeni 1500, Efsun Tozu 400), sikkeyle Sikke Marketi'nden (Taş I–III, Şans Parşömeni)."""
+    """Yükseltme malzemeleri: onurla Dükkân'dan (Şans Parşömeni 1500, Efsun Tozu 400), sikkeyle Sikke Marketi'nden (Taş I–III)."""
     if random.random() > 0.02:
         return
     pl = b.get("plus", {})
@@ -1559,16 +1600,16 @@ def mat_shop_try(uid, b, now):
         st = load_state(uid)
         mats = st.setdefault("mats", {})
         on = int(b.get("onur", 0))
-        if hi >= 5 and mats.get("kagit", 0) < 2 and on >= 1500:
+        if hi >= 4 and mats.get("muhur", 0) < 2 and on >= 1500:   # Şans Parşömeni yalnızca onurla Dükkân'dan
             b["onur"] = on - 1500
-            mats["kagit"] = mats.get("kagit", 0) + 1
+            mats["muhur"] = mats.get("muhur", 0) + 1
         elif mats.get("toz", 0) < 3 and on >= 400:
             b["onur"] = on - 400
             mats["toz"] = mats.get("toz", 0) + 1
         store_state(uid, st, now)
     v = api(uid, "GET", "/api/kervan") or {}
     sk = int(v.get("sikke", 0))
-    pick = "gt3" if hi >= 6 and sk >= 1500 else "muhur" if hi >= 5 and sk >= 700 and random.random() < 0.3 else "gt2" if hi >= 3 and sk >= 1000 else "gt1" if sk >= 500 else None
+    pick = "gt3" if hi >= 6 and sk >= 1500 else "gt2" if hi >= 3 and sk >= 1000 else "gt1" if sk >= 500 else None
     if pick:
         api(uid, "POST", "/api/kervan/al", {"k": pick})   # ürün postayla gelir, mail_claim ile alınır
 
@@ -2355,7 +2396,7 @@ def v2_new_bot(i, row, now, rng):
     nick, login, lang, cls, salt, ph = row
     L = rng.uniform(1, 40.99)
     Li = int(L)
-    b = {"n": nick, "id0": "v2:" + login, "lang": lang, "c": cls, "kd": ["lejyon", "bozkir", "ejder"][i % 3], "lv": L,
+    b = {"n": nick, "id0": "v2:" + login, "lang": lang, "c": cls, "kd": ["lejyon", "ejder"][i % 2], "lv": L,
          "gear": round(rng.uniform(0.9, 1.15), 3), "chat": round(rng.uniform(0.08, 0.4), 2), "guildy": rng.random() < 0.35,
          "pet": egg_pick(RAR_PET, rng)[0] if Li >= 5 and rng.random() < 0.8 else "kirkurt", "mt": egg_pick(RAR_MT, rng)[0] if rng.random() < Li / 45 else "",
          "cos": rng.random() < 0.2, "arena": max(900, int(950 + Li * 12 + rng.randint(-80, 120))), "seed": rng.randint(1, 10 ** 9),

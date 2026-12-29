@@ -42,12 +42,12 @@ _LK = threading.Lock()
 COUNTRY = {"zh": "China", "ko": "South Korea", "tr": "Turkey", "de": "Germany", "pt": "Brazil", "vi": "Vietnam", "id": "Indonesia", "ph": "the Philippines", "en": "the UK/US"}
 CLS_TR = {"muhafiz": "Muhafız", "akinci": "Akıncı", "buyucu": "Büyücü", "mistik": "Şifacı", "fedai": "Suikastçı", "ruhban": "Ölü Çağırıcı", "binici": "Ejder Binici"}
 CLS_DESC = {
-    "muhafiz": "Muhafız: tank, sword + shield, high HP/defense and block. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Direnç, Güç.",
-    "akinci": "Akıncı: mounted archer (bow), high crit, multi-hits. Skill Ok Yağmuru (3 arrows that can each crit). Suggested stats: Güç, İsabet, Çeviklik.",
-    "buyucu": "Büyücü: mage (staff), highest attack, low HP. Skill Ateş Topu (2.3x, ignores defense). Suggested stats: Zeka, Bilgelik, İsabet.",
-    "mistik": "Şifacı (Cleric): holy-light healer (mace), lifesteal and self-heal. Skill Kutsal Şifa (1.3x dmg + heals 20%). Suggested stats: Zeka, Canlılık, Dayanıklılık.",
-    "fedai": "Suikastçı (Assassin): assassin (daggers), stealth, very high crit and attack, low HP/armor. Suggested stats: Güç, Çeviklik, İsabet.",
-    "binici": "Ejder Binici (Dragon Rider): NEW berserker class, huge two-handed greatsword, no shield, lifesteal; rage bar fills when taking damage, when full 2 turns of Savaş Çılgınlığı (+35% dmg, +25 crit). Skills: Ejder Ruhu, Gök Darbesi, İntikam, Kanlı Yarma, Kızıl Kasırga, Ejder Nefesi, Ejder Mızrağı, İmha. Suggested stats: Güç, Dayanıklılık, Canlılık, İsabet.",
+    "muhafiz": "Muhafız: tank, sword + shield, high HP/defense, heavy armor. Skill Kutsal Kalkan (absorb shield). Suggested stats: Dayanıklılık, Güç.",
+    "akinci": "Akıncı: mounted archer (bow), high crit, multi-hits. Skill Ok Yağmuru (3 arrows that can each crit). Suggested stats: Çeviklik, Dayanıklılık.",
+    "buyucu": "Büyücü: mage (staff), highest attack, low HP. Skill Ateş Topu (2.3x, ignores defense). Suggested stats: Zeka, Dayanıklılık, Bilgelik.",
+    "mistik": "Şifacı (Cleric): holy-light healer (mace), lifesteal and self-heal. Skill Kutsal Şifa (1.3x dmg + heals 20%). Suggested stats: Zeka, Bilgelik, Dayanıklılık.",
+    "fedai": "Suikastçı (Assassin): assassin (daggers), stealth, very high crit and attack, low HP/armor. Suggested stats: Çeviklik, Güç, Dayanıklılık.",
+    "binici": "Ejder Binici (Dragon Rider): NEW berserker class, huge two-handed greatsword, no shield, lifesteal; rage bar fills when taking damage, when full 2 turns of Savaş Çılgınlığı (+35% dmg, +25 crit). Skills: Ejder Ruhu, Gök Darbesi, İntikam, Kanlı Yarma, Kızıl Kasırga, Ejder Nefesi, Ejder Mızrağı, İmha. Suggested stats: Güç, Dayanıklılık.",
     "ruhban": "Ölü Çağırıcı (Necromancer, dark elf): summons undead (Kemik Golem tanks or Ölüm Şövalyesi hits hard; Leş Devi and ranged spellcaster Lich), curses enemies (Zayıflık Laneti lowers enemy damage, Kırılganlık Laneti makes them take more damage), Ruh Emme drains life; fires a spirit bolt every turn. Suggested stats: Ruh, Dayanıklılık, Zeka.",
 }
 SET_EN = {
@@ -66,10 +66,10 @@ SET_EN = {
     "kartal": "every 3 turns an eagle strikes for 65% atk and makes the enemy bleed", "demirdag": "every 4 turns 33% less dmg taken for 2 turns (20% for the whole team in groups)",
     "yanardag": "every 4 turns a meteor hits for 75% atk and burns 3 turns", "kut": "every 4 turns war drums: +30% dmg for 2 turns (18% for the whole team in groups)",
 }
-SET_NAME = {"bozkurt": "Bozkurt", "boru": "Börü", "ayaz": "Ayaz", "akdogan": "Akdoğan", "kul": "Kül", "alaz": "Alaz", "serap": "Serap", "turan": "Turan",
-            "sahmeran": "Şahmeran", "sigin": "Sığın", "erlik": "Erlik", "kizilhan": "Kızılhan", "ejder": "Ejder", "ulker": "Ülker", "tengri": "Tengri",
-            "umay": "Umay", "kayra": "Kayra", "tunga": "Alp Er Tunga", "lotus": "Lotus", "ejderruh": "Ejder Ruhu", "titan": "Titan", "simsek": "Gök Şimşeği",
-            "ayana": "Ayana", "golge": "Gölge", "kartal": "Kartal", "demirdag": "Demir Dağ", "yanardag": "Yanardağ", "kut": "Kut"}
+SET_NAME = {"bozkurt": "Demir Savaşçı", "boru": "Demir Bekçi", "ayaz": "Buzlu Çelik", "akdogan": "Çelik Kartal", "kul": "Kor Kristal", "alaz": "Alev Kristal", "serap": "Serap Obsidyen", "turan": "Akıncı Obsidyen",
+            "sahmeran": "Yılan Pulu", "sigin": "Orman Pulu", "erlik": "Kızıl Cellat", "kizilhan": "Kızıl Kan", "ejder": "Gök Ejder", "ulker": "Yıldız Ejder", "tengri": "Kadim Gök",
+            "umay": "Kadim Melek", "kayra": "Kadim Kader", "tunga": "Kadim Hükümdar", "lotus": "Lotus", "ejderruh": "Ejder Ruhu", "titan": "Titan", "simsek": "Gök Şimşeği",
+            "ayana": "Ay Işığı", "golge": "Gölge", "kartal": "Kartal", "demirdag": "Demir Dağ", "yanardag": "Yanardağ", "kut": "Savaş Davulu"}
 SET_TR = {
     "bozkurt": "4 turda bir 2 tur %10 hasar", "boru": "4 turda bir canının %5i kadar kalkan", "ayaz": "3 turda bir 2 tur %15 az hasar alıyorsun",
     "akdogan": "3 turda bir 2 tur +%15 kritik", "kul": "3 turda bir yakıyor, savunmayı saymıyor", "alaz": "canın yarının altına inince +%12 hasar",
@@ -139,8 +139,8 @@ GLOSS = [  # (Türkçe, en, de, pt)
     ("Muhafız", "Guardian", "Wächter", "Guardião"), ("Akıncı", "Raider", "Plünderer", "Saqueador"), ("Büyücü", "Mage", "Magier", "Mago"),
     ("Şifacı", "Cleric", "Kleriker", "Clérigo"), ("Suikastçı", "Assassin", "Assassine", "Assassino"), ("Ruhban", "Priest", "Priester", "Sacerdote"),
     # nadirlik
-    ("Sıradan", "Common", "Gewöhnlich", "Comum"), ("Sağlam", "Sturdy", "Solide", "Robusto"), ("Nadir", "Rare", "Selten", "Raro"),
-    ("Destansı", "Epic", "Episch", "Épico"), ("Efsanevi", "Legendary", "Legendär", "Lendário"), ("Mitik", "Mythic", "Mythisch", "Mítico"),
+    ("Sıradan", "Common", "Gewöhnlich", "Comum"), ("Yaygın", "Uncommon", "Ungewöhnlich", "Incomum"), ("Nadir", "Rare", "Selten", "Raro"),
+    ("Epik", "Epic", "Episch", "Épico"), ("Efsanevi", "Legendary", "Legendär", "Lendário"), ("Mitik", "Mythic", "Mythisch", "Mítico"),
     # statlar
     ("Dayanıklılık", "Stamina", "Ausdauer", "Vigor"), ("Çeviklik", "Agility", "Beweglichkeit", "Agilidade"), ("İsabet", "Precision", "Präzision", "Precisão"),
     ("Direnç", "Resistance", "Widerstand", "Resistência"), ("Canlılık", "Vitality", "Vitalität", "Vitalidade"), ("Bilgelik", "Wisdom", "Weisheit", "Sabedoria"),
@@ -170,13 +170,43 @@ SETL = [("Bozkurt", "Gray Wolf", "Grauwolf", "Lobo-cinzento"), ("Börü", "Bör�
         ("Şahmeran", "Shahmaran", "Shahmaran", "Shahmaran"), ("Sığın", "Elk", "Elch", "Alce"), ("Erlik", "Erlik", "Erlik", "Erlik"), ("Kızılhan", "Red Khan", "Rotkhan", "Khan Vermelho"),
         ("Ejder", "Dragon", "Drachen", "Dragão"), ("Ülker", "Pleiades", "Plejaden", "Plêiades"), ("Tengri", "Tengri", "Tengri", "Tengri"), ("Umay", "Umay", "Umay", "Umay"),
         ("Kayra", "Kayra", "Kayra", "Kayra"), ("Alp Er Tunga", "Alp Er Tunga", "Alp-Er-Tunga", "Alp Er Tunga"), ("Bozkır", "Steppe", "Steppen", "da Estepe"),
-        ("Kurt", "Wolf", "Wolfs", "Lobo")]
+        ("Kurt", "Wolf", "Wolfs", "Lobo"),
+        # Knight tarzı yeni set ve kademe adları
+        ("Demir Savaşçı", "Iron Warrior", "Eisenkrieger", "Guerreiro de Ferro"),
+        ("Demir Bekçi", "Iron Warden", "Eisenwächter", "Guardião de Ferro"),
+        ("Buzlu Çelik", "Frost Steel", "Froststahl", "Aço Gélido"),
+        ("Çelik Kartal", "Steel Eagle", "Stahladler", "Águia de Aço"),
+        ("Kor Kristal", "Ember Crystal", "Glutkristall", "Cristal de Brasa"),
+        ("Alev Kristal", "Flame Crystal", "Flammenkristall", "Cristal de Chama"),
+        ("Serap Obsidyen", "Mirage Obsidian", "Trugbild-Obsidian", "Obsidiana Miragem"),
+        ("Akıncı Obsidyen", "Raider Obsidian", "Plünderer-Obsidian", "Obsidiana Saqueadora"),
+        ("Yılan Pulu", "Serpent Scale", "Schlangenschuppen", "Escama de Serpente"),
+        ("Orman Pulu", "Forest Scale", "Waldschuppen", "Escama da Floresta"),
+        ("Kızıl Cellat", "Crimson Executioner", "Scharlachhenker", "Carrasco Carmesim"),
+        ("Kızıl Kan", "Crimson Blood", "Scharlachblut", "Sangue Carmesim"),
+        ("Gök Ejder", "Sky Dragon", "Himmelsdrachen", "Dragão Celeste"),
+        ("Yıldız Ejder", "Star Dragon", "Sternendrachen", "Dragão Estelar"),
+        ("Kadim Gök", "Ancient Sky", "Uralthimmel", "Céu Antigo"),
+        ("Kadim Melek", "Ancient Angel", "Uraltengel", "Anjo Antigo"),
+        ("Kadim Kader", "Ancient Fate", "Uraltschicksal", "Destino Antigo"),
+        ("Kadim Hükümdar", "Ancient Sovereign", "Uraltherrscher", "Soberano Antigo"),
+        ("Ay Işığı", "Moonlight", "Mondlicht", "Luar"),
+        ("Savaş Davulu", "War Drum", "Kriegstrommel", "Tambor de Guerra"),
+        ("Çırak", "Apprentice", "Lehrlings", "de Aprendiz"),
+        ("Demir", "Iron", "Eisen", "de Ferro"),
+        ("Çelik", "Steel", "Stahl", "de Aço"),
+        ("Kristal", "Crystal", "Kristall", "de Cristal"),
+        ("Obsidyen", "Obsidian", "Obsidian", "de Obsidiana"),
+        ("Ejder Pulu", "Dragon Scale", "Drachenschuppen", "de Escama de Dragão"),
+        ("Kızıl Ejder", "Crimson Dragon", "Scharlachdrachen", "do Dragão Carmesim"),
+        ("Gök Ejder", "Sky Dragon", "Himmelsdrachen", "do Dragão Celeste"),
+        ("Kadim Ejder", "Ancient Dragon", "Uraltdrachen", "do Dragão Antigo")]
 # parça adları (Türkçe tamlama ekleriyle): (kalıp, en, de, pt)
 SLOTL = [(r"z[ıi]rh[ıi]?", "Armor", "Rüstung", "Armadura"), (r"kask[ıi]?", "Helmet", "Helm", "Capacete"), (r"eldiven[ıi]?(leri)?", "Gloves", "Handschuhe", "Luvas"),
          (r"[çc]izme(si|leri)?", "Boots", "Stiefel", "Botas"), (r"kalkan[ıi]?", "Shield", "Schild", "Escudo"), (r"kolye(si)?", "Necklace", "Halskette", "Colar"),
          (r"k[üu]pe(si|leri)?", "Earrings", "Ohrringe", "Brincos"), (r"bilezi[ğg][ıi]|bilezik", "Bracelet", "Armband", "Bracelete"), (r"y[üu]z[üu][ğg][üu]|y[üu]z[üu]k", "Ring", "Ring", "Anel"),
          (r"k[ıi]l[ıi][çc]([ıi])?|k[ıi]l[ıi]c[ıi]", "Sword", "Schwert", "Espada"), (r"yay[ıi]?", "Bow", "Bogen", "Arco"), (r"asa(s[ıi])?", "Staff", "Stab", "Cajado"),
-         (r"han[çc]er(i|leri)?", "Daggers", "Dolche", "Adagas"), (r"silah[ıi]?", "Weapon", "Waffe", "Arma")]
+         (r"han[çc]er(i|leri)?", "Daggers", "Dolche", "Adagas"), (r"[çc]ift el k[ıi]l[ıi]c[ıi]", "Greatsword", "Zweihänder", "Montante"), (r"pantolon(u|lar[ıi])?", "Leggings", "Beinschienen", "Calças"), (r"kemer(i)?", "Belt", "Gürtel", "Cinto"), (r"silah[ıi]?", "Weapon", "Waffe", "Arma")]
 LCOL = {"en": 1, "de": 2, "pt": 3}
 _FOLD = {"ç": "[çc]", "ğ": "[ğg]", "ı": "[ıi]", "i": "[iıİ]", "ö": "[öo]", "ş": "[şs]", "ü": "[üu]", "'": "'?", " ": r"[\s-]+"}
 
@@ -192,7 +222,7 @@ for row in sorted(GLOSS, key=lambda r: -len(r[0])):
     _GL_RX.append((re.compile(r"(?<![\wçğıöşüÇĞİÖŞÜ])" + _pat(row[0]) + ("" if short else _SUF) + r"(?![\wçğıöşü])", re.I), row))
 _SET_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(s[0]) for s in sorted(SETL, key=lambda r: -len(r[0]))) + r")\s+(" + "|".join(p for p, *_ in SLOTL) + r")(?![\wçğıöşü])", re.I)
 _SETONLY_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(s[0]) for s in sorted(SETL, key=lambda r: -len(r[0])) if s[0] not in ("Kurt", "Bozkır")) + r")(?=\s*(?:set|seti|\d/8|8 ?pc|8 ?par[çc]a|pieces|piece|pcs|teile|pe[çc]as)\b)", re.I)
-RARL = [r for r in GLOSS if r[0] in ("Sıradan", "Sağlam", "Nadir", "Destansı", "Efsanevi", "Mitik")]
+RARL = [r for r in GLOSS if r[0] in ("Sıradan", "Yaygın", "Nadir", "Epik", "Efsanevi", "Mitik")]
 _RAR_RX = re.compile(r"(?<![\wçğıöşü])(" + "|".join(_pat(r[0]) for r in RARL) + r")\s+(" + "|".join(p for p, *_ in SLOTL) + r")(?![\wçğıöşü])", re.I)
 _SLOT1_RX = [(re.compile(r"(?<![\wçğıöşü])(?:" + p + r")(?![\wçğıöşü])", re.I), row) for row in SLOTL for p in [row[0]] if not p.startswith(("yay", "asa"))]
 _EXTRA = {  # İngilizce cümle içinde yarım kalmış Türkçe kalıplar
@@ -392,13 +422,13 @@ TOPICS = [
       ["var, lv10dan sonra grup zindanları açılıyor, günde 3", "grup zindanı, dünya bossu, lonca raidi hepsi beraber", "zindan sırasına gir otomatik grup kuruyor"],
       ["yeah, group dungeons from lv10, 3 a day", "dungeons, world boss and guild raids are all group stuff", "join the dungeon queue, it makes the group for u"]),
     T("efsun", 5, r"efsun|enchant|toz\b|tozu|dust",
-      "Efsun (enchant) is done at Demirci with Efsun Tozu; every item has 5 efsun rerolls. Toz drops from bosses (1-2), tower every 5 floors, shop, onur shop 400 onur.",
+      "Efsun (enchant) is done at Demirci with Efsun Tozu; every item has 5 efsun rerolls. Lines by rarity: Sıradan 1, Yaygın 1, Nadir 2, Epik 3, Efsanevi 4, Mitik 5, İlahi 6. Weapon: Saldırı, Kritik, Can Çalma, Çabukluk, main stat; armor/shield: Can, Savunma, Dayanıklılık, Kaçınma, resists; jewelry: Güç/Dayanıklılık/Çeviklik/Zeka/Bilgelik, Saldırı, Can, Kritik, Çabukluk. Toz drops from bosses (1-2), tower every 5 floors, shop, onur shop 400 onur.",
       ["demircide efsun tozuyla yapılıyor, item başına 5 hak var", "toz bosslardan düşüyor, onur marketinde de 400e var", "efsun tozu lazım, bosslar 1-2 tane veriyor"],
       ["efsun at demirci with toz, 5 tries per item", "toz drops from bosses, onur shop has it for 400", "need efsun tozu, bosses drop 1-2"]),
-    T("koruma", 1, r"koruma|kagit|parsomen|scroll|protect",
-      "Koruma Parşömeni: from +5 up a failed upgrade normally drops the item 1 level, the scroll prevents that (only consumed when it saves you). It does not drop anywhere — it can only be bought from the Onur shop for 1500 onur.",
-      ["koruma parşömeni hiçbir yerden düşmüyor artık, sadece onur marketinde 1500 onura satılıyor", "sadece arena onur puanıyla dükkândan alınabiliyor (1500 onur)", "+5ten sonra fail olunca düşmesin diye, sadece kurtarınca gidiyor"],
-      ["it doesnt drop anywhere anymore, only from the onur shop for 1500 onur", "only buyable with arena onur points (1500 onur)", "it saves ur plus if u fail after +5, only used when it saves"]),
+    T("koruma", 1, r"koruma|kagit|parsomen|scroll|protect|sans parsomen|luck",
+      "Koruma Parşömeni was removed from the game. A failed upgrade now always drops the item 1 level (+N → +N-1) but the item is never lost. Şans Parşömeni (+25% of base rate) does not drop anywhere; it is only sold in the Dükkân for 1500 onur.",
+      ["koruma parşömeni oyundan kalktı", "fail olursa 1 düşüyor ama item asla gitmiyor", "şans parşömeni sadece dükkanda onurla, 1500"],
+      ["protection scroll was removed", "fail drops 1 level but item never breaks", "luck scroll only in shop for 1500 onur"]),
     T("sans", 1, r"sans parsomen|muhur|luck scroll|sans",
       "Şans Parşömeni (muhur): adds 25% of the base upgrade rate (40% -> 50%), consumed every try. From tower and Kervan Sikke market (700 sikke).",
       ["şans parşömeni kervan sikke marketinde 700, kuleden de çıkıyor", "oranı tabanın %25i kadar arttırıyor, %40 -> %50 gibi"],
@@ -407,13 +437,17 @@ TOPICS = [
       "Weapon starts to glow at +5 (stronger with higher plus, also on costumes). Character aura needs ALL equipped pieces +5 or higher; its color follows the lowest piece.",
       ["silah +5te parlamaya başlıyor", "aura için bütün ekipman +5 olacak, renk en düşük parçaya göre", "+5ten sonra parlıyor, arttıkça daha da güçleniyor"],
       ["weapon glows from +5", "aura needs all gear +5 or more, color goes by lowest piece", "+5 and it starts glowing, gets stronger higher up"]),
+    T("matkap", 3, r"matkap|drill|yuva ac|yuva acma|socket",
+      "Matkap opens a gem socket on an item (1 matkap = 1 socket, up to the item's rarity limit). Gems (Yakut/Safir/Zümrüt/Kehribar) can only go into opened sockets. Opened sockets stay on the item forever, also when sold on pazar, so the buyer can socket gems right away. Matkap drops with low chance from World Boss, group dungeons and guild raids.",
+      ["matkap world boss zindan ve lonca raidinden düşüyor ama az", "taş takmak için önce matkapla yuva açman lazım", "açtığın yuva eşyada kalıyor, pazarda satsan bile"],
+      ["matkap drops from world boss, dungeons and guild raid, low chance", "open a socket with matkap first, then put gems", "opened sockets stay on the item even if you sell it"]),
     T("stone", 1, r"guclendirme tas|tas\b|taslar|tasi|tasini|taslari|stone|stones|gt\d|gt\b",
       "Güçlendirme Taşı I-V: drop from adventure mobs and bosses (bosses much more), world boss, group dungeon, guild raid. 4 of one tier merge into 1 of the next at Demirci. Kervan Sikke market sells I (500), II (1000), III (1500 sikke); onur shop sells 3 stones for 1200 onur. Stones can't be sold in pazar.",
       ["moblar ve bosslar düşürüyor, bossta daha çok çıkıyor", "dünya bossu zindan raid hepsinden çıkıyor. kervan sikke marketinde de 1-3 satılıyor", "4 tanesini demircide birleştir bi üst taş oluyor", "pazarda satılmıyor, kendin kasacan :D"],
       ["mobs and bosses drop them, bosses way more", "sikke market sells I to III too", "merge 4 at demirci for the next tier", "cant sell them in pazar, gotta farm"]),
     T("upgrade", 1, r"guclendir|basma|basmak|bastim|bas\b|artı|arti|upgrade|enhance|refine|\+\d+|plus|yanma|yandi|fail|demirci",
-      "Upgrading (Güçlendirme) at Demirci: 3 stone slots, success % = stone value vs requirement (values I=1, II=4, III=16, IV=64, V=256; need 3, 8, 22, 60, 160, 440, 1200, 3300, 9600, 38400 for +1..+10). Max +10. From +5 up a fail drops 1 level unless you use Koruma Parşömeni. Şans Parşömeni and guild forge add %.",
-      ["demircide 3 taş koyuyorsun, taş ne kadar iyiyse oran o kadar yüksek", "+5ten sonra fail olursa 1 düşüyor, koruma parşömeni kullan", "+5 üstü parşömensiz basma bence", "max +10, üst seviyelere 3x III bile az kalıyor"],
+      "Upgrading (Güçlendirme) at Demirci: 3 stone slots, success % = stone value vs requirement (values I=1, II=4, III=16, IV=64, V=256; need 3, 8, 22, 60, 160, 440, 1200, 3300, 9600, 38400 for +1..+10). Max +10. A failed attempt drops the item 1 level, the item is never lost. Şans Parşömeni (onur shop only) and guild forge add %.",
+      ["demircide 3 taş koyuyorsun, taş ne kadar iyiyse oran o kadar yüksek", "fail olursa 1 kademe düşüyor ama item gitmiyor", "yüksek pluslarda şans parşömeni kullan", "max +10, üst seviyelere 3x III bile az kalıyor"],
       ["3 stones at demirci, better stones = higher %", "after +5 a fail drops it by 1, use koruma scroll", "dont go past +5 without a scroll lol", "max is +10, higher ones need way better stones"]),
     T("wb", 1, r"world ?boss|wb|dunya boss|dunya bossu|boss kayit|kizil tac|ayazhan|boruhan|tugrul|lav devi",
       "World boss: 5 bosses rotate (Kızıl Taç Kralı, Buz Ejderi Ayazhan, Kurt Han Börühan, Fırtına Kartalı Tuğrul, Lav Devi Alaz). Register in the Boss tab while it's up (it lives 2h); registration closes in the last 5 min and the fight runs; next one spawns 10 min after. Drops stones, scrolls, gear.",
@@ -434,8 +468,8 @@ TOPICS = [
       ["lonca listesinden boş yeri olan birine katıl", "max 20 kişi oluyor", "lonca demirhanesi güçlendirme oranını arttırıyor, girmeye değer"],
       ["check lonca list, some have free slots", "max 20 members", "guild forge gives upgrade %, worth joining"]),
     T("arena", 1, r"arena|pvp|bilet|ticket|onur|honor",
-      "Arena: max 5 tickets, +1 every 30 min. Winning gives onur and arena points (losing costs points). Onur shop: Koruma Parşömeni 1500, Efsun Tozu 400, 3 stones 1200.",
-      ["5 bilet var, her 30 dkda 1 doluyor", "kazanınca onur geliyor, onurla parşömen toz falan alıyorsun", "onur marketinde koruma parşömeni 1500"],
+      "Arena: max 5 tickets, +1 every 30 min. Winning gives onur and arena points (losing costs points). Onur shop: Şans Parşömeni 1500, Efsun Tozu 400, 3 stones 1200.",
+      ["5 bilet var, her 30 dkda 1 doluyor", "kazanınca onur geliyor, onurla parşömen toz falan alıyorsun", "onur marketinde şans parşömeni 1500"],
       ["5 tickets, 1 every 30 min", "wins give onur, spend it on scrolls and toz", "koruma scroll is 1500 onur"]),
     T("kervan", 1, r"kervan|caravan|sikke|yagma|loot",
       "Kervan: 5 trips a day, each 30 min, earns sikke. You can raid (yağma) others' caravans; win = 30% of their cargo. Sikke market: Taş I 500, II 1000, III 1500, Şans Parşömeni 700.",
@@ -450,18 +484,18 @@ TOPICS = [
       ["max 10 item koyabiliyorsun, 3 gün duruyor, %10 kesinti var", "taş parşömen satılmıyor, sadece ekipman ve iksir", "sekmelerden slota göre bakabilirsin"],
       ["max 10 listings, 3 days, 10% fee", "only gear and potions, no stones", "use the tabs to filter by slot"]),
     T("set", 10, r"\bset|setler|seti|8 parca|8 piece|bozkurt|boru|ayaz|akdogan|kul\b|alaz|serap|turan|sahmeran seti|sigin|erlik seti|kizilhan|ulker|tengri|umay|kayra|tunga|lotus|ejder ruhu|titan seti|simsek seti|ayana|golge seti|kartal seti|demir dag|yanardag|kut seti|pasif|passive",
-      "Item sets start at lv10: 2 sets per tier (lv10 Bozkurt/Börü, 20 Ayaz/Akdoğan, 30 Kül/Alaz, 40 Serap/Turan, 50 Şahmeran/Sığın, 60 Erlik/Kızılhan, 70 Ejder/Ülker), 4 at lv80 (Tengri, Umay, Kayra, Alp Er Tunga). 2/4/6 pieces give stats, 8 pieces unlock a passive.",
+      "Sets work like Knight Online now: armor is class-based (heavy: Muhafız, Ejder Binici · leather: Akıncı, Fedai · light cloth: Büyücü, Mistik, Ölü Çağırıcı). A set = the 5 armor pieces (helmet, armor, leggings, gloves, boots) of the same tier (Çırak, Demir, Çelik, Kristal, Obsidyen, Ejder Pulu, Kızıl Ejder, Gök Ejder, Kadim Ejder) and type; 2/3/5 pieces give stat bonuses (heavy: defense/HP/block, leather: dodge/Çabukluk/crit, light: magic damage/heal/HP). No set passives anymore. 12 slots incl. leggings and belt.",
       ["lv10dan itibaren her kademede 2 set var", "2-4-6 parça stat veriyor, 8 parça pasif açıyor"], ["sets start at lv10, 2 per tier", "2/4/6 pieces give stats, 8 gives a passive"]),
     T("itemlv", 1, r"giyemiyorum|giyemiyor|kusan|giy|equip|wear|kirmizi|red\b|item level|esya lv",
       "You can't equip items above your level; they show red 'Eşya Lv N'.",
       ["kendi levelinden yüksek item giyemiyorsun, kırmızı yazıyor", "eşya leveline gelmen lazım"], ["cant wear gear above ur level, it shows red", "need the item level"]),
-    T("rarity", 1, r"nadir|destansi|efsanevi|mitik|siradan|saglam|rarity|legendary|mythic|epic",
-      "Rarities from worst to best: Sıradan, Sağlam, Nadir, Destansı, Efsanevi, Mitik.",
-      ["sıradan < sağlam < nadir < destansı < efsanevi < mitik", "mitik en iyisi, efsanevi de baya iyi"], ["siradan < saglam < nadir < destansi < efsanevi < mitik", "mitik is best"]),
+    T("rarity", 1, r"nadir|destansi|epik|yaygin|ilahi|efsanevi|mitik|siradan|saglam|rarity|legendary|mythic|epic",
+      "Item rarities from worst to best: Sıradan, Yaygın, Nadir, Epik, Efsanevi, Mitik, İlahi (İlahi only at the top tier).",
+      ["sıradan < yaygın < nadir < epik < efsanevi < mitik < ilahi", "ilahi en iyisi ama sadece kadim ejderde çıkıyor, mitik de baya iyi"], ["siradan < yaygin < nadir < epik < efsanevi < mitik < ilahi", "ilahi is best, only top tier"]),
     T("stats", 1, r"stat|puan|guc\b|zeka|ruh\b|ceviklik|isabet|direnc|canlilik|bilgelik|dayaniklilik|point|build|sifirla",
-      "5 stat points per level. Güç only for physical classes (Muhafız, Akıncı, Suikastçı), Zeka for magic (Büyücü, Şifacı, Ölü Çağırıcı), Ruh only Ruhban (minion power/HP). Others: Dayanıklılık (def/HP), Çeviklik (dodge, crit resist), İsabet (crit, crit dmg), Direnç (block, dmg reduction), Canlılık (lifesteal, regen), Bilgelik (spell crit, stun resist). Reset with Stat Sıfırlama Parşömeni (gem shop).",
-      ["her lvde 5 puan", "fiziksel sınıfa güç, büyü tarafına zeka", "ruh sadece ruhbanda var, yaratıkları güçlendiriyor", "sıfırlamak için stat sıfırlama parşömeni lazım, elmas marketinde"],
-      ["5 points per level", "guc for physical, zeka for magic", "ruh only for ruhban, buffs minions", "reset scroll is in gem shop"]),
+      "Knight Online style: 3 stat points per level, 5 stats. Güç = attack for Muhafız/Ejder Binici (some for Suikastçı), Çeviklik = attack for Akıncı/Suikastçı + crit, dodge (Kaçınma) and Çabukluk, Zeka = attack for magic classes, Bilgelik (magic classes) = crit, HP, Büyü/Lanet resist, Dayanıklılık = HP and defense. Other stats in game: Saldırı, Savunma, Can, Kritik Şansı, Kaçınma, Can Çalma, Çabukluk and resists (Ateş, Şimşek, Zehir, Büyü, Lanet). Old stats like crit damage, block, armor pen were removed. Reset with Stat Sıfırlama Parşömeni (gem shop).",
+      ["her lvde 3 puan, knight gibi", "muhafız binici güç, akıncı fedai çeviklik, büyü tarafı zeka", "dayanıklılık can ve savunma veriyor", "sıfırlamak için stat sıfırlama parşömeni lazım, elmas marketinde"],
+      ["3 points per level, ko style", "guc for warriors, ceviklik for archer/assassin, zeka for magic", "dayaniklilik gives hp and def", "reset scroll is in gem shop"]),
     T("pet", 1, r"\bpet|yoldas|companion|yumurta|egg|mitik|mythic|efsanevi|legendary",
       "Pets (Yoldaş) only hatch from a Pet Egg (500 gems). Rarities: Sıradan 47%, Yaygın 29%, Nadir 15%, Epik 6%, Efsanevi 2.5%, Mitik 0.5%. Mythic pets: Buz Ejderi, Tunç Ejder, Ateş Kuşu, Grifon. Kır Kurdu is the free starter. Pets evolve at lv 10 and 20.",
       ["pet yumurtası 500 elmas, şansına ne çıkarsa", "mitik %0.5 kanka çıkmaz kolay kolay", "kır kurdu bedava zaten, yumurta için elmas biriktir"],
@@ -475,8 +509,8 @@ TOPICS = [
       ["bosslar 5-10 elmas veriyor, kule de veriyor", "güncelleme postalarına bak, elmas geliyor bazen", "boss kas elmas için"],
       ["bosses give 5-10, tower too", "check mails, updates give gems", "farm bosses for gems"]),
     T("tower", 1, r"kule|tower|kat\b|floor",
-      "Kule (tower): climb floors; each win gives gems, every 5 floors Efsun Tozu, every 10 floors Koruma + Şans Parşömeni.",
-      ["kule katlarında elmas veriyor, 5 katta bir toz, 10 katta bir parşömen", "kule güzel parşömen için"], ["tower gives gems, toz every 5 floors, scrolls every 10", "tower is good for scrolls"]),
+      "Kule (tower): climb floors; each win gives gems, every 5 floors Efsun Tozu.",
+      ["kule katlarında elmas veriyor, 5 katta bir toz", "kule elmas için güzel"], ["tower gives gems, toz every 5 floors", "tower is good for gems"]),
     T("tourn", 10, r"turnuva|tournament|tourney",
       "Tournaments: lv10+, max 64 players, register before it starts, rounds every 5 min.",
       ["lv10dan sonra girebiliyorsun, max 64 kişi", "turlar 5 dkda bir oynanıyor"], ["lv10+, 64 players max", "rounds every 5 min"]),
@@ -485,7 +519,7 @@ TOPICS = [
       ["aday olmak için lonca başkanı olman lazım", "kendi krallığında oy veriyorsun"], ["candidates must be guild leaders", "u vote in ur own kingdom"]),
     T("kingdom", 1, r"krallik|kingdom|lejyon|bozkir|ejder krall",
       "3 kingdoms: Lejyon, Bozkır, Ejder. Kingdom chat, kingdom wars and elections.",
-      ["3 krallık var lejyon bozkır ejder", "krallık sohbetine de yazabilirsin"], ["3 kingdoms: lejyon bozkir ejder", "theres a kingdom chat too"]),
+      ["2 krallık var lejyon ve ejder", "krallık sohbetine de yazabilirsin"], ["2 kingdoms: lejyon and ejder", "theres a kingdom chat too"]),
     T("level", 1, r"level atla|lv atla|exp|xp|kasma|kasmak|kasiyim|farm|nerede kas|nerde kas|leveling|level up|hizli level|bolge|zone|harita",
       "Leveling zones: Yeşil Bozkır 1-10, Sisli Orman 10-20, Buzlu Geçit 20-30, Kül Kalesi 30-40, Yakıcı Çöl 40-50, Kara Bataklık 50-60, Erlik Diyarı 60-70, Gök Adaları 70-80.",
       ["kendi lvline uygun bölgede kas, bosslar daha çok veriyor", "günlük görevleri de yap iyi exp veriyor"], ["farm the zone for ur level, bosses give more", "do the dailies too, good exp"]),
@@ -973,7 +1007,7 @@ def scope_bots(u, ch, now):
         return [(i, b, "dunya") for i, b in on]
     meta = json.loads(u.get("meta") or "{}") if isinstance(u, dict) else json.loads(u["meta"] or "{}")
     if ch == "krallik":
-        kd = meta.get("kd", "bozkir")
+        kd = meta.get("kd") if meta.get("kd") in ("lejyon", "ejder") else "lejyon"
         return [(i, b, "krallik:" + kd) for i, b in on if b.get("kd") == kd]
     if ch == "lonca":
         gm = S.q("SELECT guild_id FROM gmembers WHERE user_id = ?", (u["id"],), one=True)

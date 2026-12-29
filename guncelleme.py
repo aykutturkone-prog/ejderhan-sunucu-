@@ -22,8 +22,42 @@ HEDIYE_METNI = (
     "İyi oyunlar!"
 )
 
-# Yeni kayıt olan her hesaba kayıt anında gönderilen hediye postası (botlara gitmez). Kapatmak için None yap.
-KAYIT_HEDIYESI = {"title": "Güncelleme Hediyesi", "body": HEDIYE_METNI, "rew": HEDIYE_10K}
+# Yeni dönem (2026_12_ko sıfırlaması): sıfırlama anında KAYITLI olan her hesaba bir kez gönderilir (botlara gitmez).
+SIFIRLAMA_HEDIYESI = {
+    "title": "Yeni Dönem Hediyesi",
+    "body": (
+        "Ejderhan yeni bir döneme başladı! Ekipman, stat ve yetenek sistemi baştan yenilendi; herkes 1. seviyeden yeniden başlıyor. "
+        "Bizimle olduğun için teşekkür hediyen ekte: 10.000 elmas, 10.000 Noel Süsü ve Güçlendirme Taşları "
+        "(20 adet Taş I, 10 adet Taş II, 5 adet Taş III, 3 adet Taş IV, 2 adet Taş V).\n\n"
+        "Önce yeni karakterini oluştur, sonra Posta'daki \"Ödülü Al\" düğmesiyle hediyeni al.\n\n"
+        "YENİLİKLER\n"
+        "• Ekipman: 12 yuva (pantolon ve kemer eklendi). Zırhlar Ağır, Deri ve Hafif; her sınıf kendi zırh tipini giyer. "
+        "Nadirlikler: Sıradan, Yaygın, Nadir, Epik, Efsanevi, Mitik, İlahi. Ejder Binici artık çift el kılıcı kullanıyor.\n"
+        "• Setler: Her kademede Ağır, Deri ve Hafif zırh seti; aynı kademeden 2, 3 ve 5 parça giyince set bonusları açılır.\n"
+        "• Statlar: Güç, Dayanıklılık, Çeviklik, Zeka ve Bilgelik; her seviyede 3 stat puanı. Saldırı hızının yerine Çabukluk geldi: "
+        "önce vurursun ve ek vuruş şansı kazanırsın. Ateş, Şimşek, Zehir, Büyü ve Lanet dirençleri eklendi; eski statlar kaldırıldı.\n"
+        "• Yetenekler: Tüm yetenekler yeni statlara göre baştan dengelendi ve her birine element eklendi.\n"
+        "• Efsun: Silah, zırh ve takılarda farklı yeni statlar çıkar; nadirlik arttıkça efsun satırı (1'den 6'ya) ve değerler artar.\n"
+        "• Artı basma: Başarısız denemede eşya bir alt kademeye düşer ama asla yok olmaz. Koruma Parşömeni kaldırıldı; "
+        "Şans Parşömeni yalnızca Dükkân'dan Onur Puanı ile alınır.\n"
+        "• Yuva açma: Taş takmak için önce Matkap ile eşyada yuva açmalısın. Matkap Dünya Bossu, Grup Zindanları ve Lonca Raidlerinden düşer; "
+        "açılan yuva eşyada kalır, pazarda satılınca da açık kalır.\n"
+        "• Ekonomi: Oyunda kazanılan altın yarıya indi.\n\n"
+        "İyi oyunlar!"
+    ),
+    "rew": {"gems": 10000, "sus": 10000, "mats": {"gt1": 20, "gt2": 10, "gt3": 5, "gt4": 3, "gt5": 2}},
+}
+
+# Yeni kayıt olan her hesaba kayıt anında gönderilen hoş geldin postası (botlara gitmez). Kapatmak için None yap.
+KAYIT_HEDIYESI = {
+    "title": "Ejderhan'a Hoş Geldin!",
+    "body": (
+        "Ejderhan Online'a hoş geldin, kahraman! Maceraya güçlü başlaman için hoş geldin hediyen ekte: 5.000 elmas ve Güçlendirme Taşları "
+        "(10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV, 1 adet Taş V).\n\n"
+        "Karakterini oluşturduktan sonra Posta'daki \"Ödülü Al\" düğmesiyle hediyeni alabilirsin. İyi oyunlar!"
+    ),
+    "rew": {"gems": 5000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+}
 
 DUYURULAR = [
     {
@@ -268,7 +302,7 @@ DUYURULAR = [
     },
     {
         "id": "2026-12-yeni-baslangic",
-        "sifirlama": True,   # yalnızca hesap sıfırlaması gerçekten yapıldıysa gönderilir
+        "sifirlama": "2026_12",   # yalnızca 2026_12 sıfırlaması gerçekten yapıldıysa gönderilir
         "title": "Yeni Başlangıç: Herkes 1. Seviyeden!",
         "body": (
             "Ejderhan yepyeni bir başlangıç yaptı! Tüm hesaplar sıfırlandı; kullanıcı adın ve şifren aynı kaldı. "
