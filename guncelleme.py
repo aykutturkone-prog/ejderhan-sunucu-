@@ -61,6 +61,27 @@ KAYIT_HEDIYESI = {
 
 DUYURULAR = [
     {
+        "id": "2026-12-noel-hediye-paketi",
+        "bots": False,
+        "title": "🎁 Noel Hediyen Geldi!",
+        "body": (
+            "Ejderhan'ın ilk Noel'i kutlu olsun! Bu kış kasabamız karla örtüldü, meydanda çam ağacı ışıl ışıl yanıyor. "
+            "Bu yılın ilk Noel hediyelerini biz veriyoruz.\n"
+            "\n"
+            "Ekte bir Noel Hediye Paketi var. Ödülü alınca paket Karakter › Depo bölümüne gelir. Pakete dokun ve \"Paketi Aç\" de.\n"
+            "\n"
+            "PAKETİN İÇİNDEN HEPSİ ÇIKAR (miktarlar rastgele):\n"
+            "• Elmas: 3.000, 5.000, 7.000 ya da 10.000\n"
+            "• Güçlendirme Taşı V: 3, 5, 7 ya da 10 adet\n"
+            "• Kanat Parçası: 100, 200, 300, 400 ya da 500 adet\n"
+            "• Kanat Ruhu (kanat evrimi için): 1, 2, 3, 4 ya da 5 adet\n"
+            "• Peri Tozu: 100, 200, 300, 400 ya da 500 adet\n"
+            "\n"
+            "Mutlu yıllar, iyi oyunlar!"
+        ),
+        "rew": {"mats": {"noelpk": 1}},
+    },
+    {
         "id": "2026-12-ruhban-kervan",
         "title": "Büyük Güncelleme: Ruhban, Kervan ve Daha Fazlası",
         "body": (

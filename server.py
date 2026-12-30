@@ -1053,7 +1053,7 @@ def skin_ok(sk: str, username: str) -> str:
     return sk
 
 
-MOUNT_IDS = ("karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg",
+MOUNT_IDS = ("ilahiejder", "karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg",
              "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan")
 
 
@@ -1946,14 +1946,14 @@ def peri_cagir(b, authorization):
 
 
 # Pet ve binek yumurtaları: açma sunucuda yapılır (istemcideki data.js ile aynı oranlar ve havuzlar)
-EGG_ODDS = (47.25, 29, 15, 6, 2.5, 0.25)   # Mitik %0,5 → %0,25
-EGG_REFUND = (0.2, 0.3, 0.4, 0.6, 0.8, 1)
+EGG_ODDS = (47.05, 29, 15, 6, 2.5, 0.25, 0.2)   # Mitik %0,25 · İlahi %0,2 (yalnızca binekte; pet yumurtasında İlahi yok, o pay Sıradan sayılır)
+EGG_REFUND = (0.2, 0.3, 0.4, 0.6, 0.8, 1, 1)
 EGG_COST = {"pet": 500, "mount": 1000}
 EGG_POOL = {
     "pet": [["penguen", "kirkurt", "yaban", "deve"], ["maymun", "koc", "vasak"], ["panda", "leopar", "kizilpanda"], ["kartal", "baykus", "tosbaga"],
             ["bozayi", "ateskurt", "gecepars"], ["grifon", "tuncejder", "buzejder", "ateskusu"]],
     "mount": [["altindeve", "esek", "bozgergedan"], ["ayazkurdu", "magaraayisi", "gokkoc", "devakrep", "doruat"], ["golgepars", "kaplumbaga", "semender", "bozgrifon"],
-              ["gergedan", "tulpar", "hayaletat", "kilicdis", "buzkaplan"], ["karaaslan", "karaat", "kerberos", "alevat", "simurg", "altinayi"], ["akgeyik", "mamut", "karaejder", "gecekaplan"]],
+              ["gergedan", "tulpar", "hayaletat", "kilicdis", "buzkaplan"], ["karaaslan", "karaat", "kerberos", "alevat", "simurg", "altinayi"], ["akgeyik", "mamut", "karaejder", "gecekaplan"], ["ilahiejder"]],
 }
 
 
@@ -1986,8 +1986,12 @@ def yumurta_ac(b, authorization):
             if x < 0:
                 r = i
                 break
+        if r >= len(EGG_POOL[t]):
+            r = 0
         pool = [p for p in EGG_POOL[t][r] if p not in owned]
         out = {"t": t, "r": r}
+        if t == "mount" and r == 6 and pool:
+            sys_chat("dunya", f"✨ {u['username']} Binek Yumurtası'ndan İLAHİ binek çıkardı: İlahi Göksel Ejder!")
         if pool:
             pid = R.choice(pool)
             owned.append(pid)
@@ -2368,7 +2372,7 @@ def chat(since, authorization):
             m["rk"] = rkm[m["who"]]
     mail_n = q("SELECT COUNT(*) n FROM mail WHERE user_id = ? AND (read = 0 OR (rew IS NOT NULL AND claimed = 0))", (u["id"],), one=True)["n"]
     return {"msgs": msgs, "last": max(last, since), "online": online_list(), "mail": mail_n, "now": time.time(), "ann": kv_get("ann"), "ruler": (kv_get("ruler") or {}).get("n"), "gms": gm_names(), "dm": dm_unread(u["id"]),
-            "hans": han_names(), "kwown": (kv_get("kw") or {}).get("own")}
+            "hans": han_names(), "kwown": (kv_get("kw") or {}).get("own"), "live": LIVE.get(u["id"])}
 
 
 def chat_post(c, authorization):
@@ -3883,6 +3887,75 @@ def meta_of(uid):
     return m
 
 
+# ---------- canlı izleme (dünya bossu, grup zindanı, lonca raidi) ----------
+# Oyuncu o an oyundaysa ekranında 10 sn geri sayım çıkar, ardından savaşı canlı izler; ödül postası savaş bitince düşer.
+# Çevrim dışı oyuncular için her şey eskisi gibi: posta hemen gelir.
+db.executescript("""
+CREATE TABLE IF NOT EXISTS mail_later (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, user_id INTEGER NOT NULL, lid TEXT, kind TEXT, title TEXT, body TEXT, rew TEXT, rep INTEGER);
+CREATE INDEX IF NOT EXISTS mail_later_at ON mail_later(at);
+""")
+_LV_TL = threading.local()
+LIVE = {}            # uid → {"id","k","name","sub","at","rid"}
+LIVE_ON = 30         # son 30 sn içinde sunucuya uğrayan oyuncu "oyunda" sayılır
+LIVE_MAX = 900       # izleme bitmese de posta en geç 15 dk sonra düşer
+
+
+def live_online(uids):
+    uids = [u for u in uids if u]
+    if not uids:
+        return set()
+    bots = set(int(x) for x in (kv_get("bots") or []))
+    rows = q("SELECT id FROM users WHERE last_seen > ? AND id IN (%s)" % ",".join("?" * len(uids)), (time.time() - LIVE_ON, *uids))
+    return {r["id"] for r in rows if r["id"] not in bots}
+
+
+def live_set(uids, k, name, sub, at, rid=None, lid=None):
+    lid = lid or secrets.token_hex(5)
+    for u in uids:
+        LIVE[u] = {"id": lid, "k": k, "name": name, "sub": sub, "at": at, "rid": rid}
+    return lid
+
+
+class live_defer:
+    """with live_defer({uid: (lid, at)}): içindeki send_mail çağrıları bu oyuncular için ertelenir"""
+    def __init__(self, m):
+        self.m = m
+
+    def __enter__(self):
+        _LV_TL.defer = self.m
+
+    def __exit__(self, *a):
+        _LV_TL.defer = None
+
+
+def live_tick(now):
+    # süresi dolan ya da oyundan çıkmış oyuncuların bekleyen postalarını gönder
+    rows = q("SELECT ml.* FROM mail_later ml LEFT JOIN users u ON u.id = ml.user_id WHERE ml.at <= ? OR u.last_seen < ? OR u.id IS NULL", (now, now - 90))
+    for r in rows:
+        q("DELETE FROM mail_later WHERE id = ?", (r["id"],), commit=True)
+        q("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?)", (r["user_id"], now, r["kind"], r["title"], r["body"], r["rew"], r["rep"]), commit=True)
+    for u in [u for u, e in LIVE.items() if now > e["at"] + LIVE_MAX]:
+        LIVE.pop(u, None)
+
+
+def live_get(authorization):
+    u = auth(authorization)
+    e = LIVE.get(u["id"])
+    return {"live": e, "now": time.time()}
+
+
+def live_done(c, authorization):
+    u = auth(authorization)
+    lid = str(c.id or "")
+    e = LIVE.get(u["id"])
+    if e and e["id"] == lid:
+        LIVE.pop(u["id"], None)
+    if lid:
+        q("UPDATE mail_later SET at = 0 WHERE user_id = ? AND lid = ?", (u["id"], lid), commit=True)
+        live_tick(time.time())
+    return {"ok": True}
+
+
 def store_report(kind, data):
     with LOCK:
         cur = db.execute("INSERT INTO reports (kind, ts, data) VALUES (?, ?, ?)", (kind, time.time(), json.dumps(data, ensure_ascii=False, separators=(",", ":"))))
@@ -3891,6 +3964,12 @@ def store_report(kind, data):
 
 
 def send_mail(uid, kind, title, body, rew=None, rep=None):
+    dfr = getattr(_LV_TL, "defer", None)
+    if dfr and uid in dfr:   # canlı izleyen oyuncu: posta savaş kaydı bitince (ya da en geç yedek süre dolunca) düşer
+        lid, at = dfr[uid]
+        q("INSERT INTO mail_later (at, user_id, lid, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          (at, uid, lid, kind, title, body, json.dumps(rew, ensure_ascii=False) if rew else None, rep), commit=True)
+        return
     q("INSERT INTO mail (user_id, ts, kind, title, body, rew, rep) VALUES (?, ?, ?, ?, ?, ?, ?)",
       (uid, time.time(), kind, title, body, json.dumps(rew, ensure_ascii=False) if rew else None, rep), commit=True)
 
@@ -4515,6 +4594,36 @@ def mail_readall(c, authorization):
     return {"ok": True}
 
 
+# ---------- Noel Hediye Paketi ----------
+# Postadan depoya gelir; açınca her ödül türünden biri mutlaka çıkar, miktarı rastgeledir (küçük miktarlar daha sık).
+NOELPK = [
+    ("gems", None, [3000, 5000, 7000, 10000], [50, 30, 15, 5]),
+    ("mats", "gt5", [3, 5, 7, 10], [50, 30, 15, 5]),
+    ("mats", "kp", [100, 200, 300, 400, 500], [38, 28, 18, 11, 5]),
+    ("mats", "kr", [1, 2, 3, 4, 5], [38, 28, 18, 11, 5]),
+    ("mats", "ptoz", [100, 200, 300, 400, 500], [38, 28, 18, 11, 5]),
+]
+
+
+def noelpk_ac(authorization):
+    u = auth(authorization)
+    with LOCK:
+        al = int(kv_get("noelpk_al:%d" % u["id"]) or 0)
+        ac = int(kv_get("noelpk_ac:%d" % u["id"]) or 0)
+        if ac >= al:
+            raise HTTPException(400, "Açılacak Noel Hediye Paketin yok")
+        kv_set("noelpk_ac:%d" % u["id"], ac + 1)
+    rew = {"gems": 0, "mats": {}}
+    for k, sub, vals, w in NOELPK:
+        v = R.choices(vals, weights=w)[0]
+        if sub:
+            rew["mats"][sub] = v
+        else:
+            rew[k] = v
+    grant_add(u["id"], rew)
+    return {"rew": rew, "left": al - ac - 1}
+
+
 def mail_claim(c, authorization):
     u = auth(authorization)
     with LOCK:
@@ -4529,6 +4638,9 @@ def mail_claim(c, authorization):
         db.commit()
     rew = json.loads(r["rew"])
     try:
+        npk = int((rew.get("mats") or {}).get("noelpk") or 0)
+        if npk > 0:   # Noel Hediye Paketi: kaç paket alındığı sayılır, açılış sunucuda yapılır
+            kv_set("noelpk_al:%d" % u["id"], int(kv_get("noelpk_al:%d" % u["id"]) or 0) + npk)
         grant_add(u["id"], rew)
         lst = [x for x in json.loads(kv_get("mclaim:%d" % u["id"]) or "[]") if time.time() - x[1] < 1800][-30:]
         kv_set("mclaim:%d" % u["id"], json.dumps(lst + [[r["id"], time.time()]]))
@@ -4578,7 +4690,7 @@ def mail_delete(c, authorization):
 
 def report(rid, authorization):
     u = auth(authorization)
-    if not q("SELECT 1 FROM mail WHERE user_id = ? AND rep = ?", (u["id"], rid), one=True):
+    if not q("SELECT 1 FROM mail WHERE user_id = ? AND rep = ?", (u["id"], rid), one=True) and not q("SELECT 1 FROM mail_later WHERE user_id = ? AND rep = ?", (u["id"], rid), one=True):
         raise HTTPException(404, "Savaş kaydı bulunamadı")
     r = q("SELECT * FROM reports WHERE id = ?", (rid,), one=True)
     if not r:
@@ -4652,9 +4764,35 @@ def wb_leave(authorization):
     return wb_info(authorization)
 
 
+LIVE_PRE = 25    # canlı izleme uyarısı savaştan bu kadar sn önce gönderilir (ekranda son 10 sn geri sayılır)
+
+
 def wb_tick():
     c = wb_cycle()
     now = time.time()
+    wb = sim.WBK.get(c["boss"], sim.WBS[0])
+    if c["close"] - LIVE_PRE <= now < c["close"] and not c.get("pre"):
+        with LOCK:
+            c2 = kv_get("wb_cyc")
+            if not c2 or c2["gen"] != c["gen"] or c2.get("pre"):
+                return
+            c2["pre"] = 1
+            kv_set("wb_cyc", c2)
+        uids = [r["user_id"] for r in q("SELECT user_id FROM wb_reg WHERE gen = ?", (c["gen"],))]
+        on = live_online(uids)
+        if on:
+            c2["lid"] = live_set(on, "wb", wb["name"], "Dünya Bossuna katılıyorsun", c["close"])
+            kv_set("wb_cyc", c2)
+        return
+    if now >= c["close"] and not c.get("ran"):   # kayıt kapanınca savaş başlar: oyundakiler canlı izler
+        with LOCK:
+            c2 = kv_get("wb_cyc")
+            if not c2 or c2["gen"] != c["gen"] or c2.get("ran"):
+                return
+            c2["ran"] = 1
+            kv_set("wb_cyc", c2)
+        wb_run(c["gen"], wb, lid=c2.get("lid"))
+        return
     if now < c["end"]:
         return
     with LOCK:
@@ -4662,19 +4800,28 @@ def wb_tick():
         if not c2 or c2["gen"] != c["gen"]:
             return
         wb_new(max(c["end"] + WB_RESPAWN, now), c["boss"])
-    wb_run(c["gen"], sim.WBK.get(c["boss"], sim.WBS[0]))
+    if not c.get("ran"):
+        wb_run(c["gen"], wb)
 
 
 WB_TEAM = 15     # dünya bossu savaş kaydı ekip büyüklüğü: herkes aynı anda saldırır, her oyuncu kendi 15 kişilik ekibinin kaydını izler
 
 
-def wb_run(gen, wb=None):
+def wb_run(gen, wb=None, lid=None):
     wb = wb or sim.WBS[0]
     uids = [r["user_id"] for r in q("SELECT user_id FROM wb_reg WHERE gen = ? ORDER BY ts", (gen,))]
     q("DELETE FROM wb_reg WHERE gen = ?", (gen,), commit=True)
     ps = fight_players(uids, "raid")
     if not ps:
         return
+    now0 = time.time()
+    on = live_online(uids)
+    lid = lid or secrets.token_hex(5)
+    with live_defer({u: (lid, now0 + LIVE_MAX) for u in on}):
+        _wb_run(gen, wb, ps, uids, on, lid)
+
+
+def _wb_run(gen, wb, ps, uids, on, lid):
     kardes_ortak(uids, "wb")
     n = len(ps)
     k = max(1, -(-n // WB_TEAM))
@@ -4687,6 +4834,8 @@ def wb_run(gen, wb=None):
         rid = store_report("wb", res)
         for j, i in enumerate(idxs):
             team_of[i], rp_of[i], rid_of[i] = ti, res["players"][j], rid
+            if ps[i]["uid"] in on:
+                live_set([ps[i]["uid"]], "wb", wb["name"], "Dünya Bossuna katılıyorsun", max(time.time(), (LIVE.get(ps[i]["uid"]) or {}).get("at", 0)), rid, lid)
         wins.append(bool(res["win"]))
         turns = max(turns, res["nt"])
         hp_tot += res["boss"]["hp"]
@@ -4814,6 +4963,16 @@ def make_bots(ps, n):
 
 
 def dg_run(d, uids, bots=False):
+    on = live_online(uids)
+    lid = secrets.token_hex(5)
+    with live_defer({u: (lid, time.time() + LIVE_MAX) for u in on}):
+        rid = _dg_run(d, uids, bots)
+    if rid and on:
+        live_set(on, "dg", d["name"], "30 dakika doldu, takım botlarla tamamlandı" if bots and len(uids) < 3 else "Takım tamamlandı", time.time() + 18, rid, lid)
+    return rid
+
+
+def _dg_run(d, uids, bots=False):
     ps = fight_players(uids, "zindan")
     if not ps:
         return
@@ -5085,9 +5244,37 @@ def raid_join(authorization):
     return guild_info(authorization)
 
 
+RAID_PRE_DONE = set()
+
+
+def raid_uids(r):
+    return [x["user_id"] for x in q("SELECT rr.user_id FROM raid_regs rr JOIN gmembers gm ON gm.user_id = rr.user_id AND gm.guild_id = ? WHERE rr.raid_id = ? ORDER BY rr.ts", (r["guild_id"], r["id"]))]
+
+
+def raid_pre(r):
+    if r["id"] in RAID_PRE_DONE:
+        return
+    RAID_PRE_DONE.add(r["id"])
+    on = live_online(raid_uids(r))
+    rd = sim.RAID.get(r["tier"])
+    if on and rd:
+        live_set(on, "raid", rd["name"], "Lonca Raidi başlıyor", r["end_ts"], None, "raid%d" % r["id"])
+
+
 def raid_run(r):
+    uids = raid_uids(r)
+    on = live_online(uids)
+    lid = "raid%d" % r["id"]
+    with live_defer({u: (lid, time.time() + LIVE_MAX) for u in on}):
+        rid = _raid_run(r, uids)
+    rd = sim.RAID.get(r["tier"])
+    if rid and on and rd:
+        for u in on:
+            live_set([u], "raid", rd["name"], "Lonca Raidi başlıyor", max(time.time(), (LIVE.get(u) or {}).get("at", 0)), rid, lid)
+
+
+def _raid_run(r, uids):
     rd = sim.RAID[r["tier"]]
-    uids = [x["user_id"] for x in q("SELECT rr.user_id FROM raid_regs rr JOIN gmembers gm ON gm.user_id = rr.user_id AND gm.guild_id = ? WHERE rr.raid_id = ? ORDER BY rr.ts", (r["guild_id"], r["id"]))]
     ps = fight_players(uids, "raid")
     if ps:
         kardes_ortak(uids, "raid")
@@ -5128,6 +5315,7 @@ def raid_run(r):
         send_mail(p["uid"], "raid", title, body, rew, rid)
     q("UPDATE raids SET status = 'bitti', win = ?, rep = ? WHERE id = ?", (1 if res["win"] else 0, rid, r["id"]), commit=True)
     sys_chat(f"lonca:{r['guild_id']}", f"{rd['name']} raidi {'kazanıldı' if res['win'] else 'kaybedildi'}. Raporlar ve ödüller postada.")
+    return rid
 
 
 # ======================= zamanlayıcı =======================
@@ -5927,6 +6115,9 @@ def scheduler():
             denetim_tick(now)
             arena_hafta_tick(now)
             yum_tick(now)
+            live_tick(now)
+            for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ? AND end_ts > ?", (now + LIVE_PRE, now)):
+                raid_pre(r)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ?", (now,)):
                 raid_run(r)
             q("DELETE FROM reports WHERE ts < ? AND id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL) AND NOT (kind = 'arena' AND ts > ?)", (now - 86400, now - 8 * 86400), commit=True)
@@ -7557,6 +7748,9 @@ ROUTES = {
     ("POST", "/api/mail/delete"): lambda b, a, qs: mail_delete(Obj(b, id=0), a),
     ("GET", "/api/report"): lambda b, a, qs: report(int((qs.get("id") or ["0"])[0] or 0), a),
     ("GET", "/api/wb"): lambda b, a, qs: wb_info(a),
+    ("GET", "/api/live"): lambda b, a, qs: live_get(a),
+    ("POST", "/api/noelpk/ac"): lambda b, a, qs: noelpk_ac(a),
+    ("POST", "/api/live/done"): lambda b, a, qs: live_done(Obj(b, id=""), a),
     ("POST", "/api/wb/join"): lambda b, a, qs: wb_join(a),
     ("POST", "/api/wb/leave"): lambda b, a, qs: wb_leave(a),
     ("GET", "/api/dg"): lambda b, a, qs: dg_info(a),
