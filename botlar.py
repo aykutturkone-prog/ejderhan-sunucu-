@@ -732,9 +732,13 @@ def ref_update(now, force=False):
         return
     REF["t"] = now
     bots = set(bot_ids())
+    try:
+        gms = set(S.gm_names())
+    except Exception:
+        gms = set()
     lv, pl = [], []
-    for r in S.q("SELECT id, meta FROM users WHERE last_seen > ?", (now - 14 * 86400,)):
-        if r["id"] in bots:
+    for r in S.q("SELECT id, username, meta FROM users WHERE last_seen > ?", (now - 14 * 86400,)):
+        if r["id"] in bots or str(r["username"]).lower() in gms:
             continue
         try:
             m = json.loads(r["meta"] or "{}")
@@ -756,39 +760,59 @@ def target_lv(b):
     lv = REF["lv"]
     if not lv:
         return None
-    q = 0.15 + 0.85 * bot_skill(b)               # en zayıf bot alt %15'te, en iyisi en güçlü oyuncu seviyesinde
+    q = 0.1 + 0.8 * bot_skill(b)                 # en zayıf bot alt %10'da, en iyisi üst %10'un seviyesinde
     i = min(len(lv) - 1, int(q * (len(lv) - 1) + 0.5))
-    return max(1, min(80, lv[i] + (1 if bot_skill(b) > 0.9 else 0)))
+    return max(1, min(80, lv[i]))
+
+
+def bot_geri(now, botmap):
+    """Bir kerelik: hızlı yetişmede bir anda yükselen botlar 13-17. seviyeye geri alınır; ekipmanları ve güçleri seviyelerine göre yeniden kurulur."""
+    if S.kv_get("bot_geri1"):
+        return
+    rng = random.Random()
+    n = 0
+    for uid, b in botmap.items():
+        try:
+            if float(b.get("lv") or 1) <= 18:
+                continue
+            b["lv"] = min(17.9, 5 + 11 * bot_skill(b) + rng.uniform(0, 1.5))   # eski dağılıma yakın: zayıf botlar 5-8, iyiler 15-17
+            b["gear"] = round(rng.uniform(0.9, 1.15), 3)
+            b["plus"] = {k: min(int(v), 4) for k, v in (b.get("plus") or {}).items()}
+            with S.LOCK:
+                st = load_state(uid)
+                st["eq"] = make_eq(b, rng)
+                st["bag"] = []
+                store_state(uid, st, now)
+            b["rfT"] = now
+            refresh_bot(uid, b, now)
+            bot_put(uid, b)
+            n += 1
+        except Exception:
+            traceback.print_exc()
+    S.kv_set("bot_geri1", {"ts": now, "n": n})
+    print("[bot] %d bot 13-17. seviyeye geri alındı" % n, flush=True)
 
 
 def catchup_tick(now, botmap):
-    """Her 10 dakikada bir: gerçek oyuncuların gerisinde kalan botlar (çevrimdışı olsalar bile) seviye ve güç olarak hızla yetişir.
-    İlk çalışmada (bot_catchup1) bir kerede hedef seviyeye çekilir ve gücü gerçek oyunculara eşitlenir."""
+    """Her 10 dakikada bir: gerçek oyuncuların gerisinde kalan botlar (çevrimdışı olsalar bile) zamanla yetişir.
+    Gerideyken her 10 dakikada aradaki farkın küçük bir kısmı kadar ilerler (10 seviye gerideki bot günde ~6-7 seviye)."""
+    bot_geri(now, botmap)
     if not REF["lv"]:
         return
-    first = not S.kv_get("bot_catchup1")
     rng = random.Random()
-    n = 0
     for uid, b in botmap.items():
         tl = target_lv(b)
         if tl is None:
             continue
         L0 = float(b.get("lv") or 1)
-        if first:
-            if L0 < tl - 0.5:
-                b["lv"] = float(max(L0, tl - rng.uniform(0, 1.2)))
-            b["gfix"] = True
-        elif L0 < tl - 0.3:
-            b["lv"] = min(float(tl), L0 + max(0.25, (tl - L0) * 0.15))
-        else:
-            if now - b.get("rfT", 0) < 1800:
-                continue
-        b["lv"] = min(80.0, float(b["lv"]))
-        try:
-            if int(b["lv"]) != int(L0):
+        if L0 >= tl - 0.3:
+            continue
+        b["lv"] = min(float(tl), L0 + 0.01 + (tl - L0) * 0.004)
+        if int(b["lv"]) != int(L0):
+            try:
                 with S.LOCK:
                     st = load_state(uid)
-                    for _ in range(max(0, int(b["lv"]) // 10 - int(L0) // 10)):    # yeni bölgeye geçtiyse seviyesine uygun ekipman bulmuş gibi
+                    if int(b["lv"]) // 10 != int(L0) // 10:      # yeni bölgeye geçince ekipmanının bir kısmını yeniler
                         for sl in list(st.get("eq") or {}):
                             if rng.random() < 0.5:
                                 it = new_item(b, rng, slot=sl)
@@ -797,18 +821,12 @@ def catchup_tick(now, botmap):
                                 if sl in ARMOR_SLOTS:
                                     it["at"] = ARMOR_OF[b["c"]]
                                 st["eq"][sl] = it
-                    store_state(uid, st, now)
-            b["rfT"] = now
-            refresh_bot(uid, b, now)
-            if first:
-                refresh_bot(uid, b, now)          # yeni güç katsayısıyla görünen gücü de güncelle
-            bot_put(uid, b)
-            n += 1
-        except Exception:
-            traceback.print_exc()
-    if first:
-        S.kv_set("bot_catchup1", {"ts": now, "n": n})
-        print("[bot] yetişme: %d bot gerçek oyuncuların seviyesine ve gücüne çekildi" % n, flush=True)
+                        store_state(uid, st, now)
+                b["rfT"] = now
+                refresh_bot(uid, b, now)
+            except Exception:
+                traceback.print_exc()
+        bot_put(uid, b)
 
 
 def target_power(b, L):
@@ -1064,14 +1082,8 @@ def refresh_bot(uid, b, now, st=None):
         tp = target_power(b, L)
         if tp and power > 0:
             ratio = tp / power
-            if b.pop("gfix", False):          # tek seferlik yetişme: gücü doğrudan gerçek oyuncuların seviyesine çeker
-                k = ratio
-            elif ratio > 1.3:                 # çok gerideyse hızlı toparlanır
-                k = min(1.25, ratio ** 0.5)
-            elif ratio < 0.75:                # çok öndeyse yavaşça geri iner
-                k = max(0.85, ratio ** 0.5)
-            else:
-                k = max(0.96, min(1.08, ratio ** 0.35))
+            b.pop("gfix", None)
+            k = max(0.97, min(1.04, ratio ** 0.35))   # gerçek oyunculara zamanla, yavaş yavaş yaklaşır
             b["gear"] = round(max(0.3, min(25.0, float(b.get("gear", 1)) * k)), 4)
         sets = {}
         for it in eq.values():
@@ -1150,7 +1162,7 @@ def add_exp(b, n):
     """Oyundaki addExp: tecrübe çarpanı, seviye atlama, seviye atlayınca dayanıklılık dolar. b['lv'] = seviye + ilerleme oranı."""
     L = int(b["lv"])
     tl = target_lv(b)
-    k = 1.0 if tl is None else min(6.0, 1 + (tl - L) * 0.5) if tl > L else 0.6 if L > tl + 2 else 1.0
+    k = 1.0 if tl is None else min(3.0, 1 + (tl - L) * 0.25) if tl > L else 0.6 if L > tl + 2 else 1.0
     n = round(n * EXP_MULT * k)
     if L >= 80:
         return 0
