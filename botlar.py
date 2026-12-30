@@ -642,6 +642,7 @@ def sessions_today(uid, b):
 
 # ---------- çevrimiçi sırası: 24 saat boyunca her an 15–30 arası (değişken) bot çevrimiçi ----------
 # Botlar sırayla gelir, işlerini yapar (20 dk–2 saat), çıkar; yerlerine başkaları gelir. Çıkan bot 1–5 saat dinlenir.
+BOT_ON_MIN, BOT_ON_MAX = 20, 10 ** 6
 ON = {}       # uid -> oturum bitişi
 REST = {}     # uid -> bu zamana kadar dinlenir
 ON_LOADED = [False]
@@ -651,12 +652,11 @@ def target_online(now):
     """Şu an olması gereken çevrimiçi bot sayısı (15–30): gece az, akşam çok; her 20 dakikada bir rastgele değişir."""
     t = time.gmtime(now + 3 * 3600)
     h = t.tm_hour + t.tm_min / 60
-    base = 16 if 3 <= h < 8 else 20 if h < 12 else 23 if h < 18 else 27 if h < 24 else 19
+    base = 25 if 3 <= h < 8 else 40 if h < 12 else 55 if h < 18 else 70 if h < 24 else 40
     if h < 3:
-        base = 21
+        base = 45
     r = random.Random("ton:%d" % int(now // 1200))
-    lo = 18 if STAT.get("basla") and now - STAT["basla"] < 1800 else 15     # sunucu açılınca hemen 18–30 bot gelir
-    return max(lo, min(30, base + r.randint(-4, 4)))
+    return max(BOT_ON_MIN, min(BOT_ON_MAX, base + r.randint(-10, 10)))    # her an en az 20 bot; üst sınır yok (tüm botlar çevrimiçi olabilir)
 
 
 def schedule_online(now, active):
@@ -685,6 +685,13 @@ def schedule_online(now, active):
             ON[uid] = now + rng.uniform(25, 120) * 60
             active[uid].pop("off", None)
             active[uid]["lon"] = now
+    if len(ON) < BOT_ON_MIN:        # garanti: dinlenenler de dahil, en uzun dinleneni çağırarak alt sınırı doldur
+        rest = sorted([u for u in active if u not in ON], key=lambda u: REST.get(u, 0))
+        for uid in rest[:BOT_ON_MIN - len(ON)]:
+            REST.pop(uid, None)
+            ON[uid] = now + rng.uniform(25, 120) * 60
+            active[uid].pop("off", None)
+            active[uid]["lon"] = now
     elif len(ON) > T + 2:                                          # fazla kalabalıksa en erken çıkacaklar biraz erken çıkar
         for uid in sorted(ON, key=ON.get)[:len(ON) - T]:
             ON[uid] = min(ON[uid], now + rng.uniform(1, 6) * 60)
@@ -694,7 +701,61 @@ def schedule_online(now, active):
 def is_online(uid, b, now):
     if TEST_ON:
         return True
-    return ON.get(uid, 0) > now and b.get("off", 0) <= now
+    return ON.get(uid, 0) > now and (b.get("off", 0) <= now or len(ON) <= BOT_ON_MIN)
+
+
+# ---------- gerçek oyuncularla aynı hızda ilerleme ----------
+# Botlar gerçek oyuncuların seviye ve güç dağılımını izler: her botun bir "oyunculuk" payı vardır (0..1, adından türer);
+# o yüzdelikteki gerçek oyuncunun seviyesinin gerisindeyse daha hızlı EXP kazanır ve iksir içip daha çok oynar, öndeyse yavaşlar.
+# Gücü de aynı seviyedeki gerçek oyuncuların gücüne doğru yavaşça yaklaşır (ekipman kalitesi / gear katsayısı).
+REF = {"t": 0, "lv": [], "pl": []}
+
+
+def ref_update(now, force=False):
+    if not force and now - REF["t"] < 600:
+        return
+    REF["t"] = now
+    bots = set(bot_ids())
+    lv, pl = [], []
+    for r in S.q("SELECT id, meta FROM users WHERE last_seen > ?", (now - 14 * 86400,)):
+        if r["id"] in bots:
+            continue
+        try:
+            m = json.loads(r["meta"] or "{}")
+        except Exception:
+            continue
+        L, p = int(m.get("l") or 0), float(m.get("p") or 0)
+        if L >= 2:
+            lv.append(L)
+        if L >= 3 and p > 0:
+            pl.append((L, p))
+    REF["lv"], REF["pl"] = sorted(lv), pl
+
+
+def bot_skill(b):
+    return (zlib.crc32(("skill:" + str(b.get("n"))).encode()) % 1000) / 999.0
+
+
+def target_lv(b):
+    lv = REF["lv"]
+    if not lv:
+        return None
+    q = 0.15 + 0.85 * bot_skill(b)               # en zayıf bot alt %15'te, en iyisi en güçlü oyuncu seviyesinde
+    i = min(len(lv) - 1, int(q * (len(lv) - 1) + 0.5))
+    return max(1, min(80, lv[i] + (1 if bot_skill(b) > 0.9 else 0)))
+
+
+def target_power(b, L):
+    pl = REF["pl"]
+    if not pl:
+        return None
+    near = sorted(p for l_, p in pl if abs(l_ - L) <= 4)
+    if len(near) >= 2:
+        med = near[len(near) // 2]
+    else:
+        sc = sorted(p * (L / l_) ** 1.7 for l_, p in pl)
+        med = sc[len(sc) // 2]
+    return med * (0.75 + 0.5 * bot_skill(b))
 
 
 def tier_of(L):
@@ -934,6 +995,9 @@ def refresh_bot(uid, b, now, st=None):
         hp *= 1 + _tp * 0.14 / 100
         df *= 1 + _tp * 0.10 / 100
         power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + ls * 20
+        tp = target_power(b, L)
+        if tp and power > 0:
+            b["gear"] = round(max(0.5, min(12.0, float(b.get("gear", 1)) * max(0.97, min(1.08, (tp / power) ** 0.35)))), 4)
         sets = {}
         for it in eq.values():
             if it.get("set"):
@@ -1009,8 +1073,10 @@ def energy_tick(b, now):
 
 def add_exp(b, n):
     """Oyundaki addExp: tecrübe çarpanı, seviye atlama, seviye atlayınca dayanıklılık dolar. b['lv'] = seviye + ilerleme oranı."""
-    n = round(n * EXP_MULT)
     L = int(b["lv"])
+    tl = target_lv(b)
+    k = 1.0 if tl is None else min(6.0, 1 + (tl - L) * 0.5) if tl > L else 0.6 if L > tl + 2 else 1.0
+    n = round(n * EXP_MULT * k)
     if L >= 80:
         return 0
     cur = (b["lv"] - L) * exp_need(L) + n
@@ -1114,6 +1180,13 @@ def adventure(uid, b, st, now, rng):
     day = S.ist_day()
     if b.get("bd", {}).get("d") != day:
         b["bd"] = {"d": day, "n": 0}
+    tl = target_lv(b)
+    if b.get("en", 0) < 2 and tl is not None and tl - int(b["lv"]) >= 1:
+        if b.get("pot", {}).get("d") != day:
+            b["pot"] = {"d": day, "n": 0}
+        if b["pot"]["n"] < 5:
+            b["pot"]["n"] += 1
+            b["en"] = MAX_EN
     fought = False
     n = TICK / FIGHT_SEC
     tries = int(n) + (1 if rng.random() < n - int(n) else 0)
@@ -1269,6 +1342,8 @@ def act_online(uid, b, now, online_ids):
             it["efs"] = [efs_roll(rng, it) for _ in range(n)]
             b["dirty"] = True
         store_state(uid, st, now)
+    if now - b.get("rfT", 0) > 1200:
+        b["rfT"], b["dirty"] = now, True
     if int(b["lv"]) != b.get("metaL") or b.get("dirty"):
         lvup = int(b["lv"]) != b.get("metaL")
         if lvup:
@@ -1305,14 +1380,14 @@ def wb_try(uid, b, now):
         return
     left = c["close"] - now
     # kayıt boyunca ara ara katılırlar; kapanışa yaklaştıkça çevrimiçi botların çoğu kaydolur
-    if random.random() < (0.006 if left > 1800 else 0.08 if left > 600 else 0.35):
+    if random.random() < (0.02 if left > 1800 else 0.15 if left > 600 else 0.5):
         if api(uid, "POST", "/api/wb/join") is not None:
             b["wb"] = c["gen"]
             quest(b, "wb")
 
 
 def dg_try(uid, b, now, force=False):
-    if not force and random.random() > 0.05:
+    if not force and random.random() > 0.12:
         return
     if S.dg_used(uid) >= S.DG_LIMIT or S.q("SELECT 1 FROM dg_queue WHERE user_id = ?", (uid,), one=True):
         return
@@ -1327,7 +1402,7 @@ def dg_try(uid, b, now, force=False):
     real = [d for d in ok if any(x not in ids for x in waiting.get(d["id"], []))]
     if real:
         d = random.choice(real)          # gerçek oyuncunun beklediği sıraya katılır
-    elif force or random.random() < 0.15:
+    elif force or random.random() < 0.35:
         d = max(ok, key=lambda x: x["lv"]) if random.random() < 0.7 else random.choice(ok)
     else:
         return
@@ -1559,7 +1634,7 @@ def arena_try(uid, b, now):
     else:
         t0 = now
     b["tk"], b["tkT"] = tk, t0
-    if tk <= 0 or int(b["lv"]) < 5 or random.random() > 0.05:
+    if tk <= 0 or int(b["lv"]) < 5 or random.random() > 0.12:
         return
     myp, foe = my_power(uid), None
     for _ in range(3):                           # uygun rakip çıkmazsa listeyi yeniler (en fazla 3 kez)
@@ -1742,7 +1817,7 @@ def kitap_mig(ids):
 def market_try(uid, b, now):
     rng = random.Random()
     # satış: işine yaramayan her eşyayı (her nadirlikte) pazara koyar; aynı anda en fazla 10 ilan (pazar sınırı)
-    if rng.random() < 0.05:
+    if rng.random() < 0.1:
         st = load_state(uid)
         junk = [it for it in (st.get("bag") or []) if not useful(b, st, it)]
         many_pots = (st.get("mats") or {}).get("iksir", 0) >= 30 and rng.random() < 0.15
@@ -1762,7 +1837,7 @@ def market_try(uid, b, now):
     if rng.random() < 0.004:
         mk_reprice([uid])
     # alış: ihtiyacı olan, seviyesine uygun ve kuşandığından iyi bir eşyayı altını yetiyorsa alır
-    if rng.random() < 0.006:
+    if rng.random() < 0.02:
         d = api(uid, "GET", "/api/market", qs={"cat": ["tum"]}) or {}
         st = load_state(uid)
         gold = int(st.get("gold", 0))
@@ -2638,6 +2713,10 @@ def loop():
                 release_tick(now)
             except Exception:
                 traceback.print_exc()
+            try:
+                ref_update(now)
+            except Exception:
+                stat_err("oyuncu dağılımı")
             if now - last_gm > 1800:
                 last_gm = now
                 try:

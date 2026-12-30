@@ -212,6 +212,24 @@ RUH_MAXV = [[11], [9, 2.2], [9, 0.3], [2.6, 11], [2.6, 2.1], [2.1, 2.6], [1.8, 1
 ESER_MAXV = {"silah": (3, 1), "kask": (2.5, 1), "zirh": (3, 0.8), "eldiven": (1, 3), "cizme": (0.6, 0.1), "kolye": (1, 2), "yuzuk": (0.6, 0.8), "kupe": (2, 2)}   # Eser I · Sıradan taban değerleri
 
 
+REK_LV = 40   # Ekipman Ruhu: 40. seviyede açılır
+REK_SL = {"kask", "zirh", "pantolon", "eldiven", "cizme", "kolye", "kupe", "bilezik", "yuzuk", "kemer", "silah", "kalkan"}
+REK_SUBN = [0, 1, 1, 2, 3, 3, 4]   # nadirliğe göre ek stat sayısı
+REK_XPMAX = 60000                  # İlahi 100 toplam XP'si ~41.640
+
+
+def rek_ok(it):
+    def q(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and 0.79 <= v <= 1.21
+    if not isinstance(it, dict) or it.get("sl") not in REK_SL or not isinstance(it.get("r"), int) or not 0 <= it["r"] <= 6:
+        return False
+    xp = it.get("xp", 0)
+    if not isinstance(xp, (int, float)) or isinstance(xp, bool) or not 0 <= xp <= REK_XPMAX or not q(it.get("m")):
+        return False
+    sub = it.get("s") or []
+    return isinstance(sub, list) and len(sub) <= REK_SUBN[it["r"]] and all(isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and q(x[1]) for x in sub)
+
+
 def check_state(st):
     """İmkânsız değerleri reddeder."""
     def num(v, hi=10**12):
@@ -233,6 +251,11 @@ def check_state(st):
         for b in (list(ruh.get("bag") or []) + [x for x in (ruh.get("eq") or []) if x]) if ok else []:
             ok = ok and isinstance(b, dict) and num(b.get("sh"), 7) and num(b.get("r"), 5) and num(b.get("lv") or 1, 80) and num(b.get("xp") or 0, 600) and isinstance(b.get("v"), list) and len(b["v"]) <= len(RUH_MAXV[min(7, int(b.get("sh") or 0))]) \
                 and all(num(v, RUH_MAXV[int(b.get("sh") or 0)][i] * 1.2) for i, v in enumerate(b["v"]))
+    rek = st.get("rek") or {}   # Ekipman Ruhu: yuva başına 1 eşya + bekleyen 1 craft sonucu
+    if ok and rek:
+        eqr = rek.get("eq") if isinstance(rek, dict) else None
+        ok = isinstance(rek, dict) and isinstance(eqr or {}, dict) and all(k in REK_SL and (v is None or rek_ok(v)) for k, v in (eqr or {}).items()) \
+            and (rek.get("pend") is None or rek_ok(rek.get("pend"))) and num(rek.get("pity") or 0, 1000)
     ms = st.get("ms") or {}   # Eserler: 8 yuva, seviye I–X (0–9), nadirlik 0–5; değerler X · Mitik tavanını geçemez
     if ok and ms:
         es = ms.get("eser") if isinstance(ms, dict) else None
@@ -1013,7 +1036,7 @@ def skin_ok(sk: str, username: str) -> str:
     if sk in SE_COS:   # Special Edition: yalnızca sahibi giyebilir
         ur = q("SELECT id FROM users WHERE username = ?", (username,), one=True)
         return sk if ur and se_sahip(sk) == ur["id"] else ""
-    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis|anka|kaplan)$", sk):
+    if not re.match(r"^[a-z]+_(1|2|3|noel|aslan|dolunay|katliam|hukumdar|kervan|ejder|golge|samuray|altinaslan|kutsalisik|hydra|zeus|olu|iblis|anka|kaplan|azur|goksel|yafes)$", sk):
         return ""
     if sk.endswith("_ejder") and sk not in EJDER_KOSTUM:
         return ""
@@ -1394,7 +1417,7 @@ def visible_ch(meta, uid=None):
 
 
 def online_list():
-    rows = q("SELECT username, meta FROM users WHERE last_seen > ? ORDER BY last_seen DESC LIMIT 100", (time.time() - ONLINE_SEC,))
+    rows = q("SELECT username, meta FROM users WHERE last_seen > ? ORDER BY last_seen DESC LIMIT 250", (time.time() - ONLINE_SEC,))
     out = []
     for r in rows:
         m = json.loads(r["meta"] or "{}")
@@ -4011,8 +4034,8 @@ KOSTUMSUZ_SINIF = ("muhafiz", "akinci", "buyucu", "ruhban", "binici", "mistik", 
 EJDER_KOSTUM = ("akinci_ejder", "mistik_ejder", "muhafiz_ejder", "fedai_ejder", "buyucu_ejder", "ruhban_ejder", "binici_ejder")
 GOLGE_KOSTUM = ("muhafiz_golge", "akinci_golge", "buyucu_golge", "mistik_golge", "ruhban_golge", "fedai_golge", "binici_golge")
 YENI_KOSTUM = tuple(
-    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra", "olu", "iblis", "aslan", "anka", "kaplan") for c in KOSTUMSUZ_SINIF
-) + ("akinci_zeus", "fedai_zeus", "buyucu_zeus", "binici_zeus")
+    f"{c}_{s}" for s in ("samuray", "altinaslan", "kutsalisik", "noel", "hydra", "olu", "iblis", "aslan", "anka", "kaplan", "azur", "yafes") for c in KOSTUMSUZ_SINIF
+) + ("akinci_zeus", "fedai_zeus", "buyucu_zeus", "binici_zeus") + tuple(f"{c}_goksel" for c in ("akinci", "fedai", "muhafiz", "buyucu", "ruhban", "binici"))
 # Kaldırılan kostümlerin iadesi: elmas (gems) ya da Noel Süsü (sus). Aslan Yürek (sezon ödülü), Hükümdar (ücretsiz) ve
 # Altın Kervan (tek alımla tüm sınıflara açılır, diğer sınıflarda duruyor) iade edilmez.
 KOSTUM_IADE = {"_1": ("gems", 1500), "_2": ("gems", 2000), "_3": ("gems", 2500), "_dolunay": ("gems", 5000),
@@ -4654,6 +4677,8 @@ def wb_run(gen, wb=None):
             rew["items"].append({"r": 6, "t": MAX_TIER, "p": 0})
             ilahi_duyur(p.get("n"), "Dünya Bossu")
         rew["mats"] = kanat_roll("wb_top" if rank <= 3 else "wb", kitap_roll("wb_top" if rank <= 3 else "wb", gt_roll(GT_WB_TOP if rank <= 3 else GT_WB, rew.get("mats"))))
+        if L >= REK_LV:   # Ekipman Ruhu: dünya bossu 1–3 Ruh Kristali
+            rew["mats"]["rkr"] = rew["mats"].get("rkr", 0) + (3 if rank <= 3 else 2 if rank <= 10 else 1)
         if noel_on():
             rew["sus"] = R.randint(20, 40)
         rew["wbDmg"] = rp["dealt"]
@@ -4802,6 +4827,8 @@ def dg_run(d, uids, bots=False):
                 if rr == 6:
                     ilahi_duyur(p.get("n"), d["name"])
             rew["mats"] = matkap_roll("dg", kitap_roll("dg", gt_roll(GT_DG_WIN, rew.get("mats"))))
+            if p["l"] >= REK_LV:   # Ekipman Ruhu: ödüllü zindan zaferi 1 Ruh Kristali
+                rew["mats"]["rkr"] = rew["mats"].get("rkr", 0) + 1
             if noel_on():
                 rew["sus"] = R.randint(40, 60)
             gc = gob_cash_win(p["uid"])   # Goblin Tüccar etkinliği: başarılı zindan 5-10 Goblin Cash

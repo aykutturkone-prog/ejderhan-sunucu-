@@ -998,4 +998,50 @@ DUYURULAR = [
             "Yıldızlar yolunu gösteriyor, aslanlar seni bekliyor. Kendi efsaneni yaz!"
         ),
     },
+    {
+        "id": "2026-12-eserler-uyaniyor",
+        "title": "Eserler Uyanıyor!",
+        "body": (
+            "Kadim topraklarda yer sarsıldı. Diyarın uçsuz bucaksız köşelerinde, çağlar boyunca toprağın altında uyuyan Eserler yeniden meydana çıkıyor. "
+            "Eski ustaların ruhlarını mühürlediği bu kalıntılar sıradan bir silah ya da zırh değil; her biri kendi efsanesini taşıyor. "
+            "Ama dikkat: bir Eseri dövmek ve kuşanmak herkese nasip olmaz. Yalnızca 40. seviyeye ulaşıp sınavlardan geçen seçilmişler Kadim Örs'ün başına geçebilir.\n"
+            "\n"
+            "Güncelleme hediyen ekte: 1.000 elmas ve Güçlendirme Taşları (10 adet Taş I, 5 adet Taş II, 3 adet Taş III, 2 adet Taş IV, 1 adet Taş V). "
+            "Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "ESERLER NEREDE?\n"
+            "• Karakter ekranının alt sekmelerinde yeni \"Eserler\" sekmesi seni bekliyor. 40. seviyede açılır.\n"
+            "• Kuşandığın her ekipman yuvasının bir Eser yuvası vardır: kask, zırh, pantolon, eldiven, çizme, kolye, küpe, bilezik, yüzük, kemer, silah ve (kalkan kullanan sınıflarda) kalkan.\n"
+            "• Eserler normal ekipmanının yerini almaz; onun üstüne ek güç verir.\n"
+            "\n"
+            "MALZEMELER\n"
+            "• Eser Parçası: Eser dövmek için gerekir. 40. seviye ve üstü macera haritalarındaki (Yakıcı Çöl, Kara Bataklık, Erlik Diyarı, Gök Adaları) yaratık ve bosslardan düşer.\n"
+            "• Kadim Öz: Eserlerini yükseltmek için gerekir. Aynı haritalardan düşer.\n"
+            "• Harita ne kadar yüksekse o kadar çok Parça ve Öz düşer; Gök Adaları en bereketli topraktır.\n"
+            "• Seçilmiş Kristali: Her ödüllü grup zindanı zaferinde 1, dünya bossunda sıralamana göre 1-3 adet gelir; macera bosslarından da nadiren düşer.\n"
+            "\n"
+            "KADİM ÖRS · ESER DÖVME\n"
+            "• Bir yuva seç ve 20 Eser Parçası + 250 altın ile o yuva için Eser döv.\n"
+            "• Her Eserin kalitesi rastgeledir: Sıradan %45 · Yaygın %30 · Nadir %16 · Epik %6,5 · Efsanevi %2 · Mitik %0,45 · İlahi %0,05.\n"
+            "• Dövmeye 1 Seçilmiş Kristali eklersen yüksek kalite şansın artar: Sıradan %25 · Yaygın %32 · Nadir %25 · Epik %12 · Efsanevi %4,5 · Mitik %1,3 · İlahi %0,2.\n"
+            "• Kaderin cilvesi: 40 dövüş boyunca Efsanevi ya da daha iyisi çıkmazsa, bir sonraki dövüş kesin Efsanevi olur.\n"
+            "• Her Eserin yuvasına göre bir ana gücü (can, savunma, saldırı, kritik, delme, kaçınma...) vardır; kalite yükseldikçe ek statları da artar (İlahi Eserlerde 4 ek stat).\n"
+            "\n"
+            "SEVİYE VE KALİTE\n"
+            "• Eserlerin bir seviye şartı yoktur: 40. seviyede döktüğün Eser, 80. seviyede döktüğünle aynıdır.\n"
+            "• Kalite, Eserin ulaşabileceği en yüksek seviyeyi belirler: Sıradan 15 · Yaygın 30 · Nadir 45 · Epik 60 · Efsanevi 75 · Mitik 80 · İlahi 100.\n"
+            "• Eserine Kadim Öz vererek XP kazandırırsın: 1 Öz = 1 XP, her XP için 2 altın. Yükseltmede başarısızlık yoktur.\n"
+            "• \"+1 Seviye\", \"+5 Seviye\" ya da \"Özün Yettiği Kadar\" ile tek dokunuşla yükselt. Her seviye Eserin bütün statlarını güçlendirir.\n"
+            "• Bir Mitik ya da İlahi Eseri en üst seviyeye çıkarmak aylar süren bir yolculuktur. Gerçek seçilmişler sabırlıdır.\n"
+            "\n"
+            "EMEĞİN ASLA KAYBOLMAZ\n"
+            "• Dolu bir yuvaya yeni bir Eser dövdüğünde iki Eseri yan yana görürsün.\n"
+            "• \"Yenisini Kuşan\" dersen eski Eserine harcadığın tüm XP (Kadim Öz ve altın) yeni Esere aktarılır.\n"
+            "• Kalite yükseldikçe her seviye daha çok XP istediği için seviye düşebilir; örneğin 15. seviye Sıradan bir Eser, Nadir bir Esere aktarılınca 7. seviye olur. Ama aktarılan XP'nin tamamı yeni Eserde durur.\n"
+            "• Yeni Eseri istemezsen \"Parçala\" ile 5 Eser Parçası geri alırsın.\n"
+            "\n"
+            "Toprak uyanıyor, Eserler seni çağırıyor. Seçilmiş olduğunu kanıtla!"
+        ),
+        "rew": {"gems": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
+    },
 ]
