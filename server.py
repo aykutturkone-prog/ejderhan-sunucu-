@@ -935,7 +935,7 @@ def login_row(row):
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (row["id"],), one=True)
-    return {"token": new_session(row["id"]), "username": row["username"], "gms": gm_names(), "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {"token": new_session(row["id"]), "username": row["username"], "gms": gm_names(), "state": se_ver(row["id"], json.loads(sv["state"])) if sv else None, "rev": sv["rev"] if sv else 0}
 
 
 def me(authorization):
@@ -945,7 +945,7 @@ def me(authorization):
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (u["id"],), one=True)
-    return {"username": u["username"], "gms": gm_names(), "state": json.loads(sv["state"]) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {"username": u["username"], "gms": gm_names(), "state": se_ver(u["id"], json.loads(sv["state"])) if sv else None, "rev": sv["rev"] if sv else 0}
 
 
 def set_nick(c, authorization):
@@ -1268,6 +1268,7 @@ def save(s, authorization):
 def _save(s, authorization):
     u = auth(authorization)
     se_temizle(u["id"], s.state)
+    se_ver(u["id"], s.state)
     data = json.dumps(s.state, ensure_ascii=False, separators=(",", ":"))
     if len(data) > 1_000_000:   # büyük kayıtları izle: hangi bölüm şişiyor
         try:
@@ -1582,7 +1583,7 @@ def orman_mob_loot(L, boss):
         lv = 5 if x < (4 if boss else 1.2) else 4 if x < 8 else 3 if x < 24 else 2 if x < 52 else 1
         rw["mats"]["gt%d" % lv] = 1 if lv >= 4 else random.randint(1, 6 if boss else 3)
     if random.random() < 0.35 * m:
-        rw["mats"]["toz"] = random.randint(1, 8 if boss else 4)
+        rw["mats"]["toz"] = toz_k(random.randint(1, 8 if boss else 4))
     if random.random() < 0.15 * m:
         rw["stones"] = {random.choice(OR_STONES) + "1": 1}
     if boss or random.random() < 0.40:   # Peri Tozu: yalnızca Karanlık Orman yaratıklarından
@@ -3877,6 +3878,7 @@ def send_mail(uid, kind, title, body, rew=None, rep=None):
 SE_COS = {
     "akinci_se1": {"owner": "ImErsins", "name": "Kızıl Kabus"},
     "fedai_se1": {"owner": "Zagred", "name": "Buz Celladı"},
+    "binici_se1": {"owner": "FreeX", "name": "Hiçlik Lordu"},
 }
 
 
@@ -3902,6 +3904,29 @@ def se_kostum_gonder():
                   {"cos": cid})
         kv_set("se:" + cid, json.dumps({"uid": ur["id"], "ts": time.time()}))
         print("[special-edition] %s -> %s postayla gönderildi" % (cid, ur["username"]), flush=True)
+
+
+def se_ver(uid, st):
+    """Special Edition kostümün sahibi her girişte kostüme sahip olur (posta ödülü alınamamış ya da kaybolmuş olsa bile)."""
+    try:
+        if not isinstance(st, dict):
+            return st
+        mine = [cid for cid in SE_COS if se_sahip(cid) == uid]
+        if not mine:
+            return st
+        cos = st.setdefault("costumes", {})
+        if not isinstance(cos, dict):
+            return st
+        own = cos.setdefault("owned", [])
+        if not isinstance(own, list):
+            return st
+        for cid in mine:
+            if cid not in own:
+                own.append(cid)
+                print("[special-edition] %s sahibine (%d) verildi" % (cid, uid), flush=True)
+    except Exception:
+        pass
+    return st
 
 
 def se_temizle(uid, st):
@@ -4353,6 +4378,14 @@ def noel_on():
 
 fnum = lambda n: f"{int(n):,}".replace(",", ".")
 exp_unit = lambda L: 14 + L * 8
+TOZ_K = 0.05   # Efsun Tozu düşüşü önceki değerin %5'i (beklenen değer korunarak olasılıksal yuvarlanır)
+
+
+def toz_k(n):
+    x = max(0, n) * TOZ_K
+    return int(x) + (1 if random.random() < x - int(x) else 0)
+
+
 DROP_K = 0.3   # tüm ekipman düşme oranları önceki değerin %30'u (Dünya Bossu, grup zindanı, lonca raidi; macera istemcide)
 GOLD_K = 0.025   # altın değerli: tüm altın kazancı önceki değerin %5'i (önce %50 indirilmişti: 0.5 × 0.05)
 gold_unit = lambda L: max(1, round((8 + L * 6) * GOLD_K))
@@ -4614,7 +4647,7 @@ def wb_run(gen, wb=None):
         L = p["l"]
         f = min(3.0, 0.6 + kt[i] / 100 * n * 0.4)
         gems = 40 if rank == 1 else 25 if rank <= 3 else 15 if rank <= 10 else 5
-        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "toz": 4 if rank <= 3 else 2, "items": []}
+        rew = {"exp": round(exp_unit(L) * 20 * f), "gold": round(gold_unit(L) * 40 * f), "toz": toz_k(4 if rank <= 3 else 2), "items": []}
         if R.random() < (0.9 if rank <= 3 else 0.4) * DROP_K:
             rew["items"].append({"r": R.choices([3, 4, 5], weights=[5, 5, 2])[0] if rank <= 3 else R.choice([3, 3, 4]), "t": tier_of(L), "p": 0})   # Mitik 1/3 → 1/6
         if ilahi_ok(L, tier_of(L)) and R.random() < (0.005 if rank <= 3 else 0.001) * DROP_K:
@@ -4759,7 +4792,7 @@ def dg_run(d, uids, bots=False):
         over = p["l"] > Ld + 10
         if res["win"]:
             rew = {"exp": round(exp_unit(Ld) * 30 * (0.5 if over else 1)), "gold": round(gold_unit(Ld) * 50),
-                   "toz": R.randint(1, 2), "items": []}
+                   "toz": toz_k(R.randint(1, 2)), "items": []}
             for _ in range(2):
                 if R.random() >= DROP_K:
                     continue
@@ -5016,7 +5049,7 @@ def raid_run(r):
         if res["win"]:
             cp = 300 * rd["tier"]
             q("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (cp, p["uid"]), commit=True)
-            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "toz": 2 + rd["tier"],
+            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 60), "gold": round(gold_unit(max(L, rd["lv"])) * 60), "toz": toz_k(2 + rd["tier"]),
                    "items": [{"r": 4, "t": tier_of(max(L, rd["lv"])), "p": 0}] if R.random() < DROP_K else [], "katki": cp}
             if R.random() < 0.5 * DROP_K:
                 rew["items"].append({"r": 3, "t": tier_of(max(L, rd["lv"])), "p": 0})
@@ -5031,7 +5064,7 @@ def raid_run(r):
             title = f"Lonca Raidi · {rd['name']} · Zafer"
             body = f"{len(ps)} lonca üyesi 10 aşamayı geçip {rd['name']} bossunu {res['nt']} turda devirdi. Hasarın: {fnum(dealt)}. Loncaya +{fnum(gpts)} katkı puanı, sana +{fnum(cp)} katkı. Ödüllerin ektedir."
         else:
-            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": 1, "items": [], "mats": kanat_roll("raid_kayip")}
+            rew = {"exp": round(exp_unit(max(L, rd["lv"])) * 15), "gold": round(gold_unit(max(L, rd["lv"])) * 18), "toz": toz_k(1), "items": [], "mats": kanat_roll("raid_kayip")}
             title = f"Lonca Raidi · {rd['name']} · Yenilgi"
             body = f"{len(ps)} lonca üyesi {rd['name']} raidinde {res.get('reached', 1)}/{len(res.get('stages') or [1] * 10)}. aşamada düştü. Hasarın: {fnum(dealt)}. Daha fazla üyeyle tekrar deneyin. Teselli ödülün ektedir."
         send_mail(p["uid"], "raid", title, body, rew, rid)
@@ -5645,6 +5678,182 @@ def tourn_leave(authorization):
     return tourn_info(authorization)
 
 
+# ======================= Ejder Yumurtası Avı (5 günlük etkinlik) =======================
+# Kasabada her oyuncu için 2 saatte bir yeni ejder yumurtası belirir (en fazla 3 birikir). Toplanan yumurta nadirliğine göre puan verir.
+# Puan: sıralama (toplam kazanılan) + Takas Dükkânı (harcanabilir bakiye). Botlar da toplar ve sıralamada yer alır.
+# Etkinlik bu sürümün sunucuda ilk açıldığı an başlar (kv "yum_ev"), 5 gün sürer; bitince dükkân da kapanır.
+YUM_ID, YUM_GUN, YUM_INT, YUM_CAP = "yumurta1", 5, 2 * 3600, 3
+YUM_RAR = [("siradan", "Taş Yumurta", 60, 1), ("nadir", "Zümrüt Yumurta", 28, 3), ("efsane", "Safir Yumurta", 10, 8), ("altin", "Altın Ejder Yumurtası", 2, 20)]
+YUM_SHOP = {   # id: (ad, ödül, fiyat (puan), etkinlik boyunca alım sınırı)
+    "gt1": ("Güçlendirme Taşı I ×3", {"mats": {"gt1": 3}}, 4, 30),
+    "gt2": ("Güçlendirme Taşı II", {"mats": {"gt2": 1}}, 6, 20),
+    "gt3": ("Güçlendirme Taşı III", {"mats": {"gt3": 1}}, 22, 6),
+    "gt4": ("Güçlendirme Taşı IV", {"mats": {"gt4": 1}}, 80, 2),
+    "kp": ("Kanat Parçası ×5", {"mats": {"kp": 5}}, 6, 20),
+    "kr": ("Kanat Ruhu (kanat evrim malzemesi)", {"mats": {"kr": 1}}, 120, 1),
+    "ptoz": ("Peri Tozu ×20", {"mats": {"ptoz": 20}}, 5, 30),
+}
+YUM_ODUL = [(1, 1, 1100), (2, 2, 800), (3, 3, 700), (4, 5, 600), (6, 10, 500), (11, 25, 300), (26, 50, 200), (51, 100, 100)]
+
+
+def yum_ev():
+    e = kv_get("yum_ev")
+    if not e:
+        st = time.time()
+        e = {"id": YUM_ID, "start": st, "end": st + YUM_GUN * 86400}
+        kv_set("yum_ev", e)
+        sys_chat("dunya", "🥚 Ejder Yumurtası Avı başladı! Kasabada saklanan ejder yumurtalarını topla, puanları ödüllere takas et. 5 gün sürecek.")
+        bots = set(int(x) for x in (kv_get("bots") or []))
+        od = " · ".join(("%d." % a if a == b else "%d–%d." % (a, b)) + " %s elmas" % fnum(g) for a, b, g in YUM_ODUL)
+        body = ("Ejder Yumurtası Avı başladı! 5 gün boyunca kasabada her 2 saatte bir yeni bir ejder yumurtası belirir (en fazla 3 birikir). "
+                "Yumurtalara dokunup topla: Taş, Zümrüt, Safir ve nadir Altın Ejder Yumurtaları farklı puanlar verir.\n\n"
+                "Puanlarını Takas Dükkânı'nda Güçlendirme Taşları, Kanat Parçası, Kanat Ruhu ve Peri Tozu ile değiştirebilirsin. "
+                "Topladığın toplam puan sıralamada yerini belirler; harcamak sıralamanı düşürmez. Etkinlik 5 günün sonunda sona erer ve dükkân kapanır; puanlarını bitmeden harca.\n\n"
+                "Sıralama ödülleri: " + od + ".\n\nEtkinliğe Kasaba → Şehir → Ejder Yumurtası Avı'ndan ulaşabilirsin. İyi avlar!")
+        n = 0
+        for r in q("SELECT id FROM users"):
+            if r["id"] not in bots:
+                send_mail(r["id"], "etkinlik", "🥚 Ejder Yumurtası Avı başladı!", body)
+                n += 1
+        print("[yumurta] etkinlik başladı, %d oyuncuya duyuru postası gönderildi" % n, flush=True)
+    return e
+
+
+def yum_get(uid, now=None):
+    now = now or time.time()
+    e = yum_ev()
+    st = kv_get("yum:%d" % uid) or {"a": 1, "t": max(e["start"], min(now, e["end"])), "p": 0, "tot": 0, "n": 0, "b": {}}
+    if e["start"] <= now:
+        lim = min(now, e["end"])
+        while st["a"] < YUM_CAP and lim - st["t"] >= YUM_INT:
+            st["a"] += 1
+            st["t"] += YUM_INT
+        if st["a"] >= YUM_CAP:
+            st["t"] = lim
+    return st
+
+
+def yum_topla_uid(uid, name=None):
+    now = time.time()
+    e = yum_ev()
+    if not (e["start"] <= now < e["end"]):
+        raise HTTPException(400, "Etkinlik şu an açık değil")
+    with LOCK:
+        st = yum_get(uid, now)
+        if st["a"] <= 0:
+            raise HTTPException(400, "Şu an toplanacak yumurta yok, bir sonrakini bekle")
+        x = random.random() * 100
+        for rid, nm, ch, pt in YUM_RAR:
+            x -= ch
+            if x < 0:
+                break
+        st["a"] -= 1
+        st["p"] += pt
+        st["tot"] += pt
+        st["n"] += 1
+        if name:
+            st["nm"] = name
+        kv_set("yum:%d" % uid, st)
+    return {"r": rid, "name": nm, "pt": pt, "me": st}
+
+
+def yum_top(limit=100):
+    rows = q("SELECT k, v FROM kv WHERE k LIKE 'yum:%'")
+    lst = []
+    for r in rows:
+        try:
+            uid = int(r["k"].split(":")[1])
+            v = json.loads(r["v"])
+            if v.get("tot", 0) > 0:
+                lst.append((v["tot"], -v.get("n", 0), uid, v.get("nm")))
+        except Exception:
+            continue
+    lst.sort(reverse=True)
+    out = []
+    for i, (tot, nn, uid, nm) in enumerate(lst[:limit] if limit else lst):
+        if not nm:
+            u = q("SELECT username FROM users WHERE id = ?", (uid,), one=True)
+            nm = u["username"] if u else "?"
+        out.append({"r": i + 1, "uid": uid, "n": nm, "p": tot, "y": -nn})
+    return out
+
+
+def yum_info(authorization):
+    u = auth(authorization)
+    e = yum_ev()
+    now = time.time()
+    st = yum_get(u["id"], now)
+    top = yum_top(0)
+    my = next((t["r"] for t in top if t["uid"] == u["id"]), None)
+    nxt = st["t"] + YUM_INT if st["a"] < YUM_CAP and now < e["end"] else None
+    return {"now": now, "start": e["start"], "end": e["end"], "shop_end": e["end"], "me": {**st, "next": nxt, "rank": my},
+            "top": [{k: t[k] for k in ("r", "n", "p", "y")} for t in top[:100]], "count": len(top),
+            "shop": [{"id": k, "n": v[0], "rew": v[1], "price": v[2], "lim": v[3]} for k, v in YUM_SHOP.items()],
+            "rar": [{"id": r[0], "n": r[1], "ch": r[2], "pt": r[3]} for r in YUM_RAR], "odul": YUM_ODUL}
+
+
+def yum_topla(authorization):
+    u = auth(authorization)
+    return yum_topla_uid(u["id"], u["username"])
+
+
+def yum_al(c, authorization):
+    u = auth(authorization)
+    it = YUM_SHOP.get(str(c.id))
+    if not it:
+        raise HTTPException(404, "Ürün bulunamadı")
+    e = yum_ev()
+    if time.time() > e["end"]:
+        raise HTTPException(400, "Takas dükkânı kapandı")
+    with LOCK:
+        st = yum_get(u["id"])
+        b = st.setdefault("b", {})
+        if b.get(c.id, 0) >= it[3]:
+            raise HTTPException(400, "Bu ürünün alım sınırına ulaştın")
+        if st["p"] < it[2]:
+            raise HTTPException(400, "Yetersiz etkinlik puanı")
+        st["p"] -= it[2]
+        b[c.id] = b.get(c.id, 0) + 1
+        kv_set("yum:%d" % u["id"], st)
+    grant_add(u["id"], it[1])
+    return {"ok": True, "rew": it[1], "me": st}
+
+
+def yum_tick(now):
+    """Botlar yumurta toplar; etkinlik bitince sıralama ödülleri bir kez postayla dağıtılır."""
+    e = kv_get("yum_ev")
+    if not e:
+        return
+    if e["start"] <= now < e["end"]:
+        last = kv_get("yum_bot_t") or 0
+        if now - last >= 600:
+            kv_set("yum_bot_t", now)
+            try:
+                bots = botlar.bot_ids()
+            except Exception:
+                bots = []
+            for bid in bots:
+                act = 0.02 + (bid * 2654435761 % 1000) / 1000 * 0.2      # her botun kendi aktiflik düzeyi
+                if random.random() < act:
+                    for _ in range(YUM_CAP):
+                        try:
+                            yum_topla_uid(bid)
+                        except HTTPException:
+                            break
+    elif now >= e["end"] and not kv_get("yum_odul"):
+        kv_set("yum_odul", {"ts": now})
+        bots = set(int(x) for x in (kv_get("bots") or []))
+        n = 0
+        for t in yum_top(100):
+            gem = next((g for a, b, g in YUM_ODUL if a <= t["r"] <= b), 0)
+            if gem and t["uid"] not in bots:
+                send_mail(t["uid"], "shop", f"🥚 Ejder Yumurtası Avı · {t['r']}. sıra",
+                          f"Tebrikler! Ejder Yumurtası Avı'nı {fnum(t['p'])} puanla {t['r']}. sırada bitirdin. Sıralama ödülün ekte. Takas dükkânı 24 saat daha açık.", {"gems": gem})
+                n += 1
+        sys_chat("dunya", "🥚 Ejder Yumurtası Avı sona erdi! Sıralama ödülleri postayla gönderildi.")
+        print("[yumurta] sıralama ödülleri gönderildi: %d oyuncu" % n, flush=True)
+
+
 def scheduler():
     while True:
         try:
@@ -5659,6 +5868,7 @@ def scheduler():
             kw_tick(now)
             denetim_tick(now)
             arena_hafta_tick(now)
+            yum_tick(now)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ?", (now,)):
                 raid_run(r)
             q("DELETE FROM reports WHERE ts < ? AND id NOT IN (SELECT rep FROM mail WHERE rep IS NOT NULL) AND NOT (kind = 'arena' AND ts > ?)", (now - 86400, now - 8 * 86400), commit=True)
@@ -7282,6 +7492,9 @@ ROUTES = {
     ("POST", "/api/mail/read"): lambda b, a, qs: mail_read(Obj(b, id=0), a),
     ("POST", "/api/mail/readall"): lambda b, a, qs: mail_readall(Obj(b, kinds=[]), a),
     ("POST", "/api/mail/claim"): lambda b, a, qs: mail_claim(Obj(b, id=0), a),
+    ("GET", "/api/yumurta"): lambda b, a, qs: yum_info(a),
+    ("POST", "/api/yumurta/topla"): lambda b, a, qs: yum_topla(a),
+    ("POST", "/api/yumurta/al"): lambda b, a, qs: yum_al(Obj(b, id=""), a),
     ("POST", "/api/shop/stamina"): lambda b, a, qs: shop_stamina(a),
     ("POST", "/api/mail/delete"): lambda b, a, qs: mail_delete(Obj(b, id=0), a),
     ("GET", "/api/report"): lambda b, a, qs: report(int((qs.get("id") or ["0"])[0] or 0), a),
@@ -7463,6 +7676,7 @@ if __name__ == "__main__":
     kostum_iade()
     altin_gecis()
     pazar_eko_sifirla()
+    yum_ev()
     se_kostum_gonder()
     kanat_iade()
     meslek_kaldir()

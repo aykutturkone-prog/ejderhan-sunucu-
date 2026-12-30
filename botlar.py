@@ -1087,9 +1087,11 @@ def fight(b, st, rng, boss):
     tier = min(8, zi + (1 if rng.random() < 0.15 else 0))
     if boss:
         drop_mats(mats, GT_DROP_BOSS, rng)
-        mats["toz"] = mats.get("toz", 0) + rng.randint(1, 2)
+        mats["toz"] = mats.get("toz", 0) + S.toz_k(rng.randint(1, 2))
         b["gems"] = int(b.get("gems", 0)) + rng.randint(5, 10)
         for _ in range(2 if rng.random() < 0.5 else 1):
+            if rng.random() >= S.DROP_K:   # ekipman düşüşü oyuncularla aynı: %30
+                continue
             give(b, st, new_item(b, rng, tier=tier, rar=rng.choices(range(6), [8, 30, 36, 18, 6.5, 1.5])[0]))
         quest(b, "boss")
     else:
@@ -1098,7 +1100,7 @@ def fight(b, st, rng, boss):
             mats["iksir"] = mats.get("iksir", 0) + 1
         if rng.random() < 0.02:
             b["gems"] = int(b.get("gems", 0)) + 1
-        if rng.random() < 0.14:
+        if rng.random() < 0.14 * S.DROP_K:
             give(b, st, new_item(b, rng, tier=tier))
         quest(b, "kill")
     return True
@@ -1199,7 +1201,7 @@ def tower_try(uid, b, now):
         mats = st.setdefault("mats", {})
         b["gems"] = int(b.get("gems", 0)) + 3 + (f // 5) * 2
         if f % 5 == 0:
-            mats["toz"] = mats.get("toz", 0) + 1
+            mats["toz"] = mats.get("toz", 0) + S.toz_k(1)
         store_state(uid, st, now)
     b["tw"] = f + 1
     quest(b, "tower")
