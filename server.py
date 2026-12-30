@@ -1427,7 +1427,7 @@ def online_list():
 
 # ---- kasaba (çevrim içi oyuncu odaları, en fazla 15 kişi) ----
 # Oyuncu girişte ilk boş yeri olan kasabaya yerleşir (1. kasaba dolunca 2.'ye…); başka kasabaya geçemez, yalnızca göz atabilir (?view=N).
-TOWN_MAX = 15
+TOWN_MAX = 40
 TOWN_CH = {}    # kullanıcı id -> kanal numarası (yapışkan)
 TOWN_BZ = {}    # kullanıcı id -> (durum, zaman): 1 savaşta, 2 meşgul
 
@@ -3929,11 +3929,42 @@ def se_kostum_gonder():
         print("[special-edition] %s -> %s postayla gönderildi" % (cid, ur["username"]), flush=True)
 
 
+KOSTUM_TELAFI = {"diva": "yafes"}   # mağazadan alıp kaydı kaybolan kostümler: kullanıcı adı (küçük harf) -> set; kendi sınıfının kostümü verilir
+
+
+def kostum_telafi(uid, st):
+    try:
+        ur = q("SELECT username FROM users WHERE id = ?", (uid,), one=True)
+        suf = KOSTUM_TELAFI.get(str(ur["username"]).lower()) if ur else None
+        cls = st.get("cls")
+        if not suf or cls not in KOSTUMSUZ_SINIF:
+            return
+        cid = f"{cls}_{suf}"
+        if cid not in YENI_KOSTUM:
+            return
+        cos = st.setdefault("costumes", {})
+        own = cos.setdefault("owned", [])
+        if not isinstance(own, list):
+            return
+        if cid not in own:
+            own.append(cid)
+        k = "telafi_cos:%d:%s" % (uid, cid)
+        if not kv_get(k):
+            on = cos.setdefault("on", {})
+            if isinstance(on, dict):
+                on[cls] = cid
+            kv_set(k, {"ts": time.time()})
+            print("[kostum-telafi] %s -> %s verildi ve giyildi" % (ur["username"], cid), flush=True)
+    except Exception:
+        pass
+
+
 def se_ver(uid, st):
     """Special Edition kostümün sahibi her girişte kostüme sahip olur (posta ödülü alınamamış ya da kaybolmuş olsa bile)."""
     try:
         if not isinstance(st, dict):
             return st
+        kostum_telafi(uid, st)
         mine = [cid for cid in SE_COS if se_sahip(cid) == uid]
         if not mine:
             return st

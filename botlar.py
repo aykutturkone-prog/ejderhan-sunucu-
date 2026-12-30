@@ -668,11 +668,27 @@ def schedule_online(now, active):
     rng = random.Random()
     for uid in list(ON):
         b = active.get(uid)
+        if b and b.get("esess") and b.get("sess", 0) < ON[uid]:   # enerjiyle gelen bot: enerjisi ve işleri bitince çıkar
+            ON[uid] = max(now, b.get("sess", 0))
         if not b or ON[uid] <= now or b.get("off", 0) > now:       # süresi bitti ya da işini bitirip çıktı
             ON.pop(uid, None)
-            REST[uid] = now + rng.uniform(1, 5) * 3600
+            if b:
+                b.pop("esess", None)
+            REST[uid] = now + rng.uniform(2, 3) * 3600              # 2-3 saat sonra yeniden gelir
     for uid in [u for u, t in REST.items() if t <= now]:
         REST.pop(uid, None)
+    # enerjisi dolan her bot (dinlenmiyorsa) oyuna girer: macerada enerjisini harcar, arenaya, zindana... girer; işi bitince çıkar
+    for uid, b in active.items():
+        if uid in ON or REST.get(uid, 0) > now:
+            continue
+        try:
+            if energy_login(b, now):
+                ON[uid] = b["sess"]
+                b["esess"] = True
+                b.pop("off", None)
+                b["lon"] = now
+        except Exception:
+            pass
     T = target_online(now)
     if len(ON) < T:
         free = [u for u in active if u not in ON and REST.get(u, 0) <= now and active[u].get("off", 0) <= now]
@@ -743,6 +759,56 @@ def target_lv(b):
     q = 0.15 + 0.85 * bot_skill(b)               # en zayıf bot alt %15'te, en iyisi en güçlü oyuncu seviyesinde
     i = min(len(lv) - 1, int(q * (len(lv) - 1) + 0.5))
     return max(1, min(80, lv[i] + (1 if bot_skill(b) > 0.9 else 0)))
+
+
+def catchup_tick(now, botmap):
+    """Her 10 dakikada bir: gerçek oyuncuların gerisinde kalan botlar (çevrimdışı olsalar bile) seviye ve güç olarak hızla yetişir.
+    İlk çalışmada (bot_catchup1) bir kerede hedef seviyeye çekilir ve gücü gerçek oyunculara eşitlenir."""
+    if not REF["lv"]:
+        return
+    first = not S.kv_get("bot_catchup1")
+    rng = random.Random()
+    n = 0
+    for uid, b in botmap.items():
+        tl = target_lv(b)
+        if tl is None:
+            continue
+        L0 = float(b.get("lv") or 1)
+        if first:
+            if L0 < tl - 0.5:
+                b["lv"] = float(max(L0, tl - rng.uniform(0, 1.2)))
+            b["gfix"] = True
+        elif L0 < tl - 0.3:
+            b["lv"] = min(float(tl), L0 + max(0.25, (tl - L0) * 0.15))
+        else:
+            if now - b.get("rfT", 0) < 1800:
+                continue
+        b["lv"] = min(80.0, float(b["lv"]))
+        try:
+            if int(b["lv"]) != int(L0):
+                with S.LOCK:
+                    st = load_state(uid)
+                    for _ in range(max(0, int(b["lv"]) // 10 - int(L0) // 10)):    # yeni bölgeye geçtiyse seviyesine uygun ekipman bulmuş gibi
+                        for sl in list(st.get("eq") or {}):
+                            if rng.random() < 0.5:
+                                it = new_item(b, rng, slot=sl)
+                                if sl == "silah":
+                                    it["w"] = WEAPON[b["c"]]
+                                if sl in ARMOR_SLOTS:
+                                    it["at"] = ARMOR_OF[b["c"]]
+                                st["eq"][sl] = it
+                    store_state(uid, st, now)
+            b["rfT"] = now
+            refresh_bot(uid, b, now)
+            if first:
+                refresh_bot(uid, b, now)          # yeni güç katsayısıyla görünen gücü de güncelle
+            bot_put(uid, b)
+            n += 1
+        except Exception:
+            traceback.print_exc()
+    if first:
+        S.kv_set("bot_catchup1", {"ts": now, "n": n})
+        print("[bot] yetişme: %d bot gerçek oyuncuların seviyesine ve gücüne çekildi" % n, flush=True)
 
 
 def target_power(b, L):
@@ -997,7 +1063,16 @@ def refresh_bot(uid, b, now, st=None):
         power = hp * 0.22 + atk * 2.4 + df * 1.9 + crit * 14 + ls * 20
         tp = target_power(b, L)
         if tp and power > 0:
-            b["gear"] = round(max(0.5, min(12.0, float(b.get("gear", 1)) * max(0.97, min(1.08, (tp / power) ** 0.35)))), 4)
+            ratio = tp / power
+            if b.pop("gfix", False):          # tek seferlik yetişme: gücü doğrudan gerçek oyuncuların seviyesine çeker
+                k = ratio
+            elif ratio > 1.3:                 # çok gerideyse hızlı toparlanır
+                k = min(1.25, ratio ** 0.5)
+            elif ratio < 0.75:                # çok öndeyse yavaşça geri iner
+                k = max(0.85, ratio ** 0.5)
+            else:
+                k = max(0.96, min(1.08, ratio ** 0.35))
+            b["gear"] = round(max(0.3, min(25.0, float(b.get("gear", 1)) * k)), 4)
         sets = {}
         for it in eq.values():
             if it.get("set"):
@@ -2717,6 +2792,17 @@ def loop():
                 ref_update(now)
             except Exception:
                 stat_err("oyuncu dağılımı")
+            if now - STATE.get("catchT", 0) > 600:
+                STATE["catchT"] = now
+                try:
+                    cm = {}
+                    for _u in bot_ids():
+                        _b = bot_get(_u)
+                        if _b and _b.get("rel", True):
+                            cm[_u] = _b
+                    catchup_tick(now, cm)
+                except Exception:
+                    stat_err("bot yetişme")
             if now - last_gm > 1800:
                 last_gm = now
                 try:

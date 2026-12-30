@@ -1044,4 +1044,25 @@ DUYURULAR = [
         ),
         "rew": {"gems": 1000, "mats": {"gt1": 10, "gt2": 5, "gt3": 3, "gt4": 2, "gt5": 1}},
     },
+    {
+        "id": "2026-12-kostum-kasaba",
+        "bots": False,
+        "title": "İyileştirmeler ve Yenilik: Kasabada Karakterini Sen Yönet",
+        "body": (
+            "İYİLEŞTİRMELER\n"
+            "• Son eklenen kostümlerin (Azur, Göksel, Yafes'in Laneti) satın alımı düzeltildi. Satın aldığın ya da giydiğin kostüm artık anında kaydedilir; "
+            "kostümün kaybolduysa bir sonraki girişinde hesabına ve üzerine geri gelir.\n"
+            "• Tüm kostümler, Special Edition kostümler dahil, karakterlerin orijinal boyutlarına getirildi. Arenada ve savaşlarda artık hiçbir kostüm diğerinden büyük ya da küçük görünmez.\n"
+            "• Güçlendirilmiş silahların parlama efekti artık tüm kostümlerde çalışıyor.\n"
+            "• Mağazadaki Special Edition yazısı küçültüldü; kostümlerin yüzleri artık görünüyor.\n"
+            "\n"
+            "YENİLİK · KASABADA KARAKTERİNİ SEN YÖNET\n"
+            "• Karakterin artık kasabada kendi başına dolaşmıyor. Kasabada boş bir yere dokun, karakterin yol üzerinden oraya yürüsün ve orada dursun.\n"
+            "• Dokunduğun yer altın bir halka ile işaretlenir. Yol dışında bir yere dokunursan karakterin oraya en yakın noktaya gider.\n"
+            "• Ekranı kaydırırken karakterin yerinden oynamaz; binalara, oyunculara ve NPC'lere dokunmak eskisi gibi onları açar.\n"
+            "• Kasabalar artık çok daha kalabalık: bir kasabada aynı anda 40 kahraman bulunabilir. Ana Meydan, Arena ve Macera Kapısı kahramanların toplanma noktaları oldu.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+    },
 ]
