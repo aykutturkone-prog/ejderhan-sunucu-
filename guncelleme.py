@@ -68,7 +68,7 @@ DUYURULAR = [
             "Ejderhan'ın ilk Noel'i kutlu olsun! Bu kış kasabamız karla örtüldü, meydanda çam ağacı ışıl ışıl yanıyor. "
             "Bu yılın ilk Noel hediyelerini biz veriyoruz.\n"
             "\n"
-            "Ekte bir Noel Hediye Paketi var. Ödülü alınca paket Karakter › Depo bölümüne gelir. Pakete dokun ve \"Paketi Aç\" de.\n"
+            "Ekte bir Noel Hediye Paketi var. Bu postadaki pakete dokununca paket açılır ve içindeki tüm ödüller hemen hesabına eklenir. \"Ödülü Al\" ya da \"Tüm Ödülleri Al\" düğmesi de paketi açıp ödülleri verir.\n"
             "\n"
             "PAKETİN İÇİNDEN HEPSİ ÇIKAR (miktarlar rastgele):\n"
             "• Elmas: 3.000, 5.000, 7.000 ya da 10.000\n"

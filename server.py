@@ -4613,15 +4613,50 @@ def noelpk_ac(authorization):
         if ac >= al:
             raise HTTPException(400, "Açılacak Noel Hediye Paketin yok")
         kv_set("noelpk_ac:%d" % u["id"], ac + 1)
-    rew = {"gems": 0, "mats": {}}
-    for k, sub, vals, w in NOELPK:
-        v = R.choices(vals, weights=w)[0]
-        if sub:
-            rew["mats"][sub] = v
-        else:
-            rew[k] = v
+    rew = noelpk_roll()
     grant_add(u["id"], rew)
     return {"rew": rew, "left": al - ac - 1}
+
+
+def noelpk_roll(rew=None, n=1):
+    rew = rew if rew is not None else {}
+    rew.setdefault("mats", {})
+    for _ in range(max(1, n)):
+        for k, sub, vals, w in NOELPK:
+            v = R.choices(vals, weights=w)[0]
+            if sub:
+                rew["mats"][sub] = rew["mats"].get(sub, 0) + v
+            else:
+                rew[k] = rew.get(k, 0) + v
+    return rew
+
+
+def noelpk_onar():
+    """Noel Hediye Paketi artık postada açılır. Önceden ödülü alıp paketi depoda göremeyen oyunculara
+    açılmamış paketleri yeni bir postayla bir kez geri gönderilir; bekleyen paket postalarının metni güncellenir."""
+    try:
+        import guncelleme
+        d = next((x for x in guncelleme.DUYURULAR if x.get("id") == "2026-12-noel-hediye-paketi"), None)
+        if d:
+            q("UPDATE mail SET body = ? WHERE kind = 'guncelleme' AND title = ? AND claimed = 0", (d["body"], d["title"]), commit=True)
+        n = 0
+        for r in q("SELECT k, v FROM kv WHERE k LIKE 'noelpk_al:%'"):
+            uid = int(r["k"].split(":")[1])
+            if kv_get("noelpk_onar:%d" % uid):
+                continue
+            al = int(json.loads(r["v"]) if r["v"] else 0)
+            ac = int(kv_get("noelpk_ac:%d" % uid) or 0)
+            kv_set("noelpk_onar:%d" % uid, 1)
+            if al > ac:
+                kv_set("noelpk_ac:%d" % uid, al)   # depodaki eski paket artık açılamaz; paket postada açılır
+                send_mail(uid, "guncelleme", "🎁 Noel Hediye Paketin",
+                          "Noel Hediye Paketin depoya ulaşmadığı için yeniden gönderildi. Bu postadaki pakete dokununca paket açılır ve içindeki tüm ödüller hemen hesabına eklenir. \"Ödülü Al\" ya da \"Tüm Ödülleri Al\" düğmesi de paketi açar.",
+                          {"mats": {"noelpk": al - ac}})
+                n += 1
+        if n:
+            print("[noel] %d oyuncuya Noel Hediye Paketi postada yeniden gönderildi" % n, flush=True)
+    except Exception as e:  # noqa
+        print("[noel] onarım hatası:", repr(e), flush=True)
 
 
 def mail_claim(c, authorization):
@@ -4639,8 +4674,11 @@ def mail_claim(c, authorization):
     rew = json.loads(r["rew"])
     try:
         npk = int((rew.get("mats") or {}).get("noelpk") or 0)
-        if npk > 0:   # Noel Hediye Paketi: kaç paket alındığı sayılır, açılış sunucuda yapılır
-            kv_set("noelpk_al:%d" % u["id"], int(kv_get("noelpk_al:%d" % u["id"]) or 0) + npk)
+        if npk > 0:   # Noel Hediye Paketi postada açılır: paket yerine içinden çıkan ödüller verilir ve postaya yazılır
+            rew["mats"].pop("noelpk", None)
+            rew = noelpk_roll(rew, npk)
+            rew["npk"] = npk
+            q("UPDATE mail SET rew = ? WHERE id = ?", (json.dumps(rew, ensure_ascii=False), r["id"]), commit=True)
         grant_add(u["id"], rew)
         lst = [x for x in json.loads(kv_get("mclaim:%d" % u["id"]) or "[]") if time.time() - x[1] < 1800][-30:]
         kv_set("mclaim:%d" % u["id"], json.dumps(lst + [[r["id"], time.time()]]))
@@ -7924,6 +7962,7 @@ if __name__ == "__main__":
     pazar_arti_sifirla()
     eski_kanat_kaldir()
     duyuru_postala()
+    noelpk_onar()
     hediye_onar()
     kostum_iade()
     altin_gecis()
