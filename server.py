@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Ejderhan: Üç Krallık — oyun sunucusu (hesap, bulut kayıt, sohbet, sıralama, arena)."""
+import zlib
 import datetime, hashlib, hmac, json, math, os, random, re, secrets, sqlite3, threading, time
 import sim
 
@@ -3964,6 +3965,133 @@ def live_done(c, authorization):
     return {"ok": True}
 
 
+
+# ======================= Noel Kızağı (yılbaşı mini oyunu) =======================
+# Noel Baba'nın kızağıyla engellerden sağa sola kayarak kaçılır. Sınırsız oynanır; oyuncunun en yüksek skoru
+# sıralamaya yazılır. Botlar da akşam boyunca oynar ve ödül alır. Gece yarısı etkinlik kapanır, ilk 100'e ödül postası gider.
+KZ_ID = "kizak2027"
+KZ_START = datetime.datetime(2026, 12, 31, 14, 0, tzinfo=datetime.timezone.utc).timestamp()   # 31 Aralık 17:00 TSİ
+KZ_END = datetime.datetime(2026, 12, 31, 21, 0, tzinfo=datetime.timezone.utc).timestamp()     # 1 Ocak 00:00 TSİ
+KZ_RATE = 70          # sn başına en fazla puan (yol + hediye + yıldız; istemcide en yüksek hızda ~45)
+
+
+def kz_prize(i):
+    """Sıra (0'dan) → ödül. 1.: 1000 elmas + 10 Pet + 10 Binek Yumurtası."""
+    T = [(1, 1000, 10, 10), (2, 700, 7, 7), (3, 500, 5, 5), (10, 300, 3, 3), (25, 200, 2, 2), (50, 150, 1, 1), (100, 100, 1, 0)]
+    for upto, g, pe, mo in T:
+        if i < upto:
+            r = {"gems": g, "eggs": {}}
+            if pe:
+                r["eggs"]["pet"] = pe
+            if mo:
+                r["eggs"]["mount"] = mo
+            return r
+    return None
+
+
+def kz_open(now=None):
+    now = now or time.time()
+    return KZ_START <= now < KZ_END
+
+
+def kz_board():
+    return kv_get("kizak_top:" + KZ_ID) or {}
+
+
+def kz_list(n=100):
+    b = kz_board()
+    return sorted(({"n": k, "s": v} for k, v in b.items()), key=lambda x: (-x["s"], x["n"]))[:n]
+
+
+def kz_info(authorization):
+    u = auth(authorization)
+    L = kz_list(100)
+    rank = next((i + 1 for i, x in enumerate(L) if x["n"] == u["username"]), None)
+    return {"open": kz_open(), "start": KZ_START, "end": KZ_END, "now": time.time(), "best": kz_board().get(u["username"], 0),
+            "rank": rank, "top": L, "count": len(kz_board()), "paid": bool(kv_get("kizak_paid:" + KZ_ID))}
+
+
+def kz_basla(authorization):
+    u = auth(authorization)
+    if not kz_open():
+        raise HTTPException(403, "Noel Kızağı etkinliği sona erdi")
+    sid = secrets.token_hex(6)
+    kv_set("kizak_s:%d" % u["id"], {"sid": sid, "t0": time.time()})
+    return {"sid": sid}
+
+
+def kz_bitir(b, authorization):
+    u = auth(authorization)
+    b = b or {}
+    se = kv_get("kizak_s:%d" % u["id"]) or {}
+    if not se.get("sid") or se["sid"] != str(b.get("sid") or ""):
+        raise HTTPException(409, "Oyun oturumu bulunamadı")
+    kv_set("kizak_s:%d" % u["id"], {})
+    el = time.time() - float(se.get("t0") or 0)
+    score = max(0, min(int(b.get("score") or 0), int(el * KZ_RATE) + 50, 99999))
+    new = False
+    with LOCK:
+        bd = kz_board()
+        if kz_open() and not is_gm(u["username"]) and score > bd.get(u["username"], 0):
+            bd[u["username"]] = score
+            kv_set("kizak_top:" + KZ_ID, bd)
+            new = True
+    L = kz_list(100)
+    rank = next((i + 1 for i, x in enumerate(L) if x["n"] == u["username"]), None)
+    return {"score": score, "best": kz_board().get(u["username"], 0), "new": new, "rank": rank, "top": L[:10]}
+
+
+def kz_bots(now):
+    """Botlar akşam boyunca ara ara oynar: becerisine göre skor yapar, en iyisi sıralamaya yazılır."""
+    if not kz_open(now):
+        return
+    last = kv_get("kizak_bt:" + KZ_ID) or 0
+    if now - last < 60:
+        return
+    kv_set("kizak_bt:" + KZ_ID, now)
+    ids = [int(x) for x in (kv_get("bots") or [])]
+    if not ids:
+        return
+    rows = q("SELECT username FROM users WHERE id IN (%s)" % ",".join("?" * len(ids)), tuple(ids))
+    prog = min(1.0, max(0.0, (now - KZ_START) / (KZ_END - KZ_START)))
+    with LOCK:
+        bd = kz_board()
+        ch = False
+        for r in rows:
+            nm = r["username"]
+            if R.random() > 0.022:          # bot başına dakikada ~%2 → akşam boyunca ~8-9 oyun
+                continue
+            sk = (zlib.crc32(("kz" + nm).encode()) % 1000) / 1000.0
+            sc = int((250 + 3400 * sk ** 1.35) * R.uniform(0.45, 1.12) * (0.9 + 0.2 * prog))
+            if sc > bd.get(nm, 0):
+                bd[nm] = sc
+                ch = True
+        if ch:
+            kv_set("kizak_top:" + KZ_ID, bd)
+
+
+def kz_tick(now):
+    kz_bots(now)
+    if now < KZ_END or now > KZ_END + 7 * 86400 or kv_get("kizak_paid:" + KZ_ID):
+        return
+    kv_set("kizak_paid:" + KZ_ID, 1)
+    bots = set(int(x) for x in (kv_get("bots") or []))
+    i = 0
+    for x in kz_list(100000):
+        r = q("SELECT id FROM users WHERE username = ?", (x["n"],), one=True)
+        if not r or is_gm(x["n"]):
+            continue
+        pr = kz_prize(i)
+        if not pr:
+            break
+        egg = pr.get("eggs") or {}
+        ek = (" + %d Pet Yumurtası" % egg["pet"] if egg.get("pet") else "") + (" + %d Binek Yumurtası" % egg["mount"] if egg.get("mount") else "")
+        send_mail(r["id"], "odul", "🛷 Noel Kızağı · %d. sıra" % (i + 1),
+                  "Noel Kızağı yarışını %d puanla %d. sırada bitirdin. Mutlu yıllar!\nÖdülün: %d elmas%s." % (x["s"], i + 1, pr["gems"], ek), pr)
+        i += 1
+    print("[kizak] ödüller %d oyuncuya gönderildi" % i, flush=True)
+
+
 def store_report(kind, data):
     with LOCK:
         cur = db.execute("INSERT INTO reports (kind, ts, data) VALUES (?, ?, ?)", (kind, time.time(), json.dumps(data, ensure_ascii=False, separators=(",", ":"))))
@@ -6162,6 +6290,7 @@ def scheduler():
             arena_hafta_tick(now)
             yum_tick(now)
             live_tick(now)
+            kz_tick(now)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ? AND end_ts > ?", (now + LIVE_PRE, now)):
                 raid_pre(r)
             for r in q("SELECT * FROM raids WHERE status = 'kayit' AND end_ts <= ?", (now,)):
@@ -7805,6 +7934,9 @@ ROUTES = {
     ("GET", "/api/report"): lambda b, a, qs: report(int((qs.get("id") or ["0"])[0] or 0), a),
     ("GET", "/api/wb"): lambda b, a, qs: wb_info(a),
     ("GET", "/api/live"): lambda b, a, qs: live_get(a),
+    ("GET", "/api/kizak"): lambda b, a, qs: kz_info(a),
+    ("POST", "/api/kizak/basla"): lambda b, a, qs: kz_basla(a),
+    ("POST", "/api/kizak/bitir"): lambda b, a, qs: kz_bitir(b, a),
     ("POST", "/api/noelpk/ac"): lambda b, a, qs: noelpk_ac(a),
     ("POST", "/api/live/done"): lambda b, a, qs: live_done(Obj(b, id=""), a),
     ("POST", "/api/wb/join"): lambda b, a, qs: wb_join(a),

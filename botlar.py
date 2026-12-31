@@ -1625,14 +1625,21 @@ def shop_try(uid, b, now):
     if b.get("gday") != day:
         b["gday"] = day
         b["gems"] = int(b.get("gems", 0)) + random.randint(10, 40)
-    if random.random() > 0.03:
+    eg = b.get("eggs") or {}
+    free = "pet" if int(eg.get("pet", 0)) > 0 else "mt" if int(eg.get("mount", 0)) > 0 else None
+    if random.random() > (0.3 if free else 0.03):
         return
     g = int(b.get("gems", 0))
     pets = b.setdefault("pets", [b.get("pet") or "kirkurt"])
-    kind = "pet" if (g < EGG_COST["mt"] or random.random() < 0.5) else "mt"
-    if g < EGG_COST[kind]:
-        return
-    b["gems"] = g - EGG_COST[kind]
+    if free:   # ödül olarak gelen ücretsiz yumurtalar önce açılır
+        kind = free
+        eg["pet" if kind == "pet" else "mount"] = int(eg["pet" if kind == "pet" else "mount"]) - 1
+        b["eggs"] = eg
+    else:
+        kind = "pet" if (g < EGG_COST["mt"] or random.random() < 0.5) else "mt"
+        if g < EGG_COST[kind]:
+            return
+        b["gems"] = g - EGG_COST[kind]
     b["dirty"] = True
     if kind == "pet":
         got, r = egg_pick(RAR_PET)
@@ -2386,6 +2393,10 @@ def mail_claim(uid, b, now):
                 rew = {}
             st["gold"] = int(st.get("gold", 0)) + int(rew.get("gold", 0) or 0)
             b["gems"] = int(b.get("gems", 0)) + int(rew.get("gems", 0) or 0)
+            for k, n in (rew.get("eggs") or {}).items():   # ücretsiz Pet / Binek Yumurtası
+                if k in ("pet", "mount"):
+                    b.setdefault("eggs", {})[k] = int(b.get("eggs", {}).get(k, 0)) + int(n or 0)
+                    b["dirty"] = True
             for k, n in (rew.get("mats") or {}).items():
                 if k == "sp":   # savaş puanı botun rütbe sayacına
                     b["sp"] = int(b.get("sp", 0)) + int(n)
