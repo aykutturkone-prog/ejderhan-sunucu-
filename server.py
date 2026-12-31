@@ -1053,7 +1053,8 @@ def skin_ok(sk: str, username: str) -> str:
     return sk
 
 
-MOUNT_IDS = ("ilahiejder", "karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg",
+ILAHI_MT_AD = {"ilahiejder": "İlahi Göksel Ejder", "ilahibalina": "İlahi Göksel Balina", "ilahipegasus": "İlahi Yıldız Pegasusu", "ilahifeniks": "İlahi Alev Feniksi"}
+MOUNT_IDS = ("ilahiejder", "ilahibalina", "ilahipegasus", "ilahifeniks", "karaaslan", "akgeyik", "mamut", "karaat", "kerberos", "ayazkurdu", "alevat", "gergedan", "magaraayisi", "golgepars", "gokkoc", "tulpar", "devakrep", "kaplumbaga", "karaejder", "hayaletat", "kilicdis", "altindeve", "semender", "simurg",
              "gecekaplan", "altinayi", "bozgrifon", "doruat", "buzkaplan", "esek", "bozgergedan")
 
 
@@ -1953,7 +1954,7 @@ EGG_POOL = {
     "pet": [["penguen", "kirkurt", "yaban", "deve"], ["maymun", "koc", "vasak"], ["panda", "leopar", "kizilpanda"], ["kartal", "baykus", "tosbaga"],
             ["bozayi", "ateskurt", "gecepars"], ["grifon", "tuncejder", "buzejder", "ateskusu"]],
     "mount": [["altindeve", "esek", "bozgergedan"], ["ayazkurdu", "magaraayisi", "gokkoc", "devakrep", "doruat"], ["golgepars", "kaplumbaga", "semender", "bozgrifon"],
-              ["gergedan", "tulpar", "hayaletat", "kilicdis", "buzkaplan"], ["karaaslan", "karaat", "kerberos", "alevat", "simurg", "altinayi"], ["akgeyik", "mamut", "karaejder", "gecekaplan"], ["ilahiejder"]],
+              ["gergedan", "tulpar", "hayaletat", "kilicdis", "buzkaplan"], ["karaaslan", "karaat", "kerberos", "alevat", "simurg", "altinayi"], ["akgeyik", "mamut", "karaejder", "gecekaplan"], ["ilahiejder", "ilahibalina", "ilahipegasus", "ilahifeniks"]],
 }
 
 
@@ -1990,10 +1991,10 @@ def yumurta_ac(b, authorization):
             r = 0
         pool = [p for p in EGG_POOL[t][r] if p not in owned]
         out = {"t": t, "r": r}
-        if t == "mount" and r == 6 and pool:
-            sys_chat("dunya", f"✨ {u['username']} Binek Yumurtası'ndan İLAHİ binek çıkardı: İlahi Göksel Ejder!")
         if pool:
             pid = R.choice(pool)
+            if t == "mount" and r == 6:
+                sys_chat("dunya", f"✨ {u['username']} Binek Yumurtası'ndan İLAHİ binek çıkardı: {ILAHI_MT_AD.get(pid, pid)}!")
             owned.append(pid)
             key = "pet" if t == "pet" else "mount"
             if not pets.get(key):
