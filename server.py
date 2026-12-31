@@ -2896,6 +2896,11 @@ YR_OBJ = {
 }
 
 
+# Erken açılış: bu zamandan itibaren bir sonraki cumartesiye kadar Yeraltı Tüneli ve Yarık açık sayılır,
+# erken açılış o hafta sonunun etkinliğine bağlanır (ilerleme cumartesi sıfırlanmaz, Pazartesi 23:59'da biter).
+TN_ERKEN = datetime.datetime(2026, 12, 31, 11, 0, tzinfo=datetime.timezone.utc).timestamp()   # 31 Aralık 14:00 TSİ
+
+
 def yr_win(now=None):
     """(açık mı, hafta kimliği, kapanış zamanı, sonraki açılış zamanı). Hafta kimliği: o haftanın cumartesi gün numarası."""
     now = now or time.time()
@@ -2905,6 +2910,8 @@ def yr_win(now=None):
     start = sat * 86400 - IST_OFS
     is_open = since < YR_DAYS
     nxt = start + (0 if is_open else 7 * 86400)
+    if not is_open and TN_ERKEN <= now < nxt and nxt - TN_ERKEN < 7 * 86400:     # erken açılış: gelecek haftanın yarığı şimdiden açık
+        return True, sat + 7, nxt + YR_DAYS * 86400, nxt
     return is_open, sat, start + YR_DAYS * 86400, nxt
 
 
@@ -7344,6 +7351,11 @@ def tn_jeton(n):
     return 2 + round(max(1, int(n)) * 0.55)
 
 
+def tn_ptoz(n):
+    """Her kat kazanımında jeton gibi az miktar Peri Tozu (1. kat 2, 50. kat 10, 100. kat 18)."""
+    return 2 + max(1, int(n)) // 6
+
+
 def tn_power(n):
     n = max(1, min(TN_MAX, int(n)))
     base = TN_P0 * TN_G1 ** (n - 1) if n <= 50 else TN_MID * TN_G2 ** (n - 50)
@@ -7391,6 +7403,9 @@ def tn_event(now=None):
     wd = datetime.datetime.fromtimestamp(day0, datetime.timezone.utc).weekday()          # Pzt=0 … Cmt=5
     start = day0 - ((wd - 5) % 7) * 86400                             # en son cumartesi 00:00 (TSİ)
     is_open = t < start + 3 * 86400
+    if not is_open and TN_ERKEN <= now < start + 7 * 86400 - 3 * 3600 and start + 7 * 86400 - 3 * 3600 - TN_ERKEN < 7 * 86400:   # erken açılış: gelecek hafta sonunun etkinliği
+        start += 7 * 86400
+        is_open = True
     eid = datetime.datetime.fromtimestamp(start, datetime.timezone.utc).strftime("%Y-%m-%d")
     return is_open, eid, start + 3 * 86400 - 3 * 3600, start + 7 * 86400 - 3 * 3600
 
@@ -7631,6 +7646,7 @@ def tunel_savas(b, authorization):
             jt = tn_jeton(n)
             st["j"] = int(st["j"]) + jt
             rew = tn_farm_rew(L, n, 1, R)
+            rew.setdefault("mats", {})["ptoz"] = rew.get("mats", {}).get("ptoz", 0) + tn_ptoz(n)
             grant_add(u["id"], rew)
             rew = dict(rew, tj=jt)
         elif win and not again and int(st["m"]) == n - 1:
@@ -7650,6 +7666,7 @@ def tunel_savas(b, authorization):
                 for k, v in fr["mats"].items():
                     mm[k] = mm.get(k, 0) + v
                 rew["mats"] = mm
+            rew.setdefault("mats", {})["ptoz"] = rew.get("mats", {}).get("ptoz", 0) + tn_ptoz(n)
             grant_add(u["id"], rew)
             rew = dict(rew, tj=jt)
         kv_set("tunel:%d" % u["id"], st)
