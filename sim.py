@@ -1235,7 +1235,7 @@ def pet_act(rng, A, B, t):
             B["cur"] = max(0, B["cur"] - round(hitf(A["atk"] * v["bite"] * pp, B["def"] if sk == "bleed" else 0)))
             B["pdot"] = {"k": v["dot"] * pp, "left": v["turns"]}
         elif sk == "shield":
-            A["sh"], A["shT"] = round(A["hp"] * v["pct"] * ps), v["turns"]
+            A["sh"], A["shT"] = max(A.get("sh", 0) or 0, round(A["hp"] * v["pct"] * ps)), max(A.get("shT", 0) or 0, v["turns"])   # var olan büyük kalkanı ezmez
         else:
             A["cur"] = min(A["hp"], A["cur"] + round(A["hp"] * v["pct"] * ps))
     else:
@@ -1779,7 +1779,7 @@ def player_from_meta(m):
           
            "cd": int(m.get("cd", 60) or 60), "ls": int(m.get("ls", 0) or 0), "tt": m.get("tt", ""), "kn": m.get("kn", ""), "wp": int(m.get("wp", 0) or 0), "au": int(m.get("au", 0) or 0), "pt": m.get("pt", ""),
            "sp": m.get("sp", "") if m.get("sp", "") in SET_PAS else "",
-           "pb": m.get("pb") if isinstance(m.get("pb"), list) else None, "petP": min(60.0, float(m.get("pp", 0) or 0)), "petS": min(60.0, float(m.get("ps", 0) or 0))}
+           "pb": m.get("pb") if isinstance(m.get("pb"), list) else None, "pr": m.get("pr") if isinstance(m.get("pr"), list) else None, "petP": min(60.0, float(m.get("pp", 0) or 0)), "petS": min(60.0, float(m.get("ps", 0) or 0))}
     rs = m.get("rs") if isinstance(m.get("rs"), list) else []
     out["rs"] = {k: max(0, min(500, int(rs[i] or 0))) if i < len(rs) and isinstance(rs[i], (int, float)) else 0 for i, k in enumerate(RS_KEYS)}
     if m.get("sk3"):

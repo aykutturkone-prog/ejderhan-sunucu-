@@ -2332,7 +2332,7 @@ def orman_saldir(b, authorization):
     sys_chat("dunya", pk_txt, red=True)   # PK öldürmeleri genel sohbette ve savaş sekmesinde kırmızı görünür
     sys_chat("savas", pk_txt, red=True)
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
-    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
+    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "hpf": [res["pa"], res["pb"]], "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
 
@@ -2355,7 +2355,7 @@ def dostluk(b, authorization):
     ma["n"], mb["n"] = u["username"], t["username"]
     res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(u["id"], t["id"], time.time()))
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "cr", "kn", "pt", "pb", "pr", "mh", "pp", "ps")}
-    return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb),
+    return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb), "hpf": [res["pa"], res["pb"]],
             "me": {"n": u["username"]}, "foe": {"n": t["username"]}}
 
 
@@ -2769,14 +2769,14 @@ def arena_fight(aid, bid, now, onur=True):
     da, db_ = (AP_ATK_W, AP_DEF_L) if win else (AP_ATK_L, AP_DEF_W)
     with LOCK:
         pa, pb = ap_add(aid, w, da), ap_add(bid, w, db_)
-        rid = store_report("arena", {"an": ra["username"], "bn": rb["username"], "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "win": win})
+        rid = store_report("arena", {"an": ra["username"], "bn": rb["username"], "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "win": win, "hpf": [res["pa"], res["pb"]]})
         for uid, kind, other, om, won, d in ((aid, "atk", rb["username"], mb, win, da), (bid, "def", ra["username"], ma, not win, db_)):
             lst = (kv_get("arap:%d" % uid) or [])[-39:]
             lst.append({"t": now, "k": kind, "n": other, "c": om.get("c"), "l": om.get("l", 1), "w": 1 if won else 0, "d": d, "id": rid})
             kv_set("arap:%d" % uid, lst)
     AH_CACHE["t"] = 0
     onur_ = random.randint(24, 38) if win and onur else 0
-    return {"win": win, "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "an": ra["username"], "bn": rb["username"],
+    return {"win": win, "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "an": ra["username"], "bn": rb["username"], "hpf": [res["pa"], res["pb"]],
             "d": da, "p": pa, "fd": db_, "fp": pb, "onur": onur_, "rid": rid}
 
 
