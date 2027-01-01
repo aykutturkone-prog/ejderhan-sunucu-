@@ -1615,9 +1615,9 @@ def online_list():
     return out
 
 
-# ---- kasaba (çevrim içi oyuncu odaları, en fazla 15 kişi) ----
+# ---- kasaba (çevrim içi oyuncu odaları, en fazla 10 kişi) ----
 # Oyuncu girişte ilk boş yeri olan kasabaya yerleşir (1. kasaba dolunca 2.'ye…); başka kasabaya geçemez, yalnızca göz atabilir (?view=N).
-TOWN_MAX = 40
+TOWN_MAX = 10   # bir kasabada en fazla 10 kişi; dolunca sıradaki kasaba açılır
 TOWN_CH = {}    # kullanıcı id -> kanal numarası (yapışkan)
 TOWN_BZ = {}    # kullanıcı id -> (durum, zaman): 1 savaşta, 2 meşgul
 
