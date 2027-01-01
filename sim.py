@@ -1254,13 +1254,18 @@ PERI = {
 }
 
 
+# Peri katkısı ölçeği: en üst seviyedeki mitik peri, sahibine aynı güçteki rakibe karşı yaklaşık %15 güç katar
+# (simülasyonla ayarlandı: mitik 50. seviye peri ≈ +%15 saldırı gücüyle aynı kazanma oranı). İstemcideki periVal ile aynı olmalı.
+PERI_KD, PERI_KH, PERI_KS = 0.1, 0.06, 0.1   # hasar ve DoT · iyileştirme ve kalkan · sersemletme tabanı
+
+
 def peri_of(pr):
     if not isinstance(pr, list) or len(pr) < 2 or pr[0] not in PERI:
         return None
     p, L = PERI[pr[0]], max(1, min(50, int(pr[1] or 1)))
-    fm, fh = 1 + (L - 1) * 0.015, 1 + (L - 1) * 0.01
+    fm, fh = (1 + (L - 1) * 0.015) * PERI_KD, (1 + (L - 1) * 0.01) * PERI_KH
     return {"k": p["k"], "m": p.get("m", 0) * fm, "x": p.get("x", 1), "h": p.get("h", 0) * fh, "s": p.get("s", 0) * fh,
-            "st": min(75, p["st"] + (L - 1) * 0.4) if p.get("st") else 0, "dot": (p["dot"][0], p["dot"][1] * fm, p["dot"][2]) if p.get("dot") else None, "el": p.get("el", "")}
+            "st": min(75, p["st"] * PERI_KS + (L - 1) * 0.4) if p.get("st") else 0, "dot": (p["dot"][0], p["dot"][1] * fm, p["dot"][2]) if p.get("dot") else None, "el": p.get("el", "")}
 
 
 def peri_act(rng, A, B, t):
