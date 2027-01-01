@@ -61,6 +61,46 @@ KAYIT_HEDIYESI = {
 
 DUYURULAR = [
     {
+        "id": "2027-01-kamp-guncellemesi",
+        "bots": True,
+        "title": "⛺ Yeni Güncelleme: Kamp Sistemi",
+        "body": (
+            "Yeni yılın ilk güncellemesi geldi! Artık oyunda değilken bile kahramanın çalışıyor.\n"
+            "\n"
+            "Güncelleme hediyen ekte: 5 Binek Yumurtası, 5 Pet Yumurtası ve 1.000 elmas. "
+            "Bu postadaki \"Ödülü Al\" ya da posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle alabilirsin.\n"
+            "\n"
+            "YENİLİK · KAMP (AFK FARM)\n"
+            "• Kahramanın kampta o haritanın yaratıklarıyla durmadan savaşır; sen oyunda olmasan da EXP, altın ve malzeme biriktirir.\n"
+            "• Kampa Macera ekranının en üstündeki Kamp kartından ya da sağ üstteki çadır düğmesinden girebilirsin.\n"
+            "• Her haritanın kendi saatlik EXP ve altın oranı var; harita ne kadar yüksekse kazanç o kadar büyük.\n"
+            "• Kamp kendiliğinden, macerada tamamen temizlediğin en yüksek haritaya kurulur. Yeni bir haritayı tamamen temizlediğinde kamp oraya geçer.\n"
+            "• İstersen \"Harita seç\" ile temizlediğin haritalardan birini kendin seçebilirsin; o zaman macerada nereye gidersen git kamp seçtiğin haritada kalır. "
+            "\"Otomatik\" seçeneği ile eski haline dönersin.\n"
+            "• Kamp ekranının altında kampta geçen süreyi ve biriken ganimeti görürsün. Ganimet en fazla 12 saat birikir; dolmadan \"Topla\" düğmesiyle almayı unutma.\n"
+            "\n"
+            "YENİLİK · KAMP MALZEMELERİ VE ESERLER\n"
+            "• 40. seviyeden sonraki haritaların kamplarında yeni ruh malzemeleri toplanır: Yakıcı Çöl'de Kum Ruhu, Kara Bataklık'ta Bataklık Ruhu, "
+            "Erlik Diyarı'nda Lav Ruhu, Gök Adaları'nda Gök Ruhu. Bu malzemeler yalnızca kamptan gelir.\n"
+            "• Eser dövmek için artık seviyene göre bu malzemeler de gerekir:\n"
+            "   40–49. seviye: Kum Ruhu · en yüksek kalite Nadir\n"
+            "   50–59. seviye: Kum Ruhu + Bataklık Ruhu · en yüksek kalite Epik\n"
+            "   60–69. seviye: + Lav Ruhu · en yüksek kalite Efsanevi\n"
+            "   70. seviye ve üstü: + Gök Ruhu · en yüksek kalite Mitik\n"
+            "• Her dövüşte her malzemeden 15 adet harcanır. Gereken malzemeleri Eserler ekranındaki Kadim Örs'te görebilirsin.\n"
+            "\n"
+            "DİĞER YENİLİKLER\n"
+            "• Karakter yuvaları: Bir hesapta artık 4 karakter olabilir. Ayarlar › Karakterlerim ekranından karakter değiştirebilir ya da yeni karakter açabilirsin. "
+            "Aynı hesaptaki karakterler birbiriyle ticaret yapamaz ve birbirinin pazar ilanını alamaz.\n"
+            "• Bilgisayarda oyun artık tam ekran açılıyor; kasaba ekranın tamamına yayılıyor.\n"
+            "• Kasabaya sallanan çimler, çiçekler, bayraklar ve yeni süsler geldi; çatılar yenilendi, kış sona erdi.\n"
+            "• Hesap güvenliği güçlendirildi: Ayarlar'dan şifreni değiştirebilirsin. Yöneticiler asla şifreni istemez, şifreni kimseyle paylaşma.\n"
+            "\n"
+            "İyi oyunlar!"
+        ),
+        "rew": {"gems": 1000, "eggs": {"mount": 5, "pet": 5}},
+    },
+    {
         "id": "2026-12-noel-hediye-paketi",
         "bots": False,
         "title": "🎁 Noel Hediyen Geldi!",
