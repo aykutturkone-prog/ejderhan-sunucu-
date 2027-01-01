@@ -1072,6 +1072,89 @@ def set_nick(c, authorization):
     return {"username": n}
 
 
+ISIM_FIYAT = 1000   # İsim Değiştirme Parşömeni (Mağaza, elmas)
+
+
+def nick_check(n, uid):
+    """Kahraman adı kuralları (karakter yaratma ve isim değiştirme ortak)."""
+    if not NICK_RE.match(n):
+        raise HTTPException(400, "Kahraman adı 3–16 karakter olmalı ve yalnızca harf ile rakam içermeli")
+    if n.lower().startswith(NICK_BAN) or n.isdigit() or n.casefold() in {x.casefold() for x in GM_OWNER_LOGINS + GM_OWNER_LEGACY} \
+            or n.casefold() in {x.casefold() for x in gm_names()}:
+        raise HTTPException(400, "Bu kahraman adı kullanılamaz")
+    if q("SELECT 1 FROM users WHERE username = ? AND id != ?", (n, uid), one=True) or \
+       any(x["username"].casefold() == n.casefold() for x in q("SELECT username FROM users WHERE id != ? AND length(username) = ?", (uid, len(n)))):
+        raise HTTPException(409, "Bu kahraman adı alınmış")
+
+
+def _save_st(uid, st, cur):
+    rev = int(cur["rev"]) + 1
+    q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), uid), commit=True)
+    return rev
+
+
+def isim_al(b, authorization):
+    """İsim Değiştirme Parşömeni satın alma: elmas sunucudaki kayıttan düşülür, parşömen depoya yazılır."""
+    u = auth(authorization)
+    with LOCK:
+        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+        if not cur:
+            raise HTTPException(404, "Kayıt bulunamadı")
+        st = json.loads(cur["state"])
+        gems = int(st.get("gems") or 0)
+        if gems < ISIM_FIYAT:
+            raise HTTPException(409, "Yetersiz elmas")
+        st["gems"] = gems - ISIM_FIYAT
+        mats = st.setdefault("mats", {})
+        mats["isimpk"] = int(mats.get("isimpk") or 0) + 1
+        rev = _save_st(u["id"], st, cur)
+    return {"ok": True, "state": st, "rev": rev}
+
+
+def isim_degistir(b, authorization):
+    """İsim Değiştirme Parşömeni kullanımı: kahraman adı değişir (giriş adı değişmez), parşömen düşülür.
+    Oyuncunun adını tutan pazar ilanları, siparişler, hükümdarlık ve han kayıtları da yeni ada geçer."""
+    u = auth(authorization)
+    n = re.sub(r"\s+", "", str((b or {}).get("nick") or ""))
+    if n == u["username"]:
+        raise HTTPException(400, "Yeni ad mevcut adınla aynı")
+    with LOCK:
+        nick_check(n, u["id"])
+        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
+        if not cur:
+            raise HTTPException(404, "Kayıt bulunamadı")
+        st = json.loads(cur["state"])
+        mats = st.setdefault("mats", {})
+        if int(mats.get("isimpk") or 0) < 1:
+            raise HTTPException(409, "İsim Değiştirme Parşömenin yok")
+        old = u["username"]
+        mats["isimpk"] = int(mats["isimpk"]) - 1
+        if "name" in st:
+            st["name"] = n
+        q("UPDATE users SET username = ? WHERE id = ?", (n, u["id"]), commit=True)
+        rev = _save_st(u["id"], st, cur)
+        for sql in ("UPDATE market SET seller = ? WHERE seller_id = ?", "UPDATE orders SET buyer = ? WHERE buyer_id = ?",
+                    "UPDATE order_offers SET seller = ? WHERE seller_id = ?", "UPDATE kervan SET name = ? WHERE uid = ?"):
+            try:
+                q(sql, (n, u["id"]), commit=True)
+            except Exception:
+                pass
+        r = kv_get("ruler")
+        if isinstance(r, dict) and r.get("uid") == u["id"]:
+            r["n"] = n
+            kv_set("ruler", r)
+        for kd in sorted(KINGDOMS):
+            h = kv_get("han:" + kd)
+            if isinstance(h, dict) and h.get("uid") == u["id"]:
+                h["n"] = n
+                kv_set("han:" + kd, h)
+        try:
+            gm_log(u, "isim", "%s -> %s" % (old, n))
+        except Exception:
+            pass
+    return {"ok": True, "state": st, "rev": rev, "username": n, "old": old}
+
+
 def sifre_degistir(c, authorization):
     """Şifre değiştirme: eski şifre doğrulanır, tüm diğer oturumlar kapanır, bu cihaz için yeni oturum verilir."""
     u = auth(authorization)
@@ -8445,6 +8528,8 @@ ROUTES = {
     ("POST", "/api/google/kaldir"): lambda b, a, qs: google_kaldir(a),
     ("GET", "/api/google/durum"): lambda b, a, qs: google_durum(a),
     ("POST", "/api/nick"): lambda b, a, qs: set_nick(Obj(b, nick=""), a),
+    ("POST", "/api/isim/al"): lambda b, a, qs: isim_al(b or {}, a),
+    ("POST", "/api/isim/degistir"): lambda b, a, qs: isim_degistir(b or {}, a),
     ("POST", "/api/logout"): lambda b, a, qs: logout(a),
     ("GET", "/api/me"): lambda b, a, qs: me(a),
     ("PUT", "/api/save"): lambda b, a, qs: save(Obj(b, state={}, meta={}, rev=0), a),
@@ -8573,7 +8658,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/google/basla": (20, 60), "/api/google/sonuc": (90, 60), "/api/google/kayit": (8, 600), "/api/google/bagla": (10, 60), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/isim/al": (10, 60), "/api/isim/degistir": (6, 60), "/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/google/basla": (20, 60), "/api/google/sonuc": (90, 60), "/api/google/kayit": (8, 600), "/api/google/bagla": (10, 60), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
