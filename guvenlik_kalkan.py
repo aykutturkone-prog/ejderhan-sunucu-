@@ -28,7 +28,7 @@ _ALLOWED_ORIGIN_RES = [
     re.compile(r"^https://aykutturkone-prog\.github\.io$", re.I),
     re.compile(r"^https://([a-z0-9-]+\.)?itch\.(io|zone)$", re.I),
     re.compile(r"^https://([a-z0-9-]+\.)?hwcdn\.net$", re.I),
-    re.compile(r"^(https?|capacitor)://(localhost|127\.0\.0\.1)(:\d+)?$", re.I),
+    re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$", re.I),
 ]
 
 # Bilinen harici otomasyon / betik / headless bot User-Agent imzaları
@@ -168,7 +168,7 @@ def firewall_check(handler, method: str, path: str, ip: str):
         return (403, "Harici program ve otomasyon bağlantıları güvenlik duvarı tarafından engellendi.")
 
     # 2. İstemci otomasyon / webdriver tespiti başlığı
-    if (handler.headers.get("X-Ej-Bot") or "").strip() == "1" or (handler.headers.get("X-Otm") or "").strip() == "1":
+    if (handler.headers.get("X-Ej-Bot") or "").strip() == "1":
         record_strike(ip, "webdriver", 5)
         return (403, "Otomasyon tarayıcısı veya ek hile programı tespit edildi.")
 
@@ -178,14 +178,11 @@ def firewall_check(handler, method: str, path: str, ip: str):
         record_strike(ip, "bad_origin", 4)
         return (403, "Yetkisiz harici kaynak bağlantısı engellendi.")
 
-    # 4. Durum değiştiren (POST/PUT/DELETE) isteklerde resmi oyun istemci veya cihaz kimliği zorunluluğu
+    # 4. Durum değiştiren (POST/PUT/DELETE) isteklerde resmi oyun istemci başlığı zorunluluğu
     if method in ("POST", "PUT", "DELETE") and path.startswith("/api/"):
         client_tag = (handler.headers.get("X-Ej-Client") or "").strip()
-        dev_tag = (handler.headers.get("X-Cihaz") or "").strip()
-        otm_tag = (handler.headers.get("X-Otm") or "").strip()
-        valid_dev = bool(re.match(r"^[A-Za-z0-9_-]{12,64}$", dev_tag))
-        official_web = bool(origin and is_origin_allowed(origin) and otm_tag == "0")
-        if client_tag != "web-v2" and not valid_dev and not official_web:
+        # Eski istemciler için geçici geçiş yerine güvenlik duvarı resmi istemci başlığını bekler
+        if client_tag != "web-v2":
             record_strike(ip, "missing_client_hdr", 2)
             return (403, "Güncel olmayan veya harici istemci engellendi. Oyunu yenileyip tekrar dene.")
 

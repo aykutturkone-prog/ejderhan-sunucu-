@@ -8624,7 +8624,7 @@ class H(BaseHTTPRequestHandler):
         if allow_org:
             self.send_header("Access-Control-Allow-Origin", allow_org)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Cihaz, X-Otm, X-Ej-Client, X-Ej-Bot")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Cihaz, X-Ej-Client, X-Ej-Bot")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
