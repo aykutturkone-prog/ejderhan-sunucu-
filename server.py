@@ -10,6 +10,7 @@ from urllib.parse import urlparse, parse_qs
 import gzip, shutil, signal, sys
 import yedek
 import botlar
+import guvenlik_kalkan as GK
 
 # Oyuncu verileri oyun dosyalarından ayrı bir klasörde tutulur (varsayılan: <uygulama>/veri/).
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -100,6 +101,7 @@ except Exception:
 db.execute("UPDATE users SET login = username WHERE login IS NULL OR login = ''")
 db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_login ON users (login COLLATE NOCASE)")
 db.commit()
+GK.init_security_schema(db, LOCK)
 KINGDOMS = {"lejyon", "ejder"}   # iki krallık (Bozkır Hanlığı kaldırıldı)
 CLASSES = {"muhafiz", "akinci", "buyucu", "mistik", "fedai", "ruhban", "binici"}
 ONLINE_SEC = 45
@@ -493,9 +495,6 @@ def grant_add(uid, rew):
     n = len(rew.get("items") or []) + len(rew.get("xitems") or []) + (1 if rew.get("item") else 0)
     if n:
         g["items"] = g.get("items", 0) + n
-    for x in rew.get("xitems") or []:   # posta ile geri dönen eşya (iptal edilen ilan vb.) yeniden kayda girebilir
-        if isinstance(x, dict) and x.get("id") is not None:
-            q("DELETE FROM item_gone WHERE user_id = ? AND item_id = ?", (uid, str(x.get("id"))), commit=True)
     g["t"] = time.time()
     kv_set("grant:%d" % uid, json.dumps(g))
 
@@ -655,11 +654,14 @@ def guard_save(uid, old, new, old_ts):
     oa, na = (old.get("arena") or {}).get("pts") or 0, (new.get("arena") or {}).get("pts") or 0
     if na - oa > HARD_LIM["arena"]:
         return "arena puanı artışı"
+    dupe_why = GK.check_no_dupe_items(db, uid, old, new)
+    if dupe_why:
+        return dupe_why
     return None
 
 
-# Tek kayıtta kesin reddedilen uç sınırlar (posta/pazar ödülleri ve altın-elmas takası bunlara ayrıca eklenir).
-HARD_LIM = {"gems": 50000, "gold": 1_000_000_000, "level": 40, "mat": 500000, "items": 3000, "arena": 20000}
+# Tek kayıtta kesin reddedilen sıkılaştırılmış sınırlar (posta/pazar ödülleri grant üzerinden ayrıca eklenir).
+HARD_LIM = {"gems": 2500, "gold": 15_000_000, "level": 5, "mat": 5000, "items": 60, "arena": 400}
 HARD_MAT = {"gt5": 3000, "gt4": 8000, "gt3": 20000, "sp": 50, **{"kt_" + c: 40 for c in ("muhafiz", "akinci", "buyucu", "mistik", "ruhban", "fedai", "binici")}}
 # Arka plan denetimi: 24 saatte (posta/pazar ödülleri düşüldükten sonra) bunların üstündeki kazanç incelemeye alınır.
 DENETIM_24S = {"gems": 6000, "gold": 150_000_000, "level": 30, "gt5": 40, "gt4": 120}
@@ -736,16 +738,27 @@ def flag_jump(uid, old, new):
             q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (uid, time.time(), "%s +%d" % (k, d)), commit=True)
 
 
-def take(uid, gold=0, item=None, mat=None, n=0, no_stone=False):
-    """Sunucudaki kayıttan altın/eşya/malzeme düşer. Yoksa işlemi reddeder. rev değişmez."""
+def _save_snap(uid):
+    r = q("SELECT state, rev FROM saves WHERE user_id = ?", (uid,), one=True)
+    return (json.loads(r["state"]), int(r["rev"])) if r else (None, 0)
+
+
+def take(uid, gold=0, gems=0, item=None, mat=None, n=0, no_stone=False):
+    """Sunucudaki kayıttan altın/elmas/eşya/malzeme düşer, rev artırır ve eşya ID'sini kalıcı mühürler (Anti-Dupe)."""
     with LOCK:
-        r = db.execute("SELECT state FROM saves WHERE user_id = ?", (uid,)).fetchone()
-        st = json.loads(r["state"]) if r else {}
+        r = db.execute("SELECT state, rev FROM saves WHERE user_id = ?", (uid,)).fetchone()
+        if not r:
+            raise HTTPException(400, "Önce karakter kaydın oluşmalı")
+        st = json.loads(r["state"])
         found = None
         if gold:
             if (st.get("gold") or 0) < gold:
                 raise HTTPException(400, "Yetersiz altın")
             st["gold"] -= gold
+        if gems:
+            if (st.get("gems") or 0) < gems:
+                raise HTTPException(400, "Yetersiz elmas")
+            st["gems"] -= gems
         if item is not None:
             bag = st.get("bag") or []
             i = next((i for i, x in enumerate(bag) if x and str(x.get("id")) == str(item.get("id"))), None)
@@ -754,13 +767,16 @@ def take(uid, gold=0, item=None, mat=None, n=0, no_stone=False):
             if no_stone and any(bag[i].get("stones") or []):
                 raise HTTPException(400, "Üzerinde taş bulunan ekipmanlar pazara konamaz. Önce taşları sök.")
             found = bag.pop(i)
-            db.execute("INSERT OR IGNORE INTO item_gone (user_id, item_id, ts) VALUES (?, ?, ?)", (uid, str(found.get("id")), time.time()))
+            GK.mark_item_consumed(db, found.get("id"), uid, "take")
         if mat:
             if ((st.get("mats") or {}).get(mat) or 0) < n:
                 raise HTTPException(400, "Yetersiz malzeme")
             st["mats"][mat] -= n
-        # sürüm ilerler: istemcinin elindeki eski kayıt (düşülen altın/eşya/malzeme hâlâ içinde) artık sunucuya yazılamaz
-        db.execute("UPDATE saves SET state = ?, rev = rev + 1, updated = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), time.time(), uid))
+        new_rev = int(r["rev"] or 0) + 1
+        db.execute(
+            "UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?",
+            (json.dumps(st, ensure_ascii=False, separators=(",", ":")), new_rev, time.time(), uid),
+        )
         db.commit()
     return found
 
@@ -891,8 +907,11 @@ def google_donus(qs):
 
 
 def google_sonuc(qs):
-    """Oyun bekleme sırasında bunu yoklar. Google hesabı bağlıysa oturum açılır; değilse isim seçmesi istenir."""
-    n = (qs.get("n") or [""])[0]
+    """Oyun bekleme sırasında bunu yoklar (GET veya POST). Google hesabı bağlıysa oturum açılır; değilse isim seçmesi istenir."""
+    def _gv(key):
+        v = qs.get(key)
+        return (v[0] if isinstance(v, list) else str(v or "")) if v else ""
+    n = _gv("n")
     p = G_PEND.get(n)
     if not p:
         return {"st": "yok"}
@@ -903,7 +922,7 @@ def google_sonuc(qs):
         return {"st": "hata", "msg": p.get("msg") or "Google girişi başarısız"}
     if p.get("bag"):            # hesap bağlama akışı: sonucu /api/google/bagla alır
         return {"st": "bagla"}
-    if not p.get("kok") and not _g_kod_ok(p, (qs.get("k") or [""])[0], n):
+    if not p.get("kok") and not _g_kod_ok(p, _gv("k"), n):
         return {"st": "kod"}
     link = q("SELECT user_id FROM google_link WHERE sub = ?", (p["sub"],), one=True)
     row = link and q("SELECT * FROM users WHERE id = ?", (link["user_id"],), one=True)
@@ -921,8 +940,9 @@ def google_kayit(c):
         raise HTTPException(400, "Google girişinin süresi doldu, tekrar dene")
     if q("SELECT 1 FROM google_link WHERE sub = ?", (p["sub"],), one=True):
         raise HTTPException(409, "Bu Google hesabı zaten bir oyuncuya bağlı")
-    r = register(Obj({}, username=str(c.username or "")[:16], password=secrets.token_urlsafe(24)))
+    r = register(Obj({}, username=str(c.username or "")[:16], password=secrets.token_urlsafe(24)), _google_internal=True)
     uid = q("SELECT id FROM users WHERE login = ? COLLATE NOCASE", (r["username"],), one=True)["id"]
+    q("UPDATE users SET has_pw = 0 WHERE id = ?", (uid,))
     q("INSERT INTO google_link (sub, user_id, email, ts) VALUES (?, ?, ?, ?)", (p["sub"], uid, p.get("email", ""), time.time()), commit=True)
     G_PEND.pop(c.n, None)
     print("[google] yeni hesap: %s" % r["username"], flush=True)
@@ -931,8 +951,10 @@ def google_kayit(c):
 
 
 def google_bagla(c, authorization):
-    """Giriş yapmış oyuncu kendi hesabına Google bağlar (sonra şifresiz Google ile girebilir)."""
+    """Giriş yapmış oyuncu kendi hesabına Google bağlar (şifre onayıyla, kök hesap kimliğine bağlanır)."""
     u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
+    root = GK.root_account_row(db, acc_id)
     p = G_PEND.get(c.n)
     if not p:
         raise HTTPException(400, "Google bağlama isteğinin süresi doldu, tekrar dene")
@@ -944,35 +966,52 @@ def google_bagla(c, authorization):
         raise HTTPException(400, p.get("msg") or "Google girişi başarısız")
     if not p.get("kok") and not _g_kod_ok(p, getattr(c, "k", ""), c.n):
         return {"st": "kod"}
+    if root and int(root["has_pw"] or 0) == 1:
+        pw = str(getattr(c, "password", "") or "")
+        if not pw or not hmac.compare_digest(root["pass_hash"], hash_pw(pw, root["salt"])):
+            raise HTTPException(401, "Google bağlamak için mevcut hesap şifreni doğrulamalısın")
     other = q("SELECT user_id FROM google_link WHERE sub = ?", (p["sub"],), one=True)
     G_PEND.pop(c.n, None)
-    if other and other["user_id"] != u["id"]:
+    if other and GK.account_id_of(db, other["user_id"]) != acc_id:
         raise HTTPException(409, "Bu Google hesabı başka bir oyuncuya bağlı")
-    q("DELETE FROM google_link WHERE user_id = ?", (u["id"],))
-    q("INSERT OR REPLACE INTO google_link (sub, user_id, email, ts) VALUES (?, ?, ?, ?)", (p["sub"], u["id"], p.get("email", ""), time.time()), commit=True)
+    q("DELETE FROM google_link WHERE user_id IN (?, ?)", (u["id"], acc_id))
+    q("INSERT OR REPLACE INTO google_link (sub, user_id, email, ts) VALUES (?, ?, ?, ?)", (p["sub"], acc_id, p.get("email", ""), time.time()), commit=True)
     return {"st": "tamam", "email": p.get("email", "")}
 
 
-def google_kaldir(authorization):
+def google_kaldir(c, authorization):
     u = auth(authorization)
-    q("DELETE FROM google_link WHERE user_id = ?", (u["id"],), commit=True)
-    return {"ok": True}
+    acc_id = GK.account_id_of(db, u["id"])
+    root = GK.root_account_row(db, acc_id)
+    if root and int(root["has_pw"] or 0) == 1:
+        pw = str(getattr(c, "password", "") or "")
+        if not pw or not hmac.compare_digest(root["pass_hash"], hash_pw(pw, root["salt"])):
+            raise HTTPException(401, "Google bağlantısını kaldırmak için mevcut şifreni girmelisin")
+    else:
+        raise HTTPException(400, "Önce hesabına bir şifre tanımlamadan Google bağlantısını kaldıramazsın")
+    q("DELETE FROM google_link WHERE user_id IN (?, ?)", (u["id"], acc_id), commit=True)
+    GK.kill_account_sessions(sys.modules[__name__], acc_id)
+    time.sleep(0.01)
+    return {"ok": True, "token": new_session(u["id"])}
 
 
 def google_durum(authorization):
     u = auth(authorization)
-    r = q("SELECT email FROM google_link WHERE user_id = ?", (u["id"],), one=True)
+    acc_id = GK.account_id_of(db, u["id"])
+    r = q("SELECT email FROM google_link WHERE user_id IN (?, ?) LIMIT 1", (acc_id, u["id"]), one=True)
     return {"on": google_on(), "bagli": bool(r), "email": (r["email"] if r else "")}
 
 
-def register(c):
+def register(c, _google_internal=False):
     u = c.username.strip()
     if not USER_RE.match(u):
         raise HTTPException(400, "Kullanıcı adı 3–16 karakter olmalı ve yalnızca İngilizce harf (a–z) ile rakam içermeli")
     if u.lower().startswith("admin") or u.lower().startswith("gm"):
         raise HTTPException(400, "Bu kullanıcı adı kullanılamaz")
-    if not (6 <= len(c.password) <= 64):
-        raise HTTPException(400, "Şifre 6–64 karakter olmalı")
+    if not _google_internal:
+        pw_err = GK.validate_strong_password(str(c.password or ""), u)
+        if pw_err:
+            raise HTTPException(400, pw_err)
     if u.casefold() in {x.casefold() for x in GM_OWNER_LOGINS + GM_OWNER_LEGACY} or u.casefold() in {x.casefold() for x in gm_names()}:
         raise HTTPException(400, "Bu kullanıcı adı kullanılamaz")
     if q("SELECT 1 FROM users WHERE login = ? COLLATE NOCASE OR username = ? COLLATE NOCASE", (u, u), one=True):
@@ -980,10 +1019,11 @@ def register(c):
     salt = secrets.token_hex(16)
     now = time.time()
     with LOCK:
-        # kahraman adı karakter yaratılırken seçilir; o zamana kadar geçici olarak giriş adı kullanılır
-        cur = db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen) VALUES (?, ?, ?, ?, ?, ?)", (u, u, hash_pw(c.password, salt), salt, now, now))
+        cur = db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen, slot, has_pw) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+                         (u, u, hash_pw(c.password, salt), salt, now, now, 0 if _google_internal else 1))
         uid = cur.lastrowid
-        try:   # yeni kayıt hediyesi (guncelleme.KAYIT_HEDIYESI)
+        db.execute("UPDATE users SET account_id = ? WHERE id = ?", (uid, uid))
+        try:
             import guncelleme
             kh = getattr(guncelleme, "KAYIT_HEDIYESI", None)
             if kh:
@@ -992,36 +1032,40 @@ def register(c):
         except Exception as e:  # noqa
             print("[kayit] hediye postası eklenemedi:", repr(e), flush=True)
         db.commit()
-    return {"token": new_session(uid), "username": u, "state": None, "rev": 0}
+    try:
+        net_note(uid)
+    except Exception:
+        pass
+    return {"token": new_session(uid), "username": u, "state": None, "rev": 0, "chars": GK.list_account_chars(db, uid, uid), "maxChars": GK.MAX_CHARS_PER_ACCOUNT}
 
 
 def login(c):
     key, now = c.username.strip().lower()[:16], time.time()
+    ip_key = "ip:" + (req_ip() or "?")
     FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 300]
-    if len(FAILS[key]) >= 10:
+    FAILS[ip_key] = [t for t in FAILS.get(ip_key, []) if now - t < 300]
+    if len(FAILS[key]) >= 8 or len(FAILS[ip_key]) >= 15:
         raise HTTPException(429, "Çok fazla hatalı deneme. 5 dakika sonra tekrar dene.")
     row = q("SELECT * FROM users WHERE login = ? COLLATE NOCASE", (c.username.strip(),), one=True)
     if not row or not hmac.compare_digest(row["pass_hash"], hash_pw(c.password, row["salt"])):
         FAILS[key].append(now)
+        FAILS[ip_key].append(now)
         raise HTTPException(401, "Kullanıcı adı veya şifre hatalı")
-    last = kv_get("lastchar:%d" % row["id"])
-    if last and int(last) != row["id"]:
-        alt = q("SELECT * FROM users WHERE id = ? AND acc = ?", (int(last), row["id"]), one=True)
-        if alt and not sanc_left(alt["id"], "ban"):
-            row = alt
-    r = login_row(row)
-    r["chars"] = chars_of(acc_id(row))
-    return r
+    return login_row(row)
 
 
 def login_row(row):
     """Kimliği doğrulanmış kullanıcı için oturum açar (şifreyle ya da Google ile girişte ortak)."""
-    bl = sanc_left(row["id"], "ban")
-    if bl:
-        hw_hedef(row["id"]) and hw_yakala(row["id"])
-        raise HTTPException(403, ban_text(bl))
+    acc_id = GK.account_id_of(db, row["id"])
+    for cr in q("SELECT id FROM users WHERE account_id = ?", (acc_id,)):
+        bl = sanc_left(cr["id"], "ban")
+        if bl:
+            hw_hedef(cr["id"]) and hw_yakala(cr["id"])
+            raise HTTPException(403, ban_text(bl))
     try:
         net_note(row["id"])
+        if acc_id != row["id"]:
+            net_note(acc_id)
     except Exception:
         pass
     q("UPDATE users SET last_seen = ? WHERE id = ?", (time.time(), row["id"]), commit=True)
@@ -1035,17 +1079,124 @@ def login_row(row):
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (row["id"],), one=True)
-    return {"token": new_session(row["id"]), "username": row["username"], "gms": gm_names(), "state": se_ver(row["id"], json.loads(sv["state"])) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {
+        "token": new_session(row["id"]),
+        "username": row["username"],
+        "gms": gm_names(),
+        "state": se_ver(row["id"], json.loads(sv["state"])) if sv else None,
+        "rev": sv["rev"] if sv else 0,
+        "chars": GK.list_account_chars(db, acc_id, row["id"]),
+        "maxChars": GK.MAX_CHARS_PER_ACCOUNT,
+    }
 
 
 def me(authorization):
     u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
     try:
         han_login_hook(u["id"], u["username"], json.loads(u["meta"] or "{}"))
     except Exception:
         pass
     sv = q("SELECT state, rev FROM saves WHERE user_id = ?", (u["id"],), one=True)
-    return {"username": u["username"], "gms": gm_names(), "state": se_ver(u["id"], json.loads(sv["state"])) if sv else None, "rev": sv["rev"] if sv else 0}
+    return {
+        "username": u["username"],
+        "gms": gm_names(),
+        "state": se_ver(u["id"], json.loads(sv["state"])) if sv else None,
+        "rev": sv["rev"] if sv else 0,
+        "chars": GK.list_account_chars(db, acc_id, u["id"]),
+        "maxChars": GK.MAX_CHARS_PER_ACCOUNT,
+    }
+
+
+def chars_list(authorization):
+    u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
+    return {"chars": GK.list_account_chars(db, acc_id, u["id"]), "maxChars": GK.MAX_CHARS_PER_ACCOUNT}
+
+
+def chars_create(c, authorization):
+    """1 hesap altında en fazla 4 karakter oluşturur. Aynı hesaptaki karakterler asla ticaret yapamaz."""
+    u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
+    root = GK.root_account_row(db, acc_id)
+    n = re.sub(r"\s+", "", str(getattr(c, "nick", "") or ""))
+    if not NICK_RE.match(n):
+        raise HTTPException(400, "Kahraman adı 3–16 karakter olmalı ve yalnızca harf ile rakam içermeli")
+    if n.lower().startswith(NICK_BAN) or n.isdigit() or n.casefold() in {x.casefold() for x in GM_OWNER_LOGINS + GM_OWNER_LEGACY} or n.casefold() in {x.casefold() for x in gm_names()}:
+        raise HTTPException(400, "Bu kahraman adı kullanılamaz")
+    now = time.time()
+    with LOCK:
+        existing = db.execute("SELECT id, slot FROM users WHERE account_id = ? ORDER BY slot ASC", (acc_id,)).fetchall()
+        if len(existing) >= GK.MAX_CHARS_PER_ACCOUNT:
+            raise HTTPException(400, f"Bir hesapta en fazla {GK.MAX_CHARS_PER_ACCOUNT} karakter oluşturabilirsin")
+        if db.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE OR login = ? COLLATE NOCASE", (n, n)).fetchone():
+            raise HTTPException(409, "Bu kahraman adı zaten kullanılıyor")
+        used_slots = {int(r["slot"] or 1) for r in existing}
+        free_slot = next((s for s in range(1, GK.MAX_CHARS_PER_ACCOUNT + 1) if s not in used_slots), len(existing) + 1)
+        internal_login = f"{root['login']}#c{free_slot}_{secrets.token_hex(2)}"
+        cur = db.execute(
+            "INSERT INTO users (username, login, pass_hash, salt, created, last_seen, account_id, slot, has_pw) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (n, internal_login, root["pass_hash"], root["salt"], now, now, acc_id, free_slot, int(root["has_pw"] or 1)),
+        )
+        new_uid = cur.lastrowid
+        db.commit()
+    try:
+        net_note(new_uid)
+    except Exception:
+        pass
+    tok = new_session(new_uid)
+    return {
+        "token": tok,
+        "username": n,
+        "state": None,
+        "rev": 0,
+        "gms": gm_names(),
+        "chars": GK.list_account_chars(db, acc_id, new_uid),
+        "maxChars": GK.MAX_CHARS_PER_ACCOUNT,
+    }
+
+
+def chars_switch(c, authorization):
+    """Aynı hesaba ait başka bir karakter yuvasına güvenli geçiş yapar."""
+    u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
+    target_id = int(getattr(c, "id", 0) or 0)
+    row = q("SELECT * FROM users WHERE id = ? AND account_id = ?", (target_id, acc_id), one=True)
+    if not row:
+        raise HTTPException(404, "Bu karakter bu hesaba ait değil")
+    logout(authorization)
+    return login_row(row)
+
+
+def chars_delete(c, authorization):
+    """Şifre doğrulaması ile ek karakter yuvasını siler (son karakter veya ana hesap karakteri silinemez)."""
+    u = auth(authorization)
+    acc_id = GK.account_id_of(db, u["id"])
+    root = GK.root_account_row(db, acc_id)
+    target_id = int(getattr(c, "id", 0) or 0)
+    if root and int(root["has_pw"] or 0) == 1:
+        pw = str(getattr(c, "password", "") or "")
+        if not pw or not hmac.compare_digest(root["pass_hash"], hash_pw(pw, root["salt"])):
+            raise HTTPException(401, "Karakter silmek için hesap şifreni doğrulamalısın")
+    with LOCK:
+        rows = db.execute("SELECT id FROM users WHERE account_id = ? ORDER BY slot ASC, id ASC", (acc_id,)).fetchall()
+        if len(rows) <= 1:
+            raise HTTPException(400, "Hesaptaki son karakter silinemez")
+        if not any(int(r["id"]) == target_id for r in rows):
+            raise HTTPException(404, "Karakter bulunamadı")
+        if target_id == acc_id:
+            raise HTTPException(400, "Ana hesap karakteri silinemez")
+        if db.execute("SELECT 1 FROM market WHERE seller_id = ? AND status = 'aktif'", (target_id,)).fetchone() or            db.execute("SELECT 1 FROM orders WHERE buyer_id = ? AND status = 'aktif'", (target_id,)).fetchone():
+            raise HTTPException(409, "Aktif pazar ilanı veya siparişi olan karakter silinemez")
+        db.execute("DELETE FROM sessions WHERE user_id = ?", (target_id,))
+        db.execute("DELETE FROM saves WHERE user_id = ?", (target_id,))
+        db.execute("DELETE FROM gmembers WHERE user_id = ?", (target_id,))
+        db.execute("DELETE FROM users WHERE id = ? AND account_id = ?", (target_id, acc_id))
+        db.commit()
+    sess_kill(target_id)
+    active_uid = u["id"] if u["id"] != target_id else acc_id
+    row = q("SELECT * FROM users WHERE id = ?", (active_uid,), one=True)
+    return login_row(row)
 
 
 def set_nick(c, authorization):
@@ -1072,89 +1223,6 @@ def set_nick(c, authorization):
     return {"username": n}
 
 
-ISIM_FIYAT = 1000   # İsim Değiştirme Parşömeni (Mağaza, elmas)
-
-
-def nick_check(n, uid):
-    """Kahraman adı kuralları (karakter yaratma ve isim değiştirme ortak)."""
-    if not NICK_RE.match(n):
-        raise HTTPException(400, "Kahraman adı 3–16 karakter olmalı ve yalnızca harf ile rakam içermeli")
-    if n.lower().startswith(NICK_BAN) or n.isdigit() or n.casefold() in {x.casefold() for x in GM_OWNER_LOGINS + GM_OWNER_LEGACY} \
-            or n.casefold() in {x.casefold() for x in gm_names()}:
-        raise HTTPException(400, "Bu kahraman adı kullanılamaz")
-    if q("SELECT 1 FROM users WHERE username = ? AND id != ?", (n, uid), one=True) or \
-       any(x["username"].casefold() == n.casefold() for x in q("SELECT username FROM users WHERE id != ? AND length(username) = ?", (uid, len(n)))):
-        raise HTTPException(409, "Bu kahraman adı alınmış")
-
-
-def _save_st(uid, st, cur):
-    rev = int(cur["rev"]) + 1
-    q("UPDATE saves SET state = ?, rev = ?, updated = ? WHERE user_id = ?", (json.dumps(st, ensure_ascii=False, separators=(",", ":")), rev, time.time(), uid), commit=True)
-    return rev
-
-
-def isim_al(b, authorization):
-    """İsim Değiştirme Parşömeni satın alma: elmas sunucudaki kayıttan düşülür, parşömen depoya yazılır."""
-    u = auth(authorization)
-    with LOCK:
-        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
-        if not cur:
-            raise HTTPException(404, "Kayıt bulunamadı")
-        st = json.loads(cur["state"])
-        gems = int(st.get("gems") or 0)
-        if gems < ISIM_FIYAT:
-            raise HTTPException(409, "Yetersiz elmas")
-        st["gems"] = gems - ISIM_FIYAT
-        mats = st.setdefault("mats", {})
-        mats["isimpk"] = int(mats.get("isimpk") or 0) + 1
-        rev = _save_st(u["id"], st, cur)
-    return {"ok": True, "state": st, "rev": rev}
-
-
-def isim_degistir(b, authorization):
-    """İsim Değiştirme Parşömeni kullanımı: kahraman adı değişir (giriş adı değişmez), parşömen düşülür.
-    Oyuncunun adını tutan pazar ilanları, siparişler, hükümdarlık ve han kayıtları da yeni ada geçer."""
-    u = auth(authorization)
-    n = re.sub(r"\s+", "", str((b or {}).get("nick") or ""))
-    if n == u["username"]:
-        raise HTTPException(400, "Yeni ad mevcut adınla aynı")
-    with LOCK:
-        nick_check(n, u["id"])
-        cur = q("SELECT rev, state FROM saves WHERE user_id = ?", (u["id"],), one=True)
-        if not cur:
-            raise HTTPException(404, "Kayıt bulunamadı")
-        st = json.loads(cur["state"])
-        mats = st.setdefault("mats", {})
-        if int(mats.get("isimpk") or 0) < 1:
-            raise HTTPException(409, "İsim Değiştirme Parşömenin yok")
-        old = u["username"]
-        mats["isimpk"] = int(mats["isimpk"]) - 1
-        if "name" in st:
-            st["name"] = n
-        q("UPDATE users SET username = ? WHERE id = ?", (n, u["id"]), commit=True)
-        rev = _save_st(u["id"], st, cur)
-        for sql in ("UPDATE market SET seller = ? WHERE seller_id = ?", "UPDATE orders SET buyer = ? WHERE buyer_id = ?",
-                    "UPDATE order_offers SET seller = ? WHERE seller_id = ?", "UPDATE kervan SET name = ? WHERE uid = ?"):
-            try:
-                q(sql, (n, u["id"]), commit=True)
-            except Exception:
-                pass
-        r = kv_get("ruler")
-        if isinstance(r, dict) and r.get("uid") == u["id"]:
-            r["n"] = n
-            kv_set("ruler", r)
-        for kd in sorted(KINGDOMS):
-            h = kv_get("han:" + kd)
-            if isinstance(h, dict) and h.get("uid") == u["id"]:
-                h["n"] = n
-                kv_set("han:" + kd, h)
-        try:
-            gm_log(u, "isim", "%s -> %s" % (old, n))
-        except Exception:
-            pass
-    return {"ok": True, "state": st, "rev": rev, "username": n, "old": old}
-
-
 def sifre_degistir(c, authorization):
     """Şifre değiştirme: eski şifre doğrulanır, tüm diğer oturumlar kapanır, bu cihaz için yeni oturum verilir."""
     u = auth(authorization)
@@ -1162,20 +1230,19 @@ def sifre_degistir(c, authorization):
     FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 600]
     if len(FAILS[key]) >= 5:
         raise HTTPException(429, "Çok fazla hatalı deneme. 10 dakika sonra tekrar dene.")
-    m = q("SELECT * FROM users WHERE id = ?", (acc_id(u),), one=True) or u
-    if not hmac.compare_digest(m["pass_hash"], hash_pw(str(c.old or ""), m["salt"])):
+    if not hmac.compare_digest(u["pass_hash"], hash_pw(str(c.old or ""), u["salt"])):
         FAILS[key].append(now)
         raise HTTPException(401, "Mevcut şifre hatalı")
     nw = str(c.new or "")
-    if not (8 <= len(nw) <= 64):
-        raise HTTPException(400, "Yeni şifre 8–64 karakter olmalı")
-    if nw.casefold() in (str(m["login"] or "").casefold(), str(u["username"] or "").casefold()):
-        raise HTTPException(400, "Şifre kullanıcı adınla aynı olamaz")
+    pw_err = GK.validate_strong_password(nw, u["username"])
+    if pw_err:
+        raise HTTPException(400, pw_err)
+    acc_id = GK.account_id_of(db, u["id"])
     salt = secrets.token_hex(16)
-    ids = acc_chars(acc_id(u))
-    for cid in ids:
-        q("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?", (hash_pw(nw, salt), salt, cid), commit=True)
-        sess_kill(cid)
+    with LOCK:
+        GK.sync_account_password(db, acc_id, hash_pw(nw, salt), salt)
+        db.commit()
+    GK.kill_account_sessions(sys.modules[__name__], acc_id)
     time.sleep(0.01)
     is_gm_user(u) and gm_log(u, "sifre", u["username"])
     return {"ok": True, "token": new_session(u["id"])}
@@ -1478,8 +1545,6 @@ def save(s, authorization):
 
 def _save(s, authorization):
     u = auth(authorization)
-    if isinstance(s.state, dict):
-        gone_strip(u["id"], s.state)
     se_temizle(u["id"], s.state)
     se_ver(u["id"], s.state)
     data = json.dumps(s.state, ensure_ascii=False, separators=(",", ":"))
@@ -1499,20 +1564,11 @@ def _save(s, authorization):
     cur = q("SELECT rev, state, updated FROM saves WHERE user_id = ?", (u["id"],), one=True)
     tab = str(getattr(s, "tab", "") or "")[:40]
     if cur and s.rev != cur["rev"]:
-        # İstemcinin kaydı sunucudakinden İLERİDE ise sunucu yeniden başlarken eski bir yedekten açılmıştır:
-        # oyuncunun elindeki daha yeni ilerleme kaybolmasın diye kabul edilir (hile denetimi yine uygulanır).
-        # AYNI pencereden gelen geride kalmış kayıt (arka plana alınınca yarım kalan / çakışan istek) atma sebebi değildir.
         lt = SAVE_TAB.get(u["id"])
-        same_tab = bool(tab) and lt is not None and lt[0] == tab and lt[2] == cur["rev"] and time.time() - lt[1] < 6 * 3600
-        if same_tab and isinstance(s.rev, int) and s.rev < cur["rev"]:
-            print("[ayni-pencere] %s: geride kalan kayıt (rev %s < %s) kabul edildi" % (u["username"], s.rev, cur["rev"]), flush=True)
-        elif not (isinstance(s.rev, int) and cur["rev"] < s.rev <= cur["rev"] + 100000 and float(cur["updated"] or 0) < BOOT_TS):
-            # Aynı pencere, ama arada bir sunucu işlemi (peri, yumurta…) kaydı ilerletmiş: istemci sessizce eşitlenir ("~").
-            if bool(tab) and lt is not None and lt[0] == tab:
-                raise HTTPException(409, "~Kayıt sunucuyla eşitleniyor")
-            raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
-        print("[kurtarma] %s: istemci kaydı (rev %s) sunucudakinden (rev %s) yeni, kabul ediliyor" % (u["username"], s.rev, cur["rev"]), flush=True)
-    rev = (max(cur["rev"], s.rev) if cur else 0) + 1
+        if bool(tab) and lt is not None and lt[0] == tab:
+            raise HTTPException(409, "~Kayıt sunucuyla eşitleniyor")
+        raise HTTPException(409, "Hesabın başka bir cihazda daha yeni bir kayıtla açık")
+    rev = (cur["rev"] if cur else 0) + 1
     old = json.loads(cur["state"]) if cur else None
     gm_u = is_gm_user(u)
     if GUARD_ON and not gm_u:
@@ -1615,9 +1671,9 @@ def online_list():
     return out
 
 
-# ---- kasaba (çevrim içi oyuncu odaları, en fazla 10 kişi) ----
+# ---- kasaba (çevrim içi oyuncu odaları, en fazla 15 kişi) ----
 # Oyuncu girişte ilk boş yeri olan kasabaya yerleşir (1. kasaba dolunca 2.'ye…); başka kasabaya geçemez, yalnızca göz atabilir (?view=N).
-TOWN_MAX = 10   # bir kasabada en fazla 10 kişi; dolunca sıradaki kasaba açılır
+TOWN_MAX = 40
 TOWN_CH = {}    # kullanıcı id -> kanal numarası (yapışkan)
 TOWN_BZ = {}    # kullanıcı id -> (durum, zaman): 1 savaşta, 2 meşgul
 
@@ -2332,7 +2388,7 @@ def orman_saldir(b, authorization):
     sys_chat("dunya", pk_txt, red=True)   # PK öldürmeleri genel sohbette ve savaş sekmesinde kırmızı görünür
     sys_chat("savas", pk_txt, red=True)
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "pb", "pr", "mh", "pp", "ps", "pt", "kn")}
-    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "hpf": [res["pa"], res["pb"]], "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
+    out.update({"win": win, "t": res["t"], "a": pub(ma), "b": pub(mb), "sandik": 0, "rew": rew if win and wid not in bots else None, "onurW": OR_ONUR_W, "onurL": lost,
                 "me": {"n": u["username"], "c": ma.get("c"), "l": ma.get("l", 1)}, "foe": {"n": t["username"], "c": mb.get("c"), "l": mb.get("l", 1)}})
     return out
 
@@ -2355,7 +2411,7 @@ def dostluk(b, authorization):
     ma["n"], mb["n"] = u["username"], t["username"]
     res = sim.duel(sim.player_from_meta(ma), sim.player_from_meta(mb), seed=(u["id"], t["id"], time.time()))
     pub = lambda mm: {k: mm.get(k) for k in ("c", "l", "p", "hp", "atk", "def", "crit", "block", "cd", "ls", "sk", "sk3", "wp", "au", "tt", "rk", "sp", "dg", "pn", "rd", "md", "mc", "hl", "rg", "kr", "cc", "su", "sh", "as", "rs", "cr", "kn", "pt", "pb", "pr", "mh", "pp", "ps")}
-    return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb), "hpf": [res["pa"], res["pb"]],
+    return {"ok": True, "win": bool(res["win"]), "t": res["t"], "a": pub(ma), "b": pub(mb),
             "me": {"n": u["username"]}, "foe": {"n": t["username"]}}
 
 
@@ -2571,10 +2627,13 @@ def chat_post(c, authorization):
     text = re.sub(r"[\x00-\x1f\x7f]", " ", c.text).strip()[:200]
     if not text:
         raise HTTPException(400, "Boş mesaj")
-    if c.ch not in ("dunya", "krallik", "lonca", "savas") or (c.ch == "savas" and not c.sys):
-        raise HTTPException(400, "Geçersiz kanal")     # Savaş kanalı yalnızca bildirimler içindir, oyuncular yazamaz
+    is_sys = bool(c.sys) and is_gm_user(u)
+    if c.sys and not is_sys:
+        raise HTTPException(403, "Sistem mesajı yalnızca sunucu tarafından gönderilebilir")
+    if c.ch not in ("dunya", "krallik", "lonca", "savas") or (c.ch == "savas" and not is_sys):
+        raise HTTPException(400, "Geçersiz kanal")
     ml = sanc_left(u["id"], "mute")
-    if ml and not c.sys:
+    if ml and not is_sys:
         raise HTTPException(403, "Susturuldun. Kalan süre: " + dur_text(ml))
     gch = None
     if c.ch == "lonca":
@@ -2583,14 +2642,12 @@ def chat_post(c, authorization):
             raise HTTPException(400, "Bir loncaya üye değilsin")
         gch = f"lonca:{gm['guild_id']}"
     now = time.time()
-    key = (u["id"], c.sys)
-    if now - LAST_MSG.get(key, 0) < (3 if c.sys else 0.7):
+    key = (u["id"], is_sys)
+    if now - LAST_MSG.get(key, 0) < (3 if is_sys else 0.7):
         raise HTTPException(429, "Çok hızlı yazıyorsun, biraz bekle")
-    if c.sys and u["username"].lower() not in text.lower():
-        raise HTTPException(400, "Geçersiz sistem mesajı")
     LAST_MSG[key] = now
     ch = gch or (c.ch if c.ch in ("dunya", "savas") else "krallik:" + kd_of(meta))
-    q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, ?, ?)", (ch, "Sistem" if c.sys else u["username"], meta.get("kd"), text, 1 if c.sys else 0, now), commit=True)
+    q("INSERT INTO messages (ch, user, kingdom, text, sys, ts) VALUES (?, ?, ?, ?, ?, ?)", (ch, "Sistem" if is_sys else u["username"], meta.get("kd"), text, 1 if is_sys else 0, now), commit=True)
     q("DELETE FROM messages WHERE id < (SELECT MAX(id) - 5000 FROM messages)", commit=True)
     if not c.sys:
         botlar.on_player_chat(u, c.ch, text)
@@ -2600,7 +2657,7 @@ def chat_post(c, authorization):
 def players(authorization):
     auth(authorization)
     cutoff = time.time() - ONLINE_SEC
-    rows = q("SELECT id, username, login, meta, last_seen FROM users WHERE meta != '{}'")
+    rows = q("SELECT username, login, meta, last_seen FROM users WHERE meta != '{}'")
     out = []
     for r in rows:
         if is_gm_user(r):
@@ -2620,7 +2677,7 @@ def heykel(authorization):
     now = time.time()
     if now - HEYKEL["t"] > 60:
         out = []
-        for r in q("SELECT id, username, login, meta FROM users WHERE meta != '{}'"):
+        for r in q("SELECT username, login, meta FROM users WHERE meta != '{}'"):
             if is_gm_user(r):
                 continue
             m = json.loads(r["meta"] or "{}")
@@ -2633,7 +2690,7 @@ def heykel(authorization):
 def arena(authorization):
     u = auth(authorization)
     me = json.loads(u["meta"] or "{}")
-    rows = q("SELECT id, username, login, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
+    rows = q("SELECT username, login, meta FROM users WHERE id != ? AND meta != '{}'", (u["id"],))
     cands = [json.loads(r["meta"]) for r in rows if not is_gm_user(r)]
     cands = [m for m in cands if m.get("hp", 0) > 10 and m.get("atk", 0) > 1]
     # Rakip bul: güce bakmadan tüm kayıtlı oyuncular ve botlar arasından tamamen rastgele tek rakip
@@ -2769,14 +2826,14 @@ def arena_fight(aid, bid, now, onur=True):
     da, db_ = (AP_ATK_W, AP_DEF_L) if win else (AP_ATK_L, AP_DEF_W)
     with LOCK:
         pa, pb = ap_add(aid, w, da), ap_add(bid, w, db_)
-        rid = store_report("arena", {"an": ra["username"], "bn": rb["username"], "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "win": win, "hpf": [res["pa"], res["pb"]]})
+        rid = store_report("arena", {"an": ra["username"], "bn": rb["username"], "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "win": win})
         for uid, kind, other, om, won, d in ((aid, "atk", rb["username"], mb, win, da), (bid, "def", ra["username"], ma, not win, db_)):
             lst = (kv_get("arap:%d" % uid) or [])[-39:]
             lst.append({"t": now, "k": kind, "n": other, "c": om.get("c"), "l": om.get("l", 1), "w": 1 if won else 0, "d": d, "id": rid})
             kv_set("arap:%d" % uid, lst)
     AH_CACHE["t"] = 0
     onur_ = random.randint(24, 38) if win and onur else 0
-    return {"win": win, "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "an": ra["username"], "bn": rb["username"], "hpf": [res["pa"], res["pb"]],
+    return {"win": win, "a": {k: ma.get(k) for k in AR_PUB}, "b": {k: mb.get(k) for k in AR_PUB}, "an": ra["username"], "bn": rb["username"],
             "d": da, "p": pa, "fd": db_, "fp": pb, "onur": onur_, "rid": rid}
 
 
@@ -3773,8 +3830,6 @@ def arkadas_kalp(b, authorization):
     t = ark_target(b, u)
     if not ark_is(u["id"], t["id"]):
         raise HTTPException(409, "Bu oyuncu arkadaşın değil")
-    if same_owner(t["id"], u["id"]):
-        raise HTTPException(403, "Aynı hesaba bağlı karakterler birbirine hediye gönderemez")
     day = ist_day()
     key = "akalp:%d:%s" % (u["id"], day)
     with LOCK:
@@ -3893,7 +3948,9 @@ def kardes_ilerle(b, authorization):
     kind = str(b.get("k") or "")
     if kind not in KB_RAPOR_MAX:
         raise HTTPException(400, "Geçersiz")
-    n = max(0, min(50, int(b.get("n") or 0)))
+    if not GK.kardes_rate_ok(u["id"]):
+        raise HTTPException(429, "Görev bildirimi çok sık")
+    n = max(0, min(15, int(b.get("n") or 0)))
     day = ist_day()
     key = "kbrap:%d:%s" % (u["id"], day)
     with LOCK:
@@ -3991,8 +4048,9 @@ def kardes_teklif(b, authorization):
     t = q("SELECT id FROM users WHERE username = ?", (str(b.get("n") or "")[:32],), one=True)
     if not t or t["id"] == u["id"]:
         raise HTTPException(404, "Oyuncu bulunamadı")
-    if same_owner(t["id"], u["id"]):
-        raise HTTPException(403, "Aynı hesaba bağlı karakterler kan kardeşi olamaz")
+    blk = GK.same_owner_block(db, set(botlar.bot_ids()), u["id"], t["id"])
+    if blk:
+        raise HTTPException(403, blk)
     me, o = kb_user(u["id"]), kb_user(t["id"])
     if not ark_is(me["id"], o["id"]):
         raise HTTPException(409, "Kan kardeşliği için önce arkadaş olmalısınız")
@@ -5030,17 +5088,19 @@ def mail_unclaim_recent(uid):
 
 
 def shop_stamina(authorization):
-    """Günde 1 kez yeşil dayanıklılık iksiri: postaya gönderilir (elmas istemcide düşülür)."""
+    """Günde 1 kez yeşil dayanıklılık iksiri: 100 elmas SUNUCUDA atomik olarak düşülür ve postaya gönderilir."""
     u = auth(authorization)
     k = "stam:%d" % u["id"]
     with LOCK:
         if kv_get(k) == ist_day():
             raise HTTPException(409, "Bugün dayanıklılık iksirini zaten aldın. Yarın tekrar gel.")
+        take(u["id"], gems=100)
         kv_set(k, ist_day())
     send_mail(u["id"], "shop", "Yeşil Dayanıklılık İksiri",
               "Mağazadan aldığın yeşil dayanıklılık iksiri ekte. Ödülü alınca malzeme deposuna gelir; süresi yoktur, istediğin zaman içip +100 dayanıklılık kazanabilirsin.",
               {"mats": {"yesil": 1}})
-    return {"ok": True, "day": ist_day()}
+    st, rev = _save_snap(u["id"])
+    return {"ok": True, "day": ist_day(), "state": st, "rev": rev}
 
 
 def mail_delete(c, authorization):
@@ -5471,11 +5531,15 @@ def guild_create(c, authorization):
         em = str(getattr(c, "em", "") or "kurukafa")
         if em not in GEMBLEMS:
             em = "kurukafa"
+        take(u["id"], gold=20000)
         cur = db.execute("INSERT INTO guilds (name, tag, xp, b, created, em) VALUES (?, ?, 0, '{}', ?, ?)", (name, tag, time.time(), em))
         db.execute("INSERT INTO gmembers (user_id, guild_id, role, contrib, joined) VALUES (?, ?, 'baskan', 0, ?)", (u["id"], cur.lastrowid, time.time()))
         db.commit()
     sys_chat(f"lonca:{cur.lastrowid}", f"{u['username']} loncayı kurdu. Başkan: {u['username']}.")
-    return guild_info(authorization)
+    res = guild_info(authorization)
+    st, rev = _save_snap(u["id"])
+    res["state"], res["rev"] = st, rev
+    return res
 
 
 def guild_join(c, authorization):
@@ -5692,6 +5756,7 @@ MK_SLOT_CAT = {s_: c_ for c_, l_ in MK_CATS.items() for s_ in l_}
 MK_MATS = {"iksir", "kt_muhafiz", "kt_akinci", "kt_buyucu", "kt_mistik", "kt_ruhban", "kt_fedai", "kt_binici"}   # Pazar: iksir ve Yetenek Kitapları; taşlar, parşömenler, efsun tozu ve etkinlik malzemeleri satılamaz
 MK_MAT_NAME = {"ms_ruh": "Ruh Çiçeği", "ms_ay": "Ay Otu", "ms_deri": "Deri", "ms_yun": "Yün", "ms_demir": "Demir Cevheri", "ms_celik": "Kara Çelik", "gt1": "Güçlendirme Taşı I", "gt2": "Güçlendirme Taşı II", "gt3": "Güçlendirme Taşı III", "gt4": "Güçlendirme Taşı IV", "gt5": "Güçlendirme Taşı V",
                "celik": "Çelik", "kabuk": "Ruh Kabuğu", "toz": "Efsun Tozu", "kagit": "Koruma Parşömeni", "muhur": "Şans Parşömeni", "iksir": "Kırmızı İksir", "sus": "Noel Süsü", "koz": "Kristal Özü", "kp": "Kanat Parçası", "kr": "Kanat Ruhu", "ys": "Yıldız Parçası", "ptoz": "Peri Tozu", "matkap": "Matkap",
+               "balik_sazan": "Gümüş Sazan", "balik_alabalik": "Dere Alabalığı", "balik_turna": "Safir Kristal Turna", "balik_kilic": "Mistik Kılıçbalığı", "balik_altin": "Altın Ejder Balığı", "balik_levyatan": "Kadim Leviathan",
                "kt_muhafiz": "Muhafız Yetenek Kitabı", "kt_akinci": "Akıncı Yetenek Kitabı", "kt_buyucu": "Büyücü Yetenek Kitabı", "kt_mistik": "Şifacı Yetenek Kitabı",
                "kt_ruhban": "Ölü Çağırıcı Yetenek Kitabı", "kt_fedai": "Suikastçı Yetenek Kitabı", "kt_binici": "Ejder Binici Yetenek Kitabı"}
 MK_MAX, MK_DAYS, MK_FEE, MK_PRICE_MAX = 10, 3, 0.10, 999_999_999
@@ -5751,7 +5816,8 @@ def item_label(it):
 
 
 def mk_row(r, uid=None):
-    d = {"id": r["id"], "seller": r["seller"], "cat": r["cat"], "price": r["price"], "expires": r["expires"], "mine": r["seller_id"] == uid}
+    own_acc = bool(uid and GK.account_id_of(db, r["seller_id"]) == GK.account_id_of(db, uid))
+    d = {"id": r["id"], "seller": r["seller"], "cat": r["cat"], "price": r["price"], "expires": r["expires"], "mine": r["seller_id"] == uid, "ownAcc": own_acc}
     if r["item"]:
         d["item"] = json.loads(r["item"])
     else:
@@ -5856,11 +5922,12 @@ def market_post(c, authorization):
         cur = db.execute("INSERT INTO market (seller_id, seller, cat, item, mat, n, price, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          (u["id"], u["username"], cat, item, mat, cnt, price, now, now + MK_DAYS * 86400))
         db.commit()
-    return {"ok": True, "id": cur.lastrowid, "expires": now + MK_DAYS * 86400}
+    st, rev = _save_snap(u["id"])
+    return {"ok": True, "id": cur.lastrowid, "expires": now + MK_DAYS * 86400, "state": st, "rev": rev}
 
 
 def mk_rew(r):
-    return {"xitems": [json.loads(r["item"])]} if r["item"] else {"mats": {r["mat"]: r["n"]}}
+    return {"xitems": [GK.mint_fresh_item_id(json.loads(r["item"]))]} if r["item"] else {"mats": {r["mat"]: r["n"]}}
 
 
 def mk_name(r):
@@ -5874,10 +5941,9 @@ def market_buy(c, authorization):
         r = db.execute("SELECT * FROM market WHERE id = ?", (int(c.id),)).fetchone()
         if not r or r["status"] != "aktif" or r["expires"] <= now:
             raise HTTPException(409, "Bu ilan artık satışta değil")
-        if r["seller_id"] == u["id"]:
-            raise HTTPException(400, "Kendi ilanını satın alamazsın")
-        if same_owner(r["seller_id"], u["id"]):
-            raise HTTPException(403, "Aynı hesaba (ya da aynı cihaza) bağlı karakterler birbirinin ilanını satın alamaz")
+        blk = GK.same_owner_block(db, set(botlar.bot_ids()), u["id"], r["seller_id"])
+        if blk:
+            raise HTTPException(403, blk)
         take(u["id"], gold=r["price"])
         db.execute("UPDATE market SET status = 'satildi', buyer_id = ?, sold_ts = ? WHERE id = ?", (u["id"], now, r["id"]))
         db.commit()
@@ -5888,7 +5954,8 @@ def market_buy(c, authorization):
 
     send_mail(u["id"], "pazar", f"Satın alındı: {nm}", f"{r['seller']} oyuncusundan {fnum(r['price'])} altına satın aldığın ürün ekte.", mk_rew(r))
     send_mail(r["seller_id"], "pazar", f"Satıldı: {nm}", f"{u['username']} ilanını {fnum(r['price'])} altına satın aldı. %{int(MK_FEE * 100)} komisyon ({fnum(fee)} altın) kesildi.", {"gold": r["price"] - fee})
-    return {"ok": True, "price": r["price"]}
+    st, rev = _save_snap(u["id"])
+    return {"ok": True, "price": r["price"], "state": st, "rev": rev}
 
 
 def market_cancel(c, authorization):
@@ -5941,7 +6008,7 @@ def order_label(sp):
 
 
 def of_rew(o):
-    return {"xitems": [json.loads(o["item"])]} if o["item"] else {"mats": {o["mat"]: o["n"]}}
+    return {"xitems": [GK.mint_fresh_item_id(json.loads(o["item"]))]} if o["item"] else {"mats": {o["mat"]: o["n"]}}
 
 
 def of_name(o):
@@ -5949,7 +6016,8 @@ def of_name(o):
 
 
 def or_row(r, uid, offers):
-    d = {"id": r["id"], "buyer": r["buyer"], "spec": json.loads(r["spec"]), "created": r["created"], "expires": r["expires"], "mine": r["buyer_id"] == uid}
+    own_acc = bool(uid and GK.account_id_of(db, r["buyer_id"]) == GK.account_id_of(db, uid))
+    d = {"id": r["id"], "buyer": r["buyer"], "spec": json.loads(r["spec"]), "created": r["created"], "expires": r["expires"], "mine": r["buyer_id"] == uid, "ownAcc": own_acc}
     mine_of = [o for o in offers if o["seller_id"] == uid]
     d["offers"] = len(offers)
     d["myOffer"] = ({"id": mine_of[0]["id"], "price": mine_of[0]["price"]} if mine_of else None)
@@ -6017,10 +6085,9 @@ def order_offer(c, authorization):
         r = db.execute("SELECT * FROM orders WHERE id = ?", (int(c.id),)).fetchone()
         if not r or r["status"] != "aktif" or r["expires"] <= now:
             raise HTTPException(409, "Bu sipariş artık açık değil")
-        if r["buyer_id"] == u["id"]:
-            raise HTTPException(400, "Kendi siparişine teklif veremezsin")
-        if same_owner(r["buyer_id"], u["id"]):
-            raise HTTPException(403, "Aynı hesaba (ya da aynı cihaza) bağlı karakterler birbirleriyle ticaret yapamaz")
+        blk = GK.same_owner_block(db, set(botlar.bot_ids()), u["id"], r["buyer_id"])
+        if blk:
+            raise HTTPException(403, blk)
         sp = json.loads(r["spec"])
         offs = db.execute("SELECT seller_id FROM order_offers WHERE order_id = ? AND status = 'bekliyor'", (r["id"],)).fetchall()
         if any(o["seller_id"] == u["id"] for o in offs):
@@ -6048,7 +6115,8 @@ def order_offer(c, authorization):
     if item and u["id"] not in set(botlar.bot_ids()):
         botlar.pz_learn(json.loads(item), price, "teklif")     # botlar oyuncuların verdiği teklifleri görüp piyasayı öğrenir
     send_mail(r["buyer_id"], "pazar", f"Siparişine teklif geldi: {order_label(sp)}", f"{u['username']} siparişin için {fnum(price)} altınlık bir teklif verdi. Pazar › Siparişler › Siparişlerim bölümünden inceleyip onaylayabilirsin.")
-    return {"ok": True, "id": cur.lastrowid}
+    st, rev = _save_snap(u["id"])
+    return {"ok": True, "id": cur.lastrowid, "state": st, "rev": rev}
 
 
 def order_accept(c, authorization):
@@ -6059,8 +6127,9 @@ def order_accept(c, authorization):
         r = o and db.execute("SELECT * FROM orders WHERE id = ?", (o["order_id"],)).fetchone()
         if not o or not r or r["buyer_id"] != u["id"] or r["status"] != "aktif" or r["expires"] <= now or o["status"] != "bekliyor":
             raise HTTPException(409, "Bu teklif artık geçerli değil")
-        if same_owner(o["seller_id"], u["id"]):
-            raise HTTPException(403, "Aynı hesaba (ya da aynı cihaza) bağlı karakterler birbirleriyle ticaret yapamaz")
+        blk = GK.same_owner_block(db, set(botlar.bot_ids()), u["id"], o["seller_id"])
+        if blk:
+            raise HTTPException(403, blk)
         take(u["id"], gold=o["price"])
         db.execute("UPDATE order_offers SET status = 'kabul' WHERE id = ?", (o["id"],))
         db.commit()
@@ -6071,7 +6140,8 @@ def order_accept(c, authorization):
     nm = of_name(o)
     send_mail(u["id"], "pazar", f"Sipariş tamamlandı: {nm}", f"{o['seller']} oyuncusunun teklifini {fnum(o['price'])} altına onayladın. Ürün ekte.", of_rew(o))
     send_mail(o["seller_id"], "pazar", f"Sipariş satışı: {nm}", f"{u['username']} teklifini onayladı ve {fnum(o['price'])} altın ödedi. %{int(MK_FEE * 100)} komisyon ({fnum(fee)} altın) kesildi.", {"gold": o["price"] - fee})
-    return {"ok": True, "price": o["price"]}
+    st, rev = _save_snap(u["id"])
+    return {"ok": True, "price": o["price"], "state": st, "rev": rev}
 
 
 def order_reject(c, authorization):
@@ -6314,6 +6384,33 @@ YUM_SHOP = {   # id: (ad, ödül, fiyat (puan), etkinlik boyunca alım sınırı
 YUM_ODUL = [(1, 1, 1100), (2, 2, 800), (3, 3, 700), (4, 5, 600), (6, 10, 500), (11, 25, 300), (26, 50, 200), (51, 100, 100)]
 
 
+
+# ================= KAYIP ATLANTİS 1 HAFTALIK ETKİNLİK ZAMANLAYICISI =================
+ATL_ID, ATL_GUN = "atlantis1", 7
+
+def atl_ev():
+    e = kv_get("atl_ev")
+    if not e or e.get("id") != ATL_ID:
+        st = time.time()
+        e = {"id": ATL_ID, "start": st, "end": st + ATL_GUN * 86400}
+        kv_set("atl_ev", e)
+        try:
+            sys_chat("dunya", "🔱 Kayıp Atlantis Sualtı Etkinliği başladı! Kasaba solundaki ATLANTİS ikonuna dokunarak 7 gün boyunca katılabilirsiniz.")
+        except Exception:
+            pass
+    return e
+
+def atl_status(authorization=None):
+    e = atl_ev()
+    now = time.time()
+    return {
+        "id": e["id"],
+        "start": e["start"],
+        "end": e["end"],
+        "now": now,
+        "active": now < float(e["end"])
+    }
+
 def yum_ev():
     e = kv_get("yum_ev")
     if not e:
@@ -6514,135 +6611,6 @@ FOREVER = 9e12
 GUVENLIK_T0 = 1798750800.0   # 2027-01-01 00:00 TSİ
 
 
-# ---- hesap ve karakter yuvaları ----
-BOOT_TS = time.time()
-CHAR_MAX = 4
-try:
-    db.execute("ALTER TABLE users ADD COLUMN acc INTEGER")
-    db.commit()
-except Exception:
-    pass
-db.executescript("""
-CREATE INDEX IF NOT EXISTS users_acc ON users(acc);
-CREATE TABLE IF NOT EXISTS item_gone (user_id INTEGER NOT NULL, item_id TEXT NOT NULL, ts REAL NOT NULL, PRIMARY KEY (user_id, item_id));
-""")
-
-
-def acc_id(u):
-    try:
-        return int(u["acc"] or u["id"])
-    except (IndexError, KeyError):
-        r = q("SELECT acc FROM users WHERE id = ?", (u["id"],), one=True)
-        return int((r and r["acc"]) or u["id"])
-
-
-def acc_chars(acc):
-    return [r["id"] for r in q("SELECT id FROM users WHERE id = ? OR acc = ? ORDER BY id", (acc, acc))]
-
-
-def same_owner(a, b):
-    """İki karakter aynı hesaba ya da aynı cihaza bağlıysa True."""
-    if a == b:
-        return True
-    ra = q("SELECT id, acc FROM users WHERE id = ?", (a,), one=True)
-    rb = q("SELECT id, acc FROM users WHERE id = ?", (b,), one=True)
-    if ra and rb and int(ra["acc"] or ra["id"]) == int(rb["acc"] or rb["id"]):
-        return True
-    return bool(q("SELECT 1 FROM user_net x JOIN user_net y ON x.kind = 'dev' AND y.kind = 'dev' AND x.val = y.val WHERE x.user_id = ? AND y.user_id = ? LIMIT 1", (a, b), one=True))
-
-
-def chars_of(acc):
-    out = []
-    for r in q("SELECT u.id, u.username, u.last_seen, s.state FROM users u LEFT JOIN saves s ON s.user_id = u.id WHERE u.id = ? OR u.acc = ? ORDER BY u.id", (acc, acc)):
-        try:
-            st = json.loads(r["state"]) if r["state"] else {}
-        except Exception:
-            st = {}
-        out.append({"id": r["id"], "n": "" if str(r["username"]).startswith("~") or not st.get("cls") else r["username"],
-                    "c": st.get("cls") or "", "l": int(st.get("level") or 1), "seen": r["last_seen"], "ban": bool(sanc_left(r["id"], "ban"))})
-    return out
-
-
-def chars_list(authorization):
-    u = auth(authorization)
-    return {"chars": chars_of(acc_id(u)), "me": u["id"], "max": CHAR_MAX}
-
-
-def chars_new(authorization):
-    """Aynı hesapta yeni karakter yuvası açar (en çok 4). Yeni karakter ayrı kahramandır; ticaret ve hediye yapamazlar."""
-    u = auth(authorization)
-    acc = acc_id(u)
-    m = q("SELECT * FROM users WHERE id = ?", (acc,), one=True)
-    with LOCK:
-        if len(acc_chars(acc)) >= CHAR_MAX:
-            raise HTTPException(400, f"Bir hesapta en fazla {CHAR_MAX} karakter olabilir")
-        for r in q("SELECT id FROM users WHERE id = ? OR acc = ?", (acc, acc)):
-            sv = q("SELECT state FROM saves WHERE user_id = ?", (r["id"],), one=True)
-            try:
-                if not (sv and json.loads(sv["state"]).get("cls")):
-                    raise HTTPException(400, "Önce yarım kalan karakterini oluşturmalısın")
-            except HTTPException:
-                raise
-            except Exception:
-                pass
-        now = time.time()
-        cur = db.execute("INSERT INTO users (username, login, pass_hash, salt, created, last_seen, acc) VALUES (?, NULL, ?, ?, ?, ?, ?)",
-                         ("~" + secrets.token_hex(6), m["pass_hash"], m["salt"], now, now, acc))
-        nid = cur.lastrowid
-        db.commit()
-    kv_set("lastchar:%d" % acc, nid)
-    try:
-        net_note(nid)
-    except Exception:
-        pass
-    return {"token": new_session(nid), "username": "", "state": None, "rev": 0, "chars": chars_of(acc)}
-
-
-def chars_pick(c, authorization):
-    u = auth(authorization)
-    acc = acc_id(u)
-    try:
-        tid = int(c.id)
-    except (TypeError, ValueError):
-        raise HTTPException(400, "Geçersiz karakter")
-    if tid not in acc_chars(acc):
-        raise HTTPException(403, "Bu karakter senin hesabına ait değil")
-    row = q("SELECT * FROM users WHERE id = ?", (tid,), one=True)
-    r = login_row(row)
-    kv_set("lastchar:%d" % acc, tid)
-    r["chars"] = chars_of(acc)
-    return r
-
-
-def gone_strip(uid, st):
-    """Sunucunun bu karakterden düştüğü (pazara/siparişe konan) eşyalar eski bir kayıtla geri getirilemez."""
-    try:
-        ids = set()
-        for k in ("bag", "store"):
-            for x in st.get(k) or []:
-                if isinstance(x, dict):
-                    ids.add(str(x.get("id")))
-        for x in (st.get("eq") or {}).values():
-            if isinstance(x, dict):
-                ids.add(str(x.get("id")))
-        if not ids:
-            return
-        gone = {r["item_id"] for r in q("SELECT item_id FROM item_gone WHERE user_id = ?", (uid,))} & ids
-        if not gone:
-            return
-        for k in ("bag", "store"):
-            if isinstance(st.get(k), list):
-                st[k] = [x for x in st[k] if not (isinstance(x, dict) and str(x.get("id")) in gone)]
-        if isinstance(st.get("eq"), dict):
-            for sl, x in list(st["eq"].items()):
-                if isinstance(x, dict) and str(x.get("id")) in gone:
-                    st["eq"][sl] = None
-        q("INSERT INTO flags (user_id, ts, what) VALUES (?, ?, ?)", (uid, time.time(), "kopya eşya ayıklandı: %d" % len(gone)), commit=True)
-        print("[kopya] kullanıcı %s: %d kopya eşya kayıttan çıkarıldı" % (uid, len(gone)), flush=True)
-    except Exception as e:  # noqa
-        print("[kopya-hata]", repr(e), flush=True)
-
-
 # ---- cihaz / bağlantı yasağı ----
 import threading as _th
 REQ = _th.local()
@@ -6652,29 +6620,6 @@ CREATE TABLE IF NOT EXISTS hwban (kind TEXT NOT NULL, val TEXT NOT NULL, user_id
 """)
 HWBAN_HEDEF = ("lucky",)   # 2027-01-01 olayı: bu hesap(lar) kalıcı banlı, kullandığı her cihaz ve bağlantı da yasaklanır
 _HW_CACHE = {"t": 0, "set": set()}
-
-
-OTM_IZIN = os.environ.get("OTM_IZIN") == "1"   # yalnızca test ortamı
-OTM_SAY = {}
-
-
-def istemci_red(h):
-    """Oyun yalnızca kendi istemcisinden oynanır: otomasyon araçları (Selenium, Puppeteer, Playwright, başsız tarayıcı) ve
-    tarayıcı dışı programlar (betik, bot) reddedilir."""
-    if OTM_IZIN:
-        return None
-    dev = (h.get("X-Cihaz") or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", dev):
-        return "Oyun güncellendi. Lütfen sayfayı yenile."
-    otm = (h.get("X-Otm") or "").strip()
-    ua = (h.get("User-Agent") or "")
-    if otm != "0" or re.search(r"HeadlessChrome|PhantomJS|Selenium|puppeteer|playwright|python-requests|curl/|Wget|okhttp|Go-http|node-fetch|axios", ua, re.I):
-        k = REQ.ip or dev
-        OTM_SAY[k] = OTM_SAY.get(k, 0) + 1
-        if OTM_SAY[k] in (1, 50):
-            print("[otomasyon] reddedildi: ip=%s cihaz=%s otm=%r ua=%s" % (REQ.ip, dev[:10], otm[:20], ua[:80]), flush=True)
-        return "Otomasyon ya da yardımcı program algılandı. Oyun yalnızca tarayıcıdan, ek program olmadan oynanabilir."
-    return None
 
 
 def req_ip():
@@ -6785,28 +6730,14 @@ def is_gm(name):
     return str(name or "").lower() in gm_names()
 
 
-def _row_id(u):
-    """Satırda id yoksa (yalnızca ad/meta seçilmiş sorgular) kahraman adından bulunur."""
-    try:
-        return int(u["id"])
-    except (IndexError, KeyError, TypeError):
-        try:
-            n = u["username"] if not isinstance(u, str) else u
-        except (IndexError, KeyError, TypeError):
-            return -1
-        r = q("SELECT id FROM users WHERE username = ?", (n,), one=True)
-        return int(r["id"]) if r else -1
-
-
 def is_gm_owner_user(u):
-    return bool(u) and _row_id(u) in _owner_ids()
+    return bool(u) and int(u["id"]) in _owner_ids()
 
 
 def is_gm_user(u):
     if not u:
         return False
-    i = _row_id(u)
-    return i in _owner_ids() or i in _gm_ids()
+    return is_gm_owner_user(u) or int(u["id"]) in _gm_ids()
 
 
 def guvenlik_gecisi():
@@ -6979,11 +6910,8 @@ def ban_text(left):
 
 
 def find_user(name):
-    """Oyuncuyu yalnızca KAHRAMAN adıyla bulur (giriş adı hiçbir zaman dışarı sızmaz / aranamaz)."""
     s = str(name or "").strip()
-    if not s or s.startswith("~"):
-        raise HTTPException(404, "Oyuncu bulunamadı")
-    r = q("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (s,), one=True)
+    r = q("SELECT * FROM users WHERE username = ? COLLATE NOCASE OR login = ? COLLATE NOCASE", (s, s), one=True)
     if not r:
         raise HTTPException(404, "Oyuncu bulunamadı")
     return r
@@ -7035,15 +6963,9 @@ def gm_act(c, authorization):
         for _r in q("SELECT token FROM sessions WHERE user_id = ?", (t["id"],)) or []:
             sess_uid(_r["token"]) and q("INSERT OR IGNORE INTO sess_rev (token, ts) VALUES (?, ?)", (_r["token"], time.time()))
         q("DELETE FROM sessions WHERE user_id = ?", (t["id"],), commit=True)
-        for cid in acc_chars(acc_id(t)):   # ban hesabın bütün karakterlerine uygulanır
-            if cid != t["id"]:
-                q("INSERT INTO sanc (user_id, kind, until, by, ts) VALUES (?, 'ban', ?, ?, ?) ON CONFLICT(user_id, kind) DO UPDATE SET until = excluded.until, by = excluded.by, ts = excluded.ts",
-                  (cid, FOREVER if mins <= 0 else time.time() + mins * 60, u["username"], time.time()), commit=True)
-                q("DELETE FROM sessions WHERE user_id = ?", (cid,), commit=True)
         if mins <= 0 and owner:   # ana yöneticinin süresiz banı: cihaz ve bağlantı da kalıcı yasaklanır, yeni cihazları da yakalanır
-            for cid in acc_chars(acc_id(t)):
-                hw_ban_user(cid, "gm:" + u["username"])
-            kv_set("hw_hedef_ids", sorted(set((kv_get("hw_hedef_ids") or []) + acc_chars(acc_id(t)))))
+            hw_ban_user(t["id"], "gm:" + u["username"])
+            kv_set("hw_hedef_ids", sorted(set((kv_get("hw_hedef_ids") or []) + [t["id"]])))
         sys_say(f"{t['username']} oyuncusu {'süresiz' if mins <= 0 else dur_text(mins * 60)} banlandı.")
         return {"ok": True, "msg": f"{t['username']} banlandı"}
     if act == "unban":
@@ -7304,7 +7226,10 @@ def guild_donate(c, authorization):
         db.execute("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (gold // 50, u["id"]))
         db.execute("DELETE FROM gdon WHERE day < ?", (day,))
         db.commit()
-    return guild_info(authorization)
+    res = guild_info(authorization)
+    st, rev = _save_snap(u["id"])
+    res["state"], res["rev"] = st, rev
+    return res
 
 
 def war_of(gid):
@@ -7497,7 +7422,7 @@ def guild_rank(by):
     rows = q("SELECT * FROM guilds")
     out = []
     for g in rows:
-        mem = q("SELECT u.id, u.username, u.login, u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (g["id"],))
+        mem = q("SELECT u.username, u.login, u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (g["id"],))
         pw = sum(int(json.loads(x["meta"] or "{}").get("p", 0) or 0) for x in mem if not is_gm_user(x))
         out.append({"id": g["id"], "name": g["name"], "tag": g["tag"], "em": g["em"], "lv": g_level(g["xp"]), "xp": g["xp"], "members": len(mem), "power": pw, "honor": g["honor"]})
     key = {"power": lambda x: (-x["power"], -x["honor"]), "level": lambda x: (-x["lv"], -x["xp"]), "honor": lambda x: (-x["honor"], -x["power"])}.get(by, lambda x: (-x["power"],))
@@ -8516,20 +8441,20 @@ ROUTES = {
     ("POST", "/api/register"): lambda b, a, qs: register(Obj(b, username="", password="")),
     ("POST", "/api/login"): lambda b, a, qs: login(Obj(b, username="", password="")),
     ("POST", "/api/sifre"): lambda b, a, qs: sifre_degistir(Obj(b, old="", new=""), a),
-    ("GET", "/api/chars"): lambda b, a, qs: chars_list(a),
-    ("POST", "/api/chars/new"): lambda b, a, qs: chars_new(a),
-    ("POST", "/api/chars/pick"): lambda b, a, qs: chars_pick(Obj(b, id=0), a),
     ("POST", "/api/krallik/ata"): lambda b, a, qs: krallik_ata(a),
     ("GET", "/api/google/basla"): lambda b, a, qs: google_basla(qs),
     ("GET", "/api/google/donus"): lambda b, a, qs: google_donus(qs),
     ("GET", "/api/google/sonuc"): lambda b, a, qs: google_sonuc(qs),
+    ("POST", "/api/google/sonuc"): lambda b, a, qs: google_sonuc(b or {}),
     ("POST", "/api/google/kayit"): lambda b, a, qs: google_kayit(Obj(b, n="", username="")),
-    ("POST", "/api/google/bagla"): lambda b, a, qs: google_bagla(Obj(b, n="", k=""), a),
-    ("POST", "/api/google/kaldir"): lambda b, a, qs: google_kaldir(a),
+    ("POST", "/api/google/bagla"): lambda b, a, qs: google_bagla(Obj(b, n="", k="", password=""), a),
+    ("POST", "/api/google/kaldir"): lambda b, a, qs: google_kaldir(Obj(b, password=""), a),
+    ("GET", "/api/chars"): lambda b, a, qs: chars_list(a),
+    ("POST", "/api/chars/create"): lambda b, a, qs: chars_create(Obj(b, nick=""), a),
+    ("POST", "/api/chars/switch"): lambda b, a, qs: chars_switch(Obj(b, id=0), a),
+    ("POST", "/api/chars/delete"): lambda b, a, qs: chars_delete(Obj(b, id=0, password=""), a),
     ("GET", "/api/google/durum"): lambda b, a, qs: google_durum(a),
     ("POST", "/api/nick"): lambda b, a, qs: set_nick(Obj(b, nick=""), a),
-    ("POST", "/api/isim/al"): lambda b, a, qs: isim_al(b or {}, a),
-    ("POST", "/api/isim/degistir"): lambda b, a, qs: isim_degistir(b or {}, a),
     ("POST", "/api/logout"): lambda b, a, qs: logout(a),
     ("GET", "/api/me"): lambda b, a, qs: me(a),
     ("PUT", "/api/save"): lambda b, a, qs: save(Obj(b, state={}, meta={}, rev=0), a),
@@ -8538,6 +8463,7 @@ ROUTES = {
     ("GET", "/api/players"): lambda b, a, qs: players(a),
     ("GET", "/api/arena"): lambda b, a, qs: arena(a),
     ("GET", "/api/heykel"): lambda b, a, qs: heykel(a),
+    ("GET", "/api/atlantis/status"): lambda b, a, qs: atl_status(a),
     ("GET", "/api/kardes"): lambda b, a, qs: kardes_state(a),
     ("GET", "/api/durum"): lambda b, a, qs: durum(a),
     ("GET", "/api/goblin"): lambda b, a, qs: goblin(a),
@@ -8630,11 +8556,11 @@ ROUTES = {
     ("POST", "/api/maden/kaz"): lambda b, a, qs: maden_kaz(Obj(b, id=0), a),
     ("POST", "/api/maden/iptal"): lambda b, a, qs: maden_iptal(a),
     ("POST", "/api/ruh/duyur"): lambda b, a, qs: ruh_duyur(Obj(b, id=""), a),
-    ("GET", "/api/orman"): lambda b, a, qs: orman_state(qs, a),
-    ("POST", "/api/orman/kes"): lambda b, a, qs: orman_kes(b or {}, a),
-    ("POST", "/api/orman/sandik"): lambda b, a, qs: orman_sandik(b or {}, a),
-    ("POST", "/api/orman/ceza"): lambda b, a, qs: orman_ceza_ok(b or {}, a),
-    ("POST", "/api/orman/saldir"): lambda b, a, qs: orman_saldir(b or {}, a),
+    ("GET", "/api/orman"): lambda b, a, qs: (_ for _ in ()).throw(HTTPException(410, "Karanlık Orman bölgesi kapatıldı")),
+    ("POST", "/api/orman/kes"): lambda b, a, qs: (_ for _ in ()).throw(HTTPException(410, "Karanlık Orman bölgesi kapatıldı")),
+    ("POST", "/api/orman/sandik"): lambda b, a, qs: (_ for _ in ()).throw(HTTPException(410, "Karanlık Orman bölgesi kapatıldı")),
+    ("POST", "/api/orman/ceza"): lambda b, a, qs: (_ for _ in ()).throw(HTTPException(410, "Karanlık Orman bölgesi kapatıldı")),
+    ("POST", "/api/orman/saldir"): lambda b, a, qs: (_ for _ in ()).throw(HTTPException(410, "Karanlık Orman bölgesi kapatıldı")),
     ("POST", "/api/yetenek/sifirla"): lambda b, a, qs: yetenek_sifirla(a),
     ("POST", "/api/peri/cagir"): lambda b, a, qs: peri_cagir(b, a),
     ("POST", "/api/yumurta/ac"): lambda b, a, qs: yumurta_ac(b, a),
@@ -8658,7 +8584,7 @@ ROUTES.update(kervan.routes(globals()))
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller
-RATE_LIM = {"/api/isim/al": (10, 60), "/api/isim/degistir": (6, 60), "/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/google/basla": (20, 60), "/api/google/sonuc": (90, 60), "/api/google/kayit": (8, 600), "/api/google/bagla": (10, 60), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
+RATE_LIM = {"/api/tunel/savas": (30, 60), "/api/tunel/tara": (40, 60), "/api/tunel/al": (40, 60), "/api/giris/al": (10, 60), "/api/peri/cagir": (30, 60), "/api/yumurta/ac": (30, 60), "/api/yarik/kapi": (40, 60), "/api/yarik/nesne": (60, 60), "/api/yarik/sec": (40, 60), "/api/yarik/geri": (30, 60), "/api/yarik/ileri": (30, 60), "/api/goblin/al": (20, 60), "/api/dostluk": (12, 60), "/api/vadi/basla": (30, 60), "/api/vadi/bitir": (12, 60), "/api/meslek/sec": (10, 60), "/api/orman/saldir": (12, 60), "/api/orman/kes": (20, 60), "/api/arena/sandik": (20, 60), "/api/arena/saldir": (12, 60), "/api/kardes/teklif": (10, 60), "/api/kardes/ilerle": (40, 60), "/api/arkadas/ekle": (15, 60), "/api/arkadas/kalp": (60, 60), "/api/save": (150, 60), "/api/login": (20, 60), "/api/register": (8, 600), "/api/google/basla": (20, 60), "/api/google/sonuc": (90, 60), "/api/google/kayit": (8, 600), "/api/google/bagla": (10, 60), "/api/mail/claim": (90, 60), "/api/gwar/attack": (10, 60), "/api/market/buy": (30, 60)}
 
 
 def rate_hit(who, path):
@@ -8694,9 +8620,15 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Cihaz, X-Otm")
+        allow_org = GK.cors_origin_for(self)
+        if allow_org:
+            self.send_header("Access-Control-Allow-Origin", allow_org)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Cihaz, X-Ej-Client, X-Ej-Bot")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
@@ -8721,16 +8653,16 @@ class H(BaseHTTPRequestHandler):
         fn = ROUTES.get((method, path))
         if not fn:
             return self._send(404, {"detail": "Bulunamadı"})
-        REQ.ip = (self.headers.get("X-Forwarded-For") or self.client_address[0] or "").split(",")[0].strip()[:64]
+        REQ.ip = GK.real_client_ip(self)
         REQ.dev = (self.headers.get("X-Cihaz") or "").strip()[:64]
+        fw = GK.firewall_check(self, method, path, REQ.ip)
+        if fw:
+            return self._send(fw[0], {"detail": fw[1]})
         if path.startswith("/api/") and path not in ("/api/health",) and hw_blocked():
             return self._send(403, {"detail": "Bu cihaz ve bağlantı oyundan kalıcı olarak yasaklandı."})
-        if path.startswith("/api/") and path != "/api/health" and not path.startswith("/api/google/") and method != "OPTIONS":
-            why = istemci_red(self.headers)
-            if why:
-                return self._send(403, {"detail": why})
         who = self.headers.get("Authorization") or REQ.ip
         if rate_hit(who, path):
+            GK.record_strike(REQ.ip, "rate", 2)
             return self._send(429, {"detail": "Çok fazla istek. Biraz yavaşla."})
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -8746,6 +8678,8 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):   # oyuncu yanıtı beklemeden bağlantıyı kapattı (sayfa kapandı): sorun değil
             return
         except HTTPException as e:
+            if e.code in (401, 403, 412):
+                GK.record_strike(REQ.ip, f"http_{e.code}", 2 if e.code == 412 else 1)
             self._send(e.code, {"detail": e.detail})
         except (ValueError, TypeError, KeyError):
             self._send(400, {"detail": "Geçersiz istek"})
