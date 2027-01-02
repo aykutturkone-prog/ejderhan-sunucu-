@@ -569,7 +569,7 @@ def item_ok(it, L):
     if op is not None and (not isinstance(op, (int, float)) or isinstance(op, bool) or op < 0 or op > smax):
         return "açık yuva"
     if len(it.get("stones") or []) > smax:
-        return "yuva taşı"
+        return "inci"
     return None
 
 
@@ -752,7 +752,7 @@ def take(uid, gold=0, item=None, mat=None, n=0, no_stone=False):
             if i is None:
                 raise HTTPException(400, "Bu eşya çantanda yok")
             if no_stone and any(bag[i].get("stones") or []):
-                raise HTTPException(400, "Üzerinde taş bulunan ekipmanlar pazara konamaz. Önce taşları sök.")
+                raise HTTPException(400, "Üzerinde inci bulunan ekipmanlar pazara konamaz. Önce incileri sök.")
             found = bag.pop(i)
             db.execute("INSERT OR IGNORE INTO item_gone (user_id, item_id, ts) VALUES (?, ?, ?)", (uid, str(found.get("id")), time.time()))
         if mat:
@@ -5839,7 +5839,7 @@ def market_post(c, authorization):
             raise HTTPException(400, f"Aynı anda en fazla {MK_MAX} ilanın olabilir")
         if c.item:
             if any(clean_item(c.item).get("stones") or []):
-                raise HTTPException(400, "Üzerinde taş bulunan ekipmanlar pazara konamaz. Önce taşları sök.")
+                raise HTTPException(400, "Üzerinde inci bulunan ekipmanlar pazara konamaz. Önce incileri sök.")
             fl = mk_floor(clean_item(c.item))
             if price < fl:
                 raise HTTPException(400, f"Bu eşya için en düşük ilan fiyatı {fnum(fl)} altın")
@@ -7499,8 +7499,11 @@ def guild_rank(by):
     for g in rows:
         mem = q("SELECT u.id, u.username, u.login, u.meta FROM gmembers gm JOIN users u ON u.id = gm.user_id WHERE gm.guild_id = ?", (g["id"],))
         pw = sum(int(json.loads(x["meta"] or "{}").get("p", 0) or 0) for x in mem if not is_gm_user(x))
-        out.append({"id": g["id"], "name": g["name"], "tag": g["tag"], "em": g["em"], "lv": g_level(g["xp"]), "xp": g["xp"], "members": len(mem), "power": pw, "honor": g["honor"]})
-    key = {"power": lambda x: (-x["power"], -x["honor"]), "level": lambda x: (-x["lv"], -x["xp"]), "honor": lambda x: (-x["honor"], -x["power"])}.get(by, lambda x: (-x["power"],))
+        ws = q("SELECT COALESCE(SUM(CASE WHEN ga = ? THEN sa ELSE sb END), 0) pts, COUNT(*) n, COALESCE(SUM(CASE WHEN status = 'bitti' AND ((ga = ? AND sa > sb) OR (gb = ? AND sb > sa)) THEN 1 ELSE 0 END), 0) w FROM gwar WHERE ga = ? OR gb = ?", (g["id"], g["id"], g["id"], g["id"], g["id"]), one=True)
+        out.append({"id": g["id"], "name": g["name"], "tag": g["tag"], "em": g["em"], "lv": g_level(g["xp"]), "xp": g["xp"], "members": len(mem), "power": pw, "honor": g["honor"],
+                    "war": int(ws["pts"] or 0), "wars": int(ws["n"] or 0), "wins": int(ws["w"] or 0)})
+    key = {"power": lambda x: (-x["power"], -x["honor"]), "level": lambda x: (-x["lv"], -x["xp"]), "honor": lambda x: (-x["honor"], -x["power"]),
+           "war": lambda x: (-x["war"], -x["wins"], -x["power"])}.get(by, lambda x: (-x["power"],))
     out.sort(key=key)
     return {"by": by, "list": out[:50]}
 
@@ -8674,6 +8677,151 @@ ROUTES = {
 
 import kervan
 ROUTES.update(kervan.routes(globals()))
+
+
+# ======================= LONCA: ODUN / REÇİNE BAĞIŞI · BİNA ODUN MALİYETİ · LONCA TALENTLERİ =======================
+for _c, _d in (("wood", "INTEGER NOT NULL DEFAULT 0"), ("resin", "INTEGER NOT NULL DEFAULT 0"), ("tal", "TEXT NOT NULL DEFAULT '{}'"),
+               ("tup_t", "TEXT"), ("tup_end", "REAL NOT NULL DEFAULT 0")):
+    try:
+        db.execute(f"ALTER TABLE guilds ADD COLUMN {_c} {_d}")
+    except Exception:
+        pass
+db.commit()
+
+# 5 talent · her biri 10 seviye · seviye başına +%1 (maks %10). Aynı anda tek talent yükselir.
+# Süre: 12.3 saat × (sv+1)^1.5 → bir talent ~73 gün, tüm ağaç ~1 yıl.
+TAL_IDS = ("atk", "def", "hp", "exp", "gold")
+TAL_NAMES = {"atk": "Keskin Çelik", "def": "Demir Duvar", "hp": "Yaşam Pınarı", "exp": "Bilgelik", "gold": "Hazine Bilgisi"}
+TAL_MAX = 10
+TAL_DIV = float(os.environ.get("TAL_TIME_DIV") or 1)
+
+
+def tal_gold(lv):
+    return int(round(500000 * (lv + 1) ** 1.6, -3))
+
+
+def tal_resin(lv):
+    return int(round(3.3 * (lv + 1) ** 1.3))
+
+
+def tal_time(lv):
+    return max(5, int(12.3 * 3600 * (lv + 1) ** 1.5 / TAL_DIV))
+
+
+def gb_wood(lv):
+    return int(round(2500 * (lv + 1) ** 1.6, -2))
+
+
+def t_tick(gid):
+    with LOCK:
+        g = db.execute("SELECT id, tal, tup_t, tup_end FROM guilds WHERE id = ?", (gid,)).fetchone()
+        if g and g["tup_t"] and g["tup_end"] <= time.time():
+            t = json.loads(g["tal"] or "{}")
+            lv = int(t.get(g["tup_t"], 0)) + 1
+            t[g["tup_t"]] = min(TAL_MAX, lv)
+            db.execute("UPDATE guilds SET tal = ?, tup_t = NULL, tup_end = 0 WHERE id = ?", (json.dumps(t), gid))
+            db.commit()
+            sys_chat(f"lonca:{gid}", f"Lonca Talenti {TAL_NAMES.get(g['tup_t'], g['tup_t'])} Sv. {lv} oldu. Tüm üyeler +%{lv} bonus alıyor.")
+
+
+def guild_build(c, authorization):
+    u = auth(authorization)
+    m = need_member(u)
+    if m["role"] not in ("baskan", "yetkili"):
+        raise HTTPException(403, "Binaları yalnızca başkan veya yetkili yükseltebilir")
+    if c.b not in GB_IDS:
+        raise HTTPException(400, "Geçersiz bina")
+    g_tick(m["guild_id"])
+    with LOCK:
+        g = db.execute("SELECT * FROM guilds WHERE id = ?", (m["guild_id"],)).fetchone()
+        if g["up_b"]:
+            raise HTTPException(409, "Zaten bir bina yükseltiliyor")
+        b = json.loads(g["b"] or "{}")
+        lv = int(b.get(c.b, 0))
+        if lv >= 10:
+            raise HTTPException(400, "Bina en yüksek seviyede")
+        cost, wood = gb_cost(lv), gb_wood(lv)
+        if g["gold"] < cost:
+            raise HTTPException(400, f"Lonca deposunda yeterli altın yok ({cost:,})".replace(",", "."))
+        if g["wood"] < wood:
+            raise HTTPException(400, f"Lonca deposunda yeterli odun yok ({wood:,})".replace(",", "."))
+        db.execute("UPDATE guilds SET gold = gold - ?, wood = wood - ?, up_b = ?, up_end = ? WHERE id = ?", (cost, wood, c.b, time.time() + gb_time(lv), g["id"]))
+        db.commit()
+    return guild_info(authorization)
+
+
+def guild_donate_mat(c, authorization):
+    u = auth(authorization)
+    m = need_member(u)
+    k = str(c.k or "")
+    if k not in ("odun", "recine"):
+        raise HTTPException(400, "Geçersiz malzeme")
+    n = int(c.n or 0)
+    if n < 1 or n > 10_000_000:
+        raise HTTPException(400, "Geçersiz miktar")
+    take(u["id"], mat=k, n=n)
+    col = "wood" if k == "odun" else "resin"
+    pts = max(1, n // 20) if k == "odun" else n * 50
+    with LOCK:
+        db.execute(f"UPDATE guilds SET {col} = {col} + ?, xp = xp + ? WHERE id = ?", (n, pts, m["guild_id"]))
+        db.execute("UPDATE gmembers SET contrib = contrib + ? WHERE user_id = ?", (pts, u["id"]))
+        db.commit()
+    return guild_info(authorization)
+
+
+def guild_talent(c, authorization):
+    u = auth(authorization)
+    m = need_member(u)
+    if m["role"] not in ("baskan", "yetkili"):
+        raise HTTPException(403, "Talentleri yalnızca başkan veya yetkili yükseltebilir")
+    t_id = str(c.t or "")
+    if t_id not in TAL_IDS:
+        raise HTTPException(400, "Geçersiz talent")
+    t_tick(m["guild_id"])
+    with LOCK:
+        g = db.execute("SELECT * FROM guilds WHERE id = ?", (m["guild_id"],)).fetchone()
+        if g["tup_t"]:
+            raise HTTPException(409, "Zaten bir talent yükseltiliyor")
+        t = json.loads(g["tal"] or "{}")
+        lv = int(t.get(t_id, 0))
+        if lv >= TAL_MAX:
+            raise HTTPException(400, "Talent en yüksek seviyede")
+        gold, resin = tal_gold(lv), tal_resin(lv)
+        if g["gold"] < gold:
+            raise HTTPException(400, f"Lonca deposunda yeterli altın yok ({gold:,})".replace(",", "."))
+        if g["resin"] < resin:
+            raise HTTPException(400, f"Lonca deposunda yeterli reçine yok ({resin})")
+        db.execute("UPDATE guilds SET gold = gold - ?, resin = resin - ?, tup_t = ?, tup_end = ? WHERE id = ?", (gold, resin, t_id, time.time() + tal_time(lv), g["id"]))
+        db.commit()
+    return guild_info(authorization)
+
+
+_tal_old_guild_info = guild_info
+
+
+def guild_info(authorization):
+    r = _tal_old_guild_info(authorization)
+    if not r.get("guild"):
+        return r
+    gid = r["guild"]["id"]
+    t_tick(gid)
+    g = q("SELECT wood, resin, tal, tup_t, tup_end FROM guilds WHERE id = ?", (gid,), one=True)
+    r["guild"].update({"wood": g["wood"], "resin": g["resin"], "tal": json.loads(g["tal"] or "{}"),
+                       "tup": {"t": g["tup_t"], "end": g["tup_end"]} if g["tup_t"] else None,
+                       "talc": {"gold": [tal_gold(i) for i in range(TAL_MAX)], "resin": [tal_resin(i) for i in range(TAL_MAX)], "time": [tal_time(i) for i in range(TAL_MAX)]},
+                       "woodc": [gb_wood(i) for i in range(10)]})
+    return r
+
+
+ROUTES.update({
+    ("POST", "/api/guild/donate_mat"): lambda b, a, qs: guild_donate_mat(Obj(b, k="", n=0), a),
+    ("POST", "/api/guild/talent"): lambda b, a, qs: guild_talent(Obj(b, t=""), a),
+    ("POST", "/api/guild/build"): lambda b, a, qs: guild_build(Obj(b, b=""), a),
+    ("GET", "/api/guild"): lambda b, a, qs: guild_info(a),
+})
+
+
+
 
 
 RATE = {}   # (kimlik, yol) -> son istek zamanları; hile programlarının seri istek atmasını engeller

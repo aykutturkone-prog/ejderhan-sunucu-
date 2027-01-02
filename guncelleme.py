@@ -1156,4 +1156,50 @@ DUYURULAR = [
         ),
         "rew": {"gems": 1000},
     },
+    {
+        "id": "2027-01-meslekler-lonca",
+        "bots": False,
+        "title": "Meslekler ve Yeni Lonca Salonu · 1.000 Elmas Hediyesi",
+        "body": (
+            "Büyük meslek güncellemesi geldi! Artık Balıkçılık, Madencilik ve Odunculuk ile kahramanını, yoldaşlarını ve loncanı güçlendirebilirsin.\n"
+            "\n"
+            "Güncelleme hediyen ekte: 1.000 Elmas! Posta listesindeki \"Tüm Ödülleri Al\" düğmesiyle ya da bu postanın en altındaki \"Ödülü Al\" düğmesiyle hediyeni hemen alabilirsin.\n"
+            "\n"
+            "MESLEK HAKLARI\n"
+            "• Üç meslek de Maden haritasındaki işaretlerden açılır.\n"
+            "• Balıkçılık, Madencilik ve Odunculuk için ayrı ayrı 100 hakkın var. Her olta atışı, her kazma ve her balta vuruşu 1 hak harcar; sonuç başarılı ya da başarısız olsa da hak düşer.\n"
+            "• Her meslekte 10 dakikada bir 1 hak geri dolar.\n"
+            "\n"
+            "BALIKÇILIK: PET VE BİNEK BESLEME\n"
+            "• Tuttuğun balıklarla petlerini ve bineklerini besleyerek seviyelerini yükseltirsin. Savaşlar artık pet EXP'si vermez.\n"
+            "• Nadir balıklar daha çok EXP verir: Efsanevi Altın Ejder Balığı 2.000, Mitik Kadim Leviathan 6.000 EXP.\n"
+            "• Petler tüm nadirliklerde en fazla 30. seviyeye çıkar. Yeni sisteme geçişte tüm petlerin seviyesi bir kez 1. seviyeye döndü.\n"
+            "• Bineklerin en yüksek seviyesi nadirliğe göre artar: Sıradan 20, Yaygın 30, Nadir 40, Epik 50, Efsanevi 60, Mitik 70, İlahi 80.\n"
+            "• Pet ve bineklerin verdiği bonuslar düşük seviyede azdır, seviye atladıkça büyür. Nadirlik yükseldikçe artış daha da fazladır.\n"
+            "• Balıkları Pazar'da diğer oyunculara da satabilirsin.\n"
+            "\n"
+            "MADENCİLİK: İNCİ VE MATKAP\n"
+            "• Ekipman taşlarının yeni adı İnci! İnciler ekipmanlarındaki yuvalara yerleştirilir: Yakut (Saldırı), Safir (Savunma), Zümrüt (Can), Kehribar (Kritik Şansı).\n"
+            "• Kazdığın kayalardan İnci ya da yuva açan Matkap çıkabilir; bazen maden boş çıkar.\n"
+            "• Mitik Ejder Kayası her zaman 1. seviye İnci verir ve Matkap çıkma şansı çok daha yüksektir.\n"
+            "\n"
+            "ODUNCULUK: ODUN VE REÇİNE\n"
+            "• Kestiğin ağaçlardan Odun toplarsın. Odunu loncana bağışla; lonca binaları artık altın ve odun ile yükseltilir.\n"
+            "• Efsanevi ve Mitik ağaçlardan düşük ihtimalle Reçine düşer. Reçine, Lonca Talentlerini yükseltmek için kullanılır.\n"
+            "\n"
+            "YENİ LONCA SALONU VE LONCA TALENTLERİ\n"
+            "• Lonca binasına dokununca tam ekran yeni Lonca Salonu açılır: Genel, Üyeler, Binalar, Talentler, Bağış ve Savaş sekmeleri.\n"
+            "• Lonca Talentleri tüm üyelere Saldırı, Savunma, Can, EXP ve Altın bonusu verir. Her talent en fazla %10'a çıkar.\n"
+            "• Talentleri başkan ve yetkililer Reçine ve altın harcayarak yükseltir; her yükseltmenin bir süresi vardır.\n"
+            "• Sıralama Salonunda yeni Lonca Savaşı sıralaması: loncalar lonca savaşlarında topladıkları puana göre sıralanır.\n"
+            "\n"
+            "DİĞER YENİLİKLER\n"
+            "• Kasabada gece: akşam saatlerinde pencerelerde ve sarayda ışıklar yanar, ay ışığı kasabayı aydınlatır, sokak lambalarının etrafında sinekler, ormanlarda ateş böcekleri uçuşur.\n"
+            "• Sohbet penceresi daha sade ve okunaklı hale geldi.\n"
+            "• Peri, pet, binek, ruh gücü ve lonca bonuslarının savaşa katkısı artık karakter gücünde de görünür.\n"
+            "\n"
+            "İyi avlar, bereketli madenler ve iyi oyunlar!"
+        ),
+        "rew": {"gems": 1000},
+    },
 ]
